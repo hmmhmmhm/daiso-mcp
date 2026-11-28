@@ -16,6 +16,7 @@ import {
   compareUpcoming,
   createUpcomingSnapshot,
   fetchTodayDeals,
+  fetchUpcomingSnapshot,
   kstDate,
   type TodayDealsBody,
 } from '../../scripts/ops/oliveyoung-coming-soon-check.js';
@@ -86,6 +87,77 @@ describe('coming soon 예고 저장', () => {
     [body({ upcomingDeals: [] }), evening, '예고 상품이 없습니다'],
   ])('확인할 수 없는 예고는 저장하지 않고 실패한다: %#', (input, now, message) => {
     expect(() => createUpcomingSnapshot(input, now)).toThrow(message);
+  });
+
+  it.each([
+    ['20:59', Date.parse('2026-11-03T11:59:00Z')],
+    ['자정', Date.parse('2026-11-03T15:00:00Z')],
+  ])('%s에는 today-deals를 조회하지 않는다', async (_label, currentTime) => {
+    const fetchImpl = vi.fn(async () => Response.json({ success: true, data: body() }));
+    const now = vi.fn(() => currentTime);
+
+    await expect(fetchUpcomingSnapshot('https://mcp.example', { fetchImpl, now })).rejects.toThrow(
+      '공개 전',
+    );
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(now).toHaveBeenCalledTimes(1);
+  });
+
+  it('CLI 기본 옵션은 공개 전 Date.now를 쓰고 전역 fetch를 호출하지 않는다', async () => {
+    const dateNow = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-03T11:59:00Z'));
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL) =>
+      Response.json({ success: true, data: body() }),
+    );
+    vi.stubGlobal('fetch', fetchImpl);
+
+    try {
+      await expect(fetchUpcomingSnapshot('https://mcp.example')).rejects.toThrow('공개 전');
+      expect(dateNow).toHaveBeenCalledTimes(1);
+      expect(fetchImpl).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      dateNow.mockRestore();
+    }
+  });
+
+  it('21:00 정각부터 fetch 한 번 후 snapshot을 만든다', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ success: true, data: body() }));
+    const now = vi.fn().mockReturnValueOnce(Date.parse('2026-11-03T12:00:00Z')).mockReturnValueOnce(evening);
+
+    await expect(fetchUpcomingSnapshot('https://mcp.example', { fetchImpl, now })).resolves.toMatchObject({
+      checkedAt: '2026-11-03T12:10:00.000Z',
+      sourceDate: '2026-11-03',
+      targetDate: '2026-11-04',
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(now).toHaveBeenCalledTimes(2);
+  });
+
+  it('23:59에 시작한 fetch가 자정을 지나 응답하면 저장하지 않는다', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ success: true, data: body() }));
+    const now = vi
+      .fn()
+      .mockReturnValueOnce(Date.parse('2026-11-03T14:59:59Z'))
+      .mockReturnValueOnce(Date.parse('2026-11-03T15:00:00Z'));
+
+    await expect(fetchUpcomingSnapshot('https://mcp.example', { fetchImpl, now })).rejects.toThrow(
+      '공개 전',
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(now).toHaveBeenCalledTimes(2);
+  });
+
+  it('fetch 응답 날짜가 현재 KST 날짜와 다르면 저장하지 않는다', async () => {
+    const fetchImpl = vi.fn(async () =>
+      Response.json({ success: true, data: body({ date: '2026-11-02' }) }),
+    );
+    const now = vi.fn().mockReturnValueOnce(evening).mockReturnValueOnce(evening);
+
+    await expect(fetchUpcomingSnapshot('https://mcp.example', { fetchImpl, now })).rejects.toThrow(
+      '오늘이 아닙니다',
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(now).toHaveBeenCalledTimes(2);
   });
 });
 

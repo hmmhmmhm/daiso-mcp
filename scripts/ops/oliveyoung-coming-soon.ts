@@ -6,9 +6,8 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
-  createUpcomingSnapshot,
   fetchAndCompareUpcoming,
-  fetchTodayDeals,
+  fetchUpcomingSnapshot,
   type UpcomingSnapshot,
 } from './oliveyoung-coming-soon-check.js';
 
@@ -16,7 +15,7 @@ const [mode, file, expectedTargetDate] = process.argv.slice(2);
 const baseUrl = process.env.OY_COMING_SOON_URL || 'https://mcp.aka.page';
 
 if (mode === 'snapshot' && file) {
-  const snapshot = createUpcomingSnapshot(await fetchTodayDeals(baseUrl), Date.now());
+  const snapshot = await fetchUpcomingSnapshot(baseUrl);
   writeFileSync(file, JSON.stringify(snapshot, null, 2));
   console.log(
     `status=ok sourceDate=${snapshot.sourceDate} targetDate=${snapshot.targetDate} upcoming=${snapshot.upcomingDeals.length}`,

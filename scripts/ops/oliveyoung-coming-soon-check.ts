@@ -35,11 +35,15 @@ export function kstDate(now: number, offsetDays = 0): string {
     .slice(0, 10);
 }
 
-/** 21시 이후 오늘 날짜 응답의 예고만 다음 날 대조용으로 저장합니다. */
-export function createUpcomingSnapshot(body: TodayDealsBody, now: number): UpcomingSnapshot {
+function assertUpcomingSnapshotWindow(now: number): void {
   if (kst(now).getUTCHours() < UPCOMING_PUBLIC_HOUR) {
     throw new Error(`coming soon 공개 전입니다 (한국 시간 ${UPCOMING_PUBLIC_HOUR}시 이후 확인)`);
   }
+}
+
+/** 21시 이후 오늘 날짜 응답의 예고만 다음 날 대조용으로 저장합니다. */
+export function createUpcomingSnapshot(body: TodayDealsBody, now: number): UpcomingSnapshot {
+  assertUpcomingSnapshotWindow(now);
   if (body.date !== kstDate(now)) {
     throw new Error(`오특 날짜가 오늘이 아닙니다: ${body.date}`);
   }
@@ -55,6 +59,17 @@ export function createUpcomingSnapshot(body: TodayDealsBody, now: number): Upcom
     targetDate: kstDate(now, 1),
     upcomingDeals: body.upcomingDeals,
   };
+}
+
+/** 허용 시간에만 예고를 조회하고, 응답 시점에도 날짜와 시간을 다시 확인합니다. */
+export async function fetchUpcomingSnapshot(
+  baseUrl: string,
+  options: { fetchImpl?: typeof fetch; now?: () => number } = {},
+): Promise<UpcomingSnapshot> {
+  const now = options.now ?? Date.now;
+  assertUpcomingSnapshotWindow(now());
+  const body = await fetchTodayDeals(baseUrl, options.fetchImpl);
+  return createUpcomingSnapshot(body, now());
 }
 
 export interface UpcomingComparison {
