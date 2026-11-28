@@ -72,7 +72,7 @@ jobs:
         if: steps.mode.outputs.mode == 'compare'
         run: |
           if [ ! -f coming-soon.json ]; then
-            echo "::warning::${{ steps.mode.outputs.today }} 대상 coming soon 예고 저장본이 없어 대조를 건너뜁니다"
-            exit 0
+            echo "::error::${{ steps.mode.outputs.today }} 대상 coming soon 예고 저장본이 없어 대조를 중단합니다"
+            exit 1
           fi
           npx tsx scripts/ops/oliveyoung-coming-soon.ts compare coming-soon.json

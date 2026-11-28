@@ -1,4 +1,15 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   compareUpcoming,
@@ -118,4 +129,70 @@ it('workflow는 21시 이후 저장하고 자정 이후 대조한다', () => {
   expect(workflow).toContain("cron: '20 15 * * *'");
   expect(workflow).toContain('oliveyoung-coming-soon.ts snapshot coming-soon.json');
   expect(workflow).toContain('oliveyoung-coming-soon.ts compare coming-soon.json');
+});
+
+function runCompareStep(snapshotExists: boolean, npxStatus: number) {
+  const workflow = readFileSync('.github/workflows/oliveyoung-coming-soon.yml', 'utf8');
+  const step = workflow.split('      - name: Compare with today deals\n')[1];
+  if (!step) throw new Error('compare step is missing');
+  const runMarker = '        run: |\n';
+  const runStart = step.indexOf(runMarker);
+  if (runStart < 0) throw new Error('compare step script is missing');
+  const scriptLines: string[] = [];
+  for (const line of step.slice(runStart + runMarker.length).split('\n')) {
+    if (line.trim() === '') {
+      scriptLines.push('');
+      continue;
+    }
+    if (!line.startsWith('          ')) break;
+    scriptLines.push(line.slice(10));
+  }
+  const script = scriptLines.join('\n').replaceAll('${{ steps.mode.outputs.today }}', '2026-11-29');
+
+  const directory = mkdtempSync(join(tmpdir(), 'oy-coming-soon-workflow-'));
+  const bin = join(directory, 'bin');
+  const callLog = join(directory, 'npx-calls');
+  mkdirSync(bin);
+  const npxStub = join(bin, 'npx');
+  writeFileSync(npxStub, '#!/bin/sh\nprintf x >> "$CALL_LOG"\nexit "$STUB_STATUS"\n');
+  chmodSync(npxStub, 0o755);
+  if (snapshotExists) writeFileSync(join(directory, 'coming-soon.json'), '{}');
+
+  try {
+    const result = spawnSync(
+      '/bin/bash',
+      ['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', script],
+      {
+        cwd: directory,
+        encoding: 'utf8',
+        env: {
+          PATH: bin,
+          CALL_LOG: callLog,
+          STUB_STATUS: String(npxStatus),
+        },
+      },
+    );
+    return {
+      status: result.status,
+      output: `${result.stdout}${result.stderr}`,
+      npxCalls: existsSync(callLog) ? readFileSync(callLog, 'utf8').length : 0,
+    };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+describe('예약 비교 단계의 저장본 처리', () => {
+  it('저장본이 없으면 오류로 종료하고 비교 명령을 호출하지 않는다', () => {
+    const result = runCompareStep(false, 0);
+    expect(result.status).toBe(1);
+    expect(result.output).toContain('::error::');
+    expect(result.npxCalls).toBe(0);
+  });
+
+  it('저장본이 있으면 비교 명령을 한 번 실행하고 종료 코드를 전달한다', () => {
+    const result = runCompareStep(true, 17);
+    expect(result.status).toBe(17);
+    expect(result.npxCalls).toBe(1);
+  });
 });
