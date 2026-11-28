@@ -46,9 +46,11 @@ jobs:
           if [ "${SCHEDULE:-}" = "20 15 * * *" ]; then MODE=compare
           elif [ -n "${INPUT_MODE:-}" ]; then MODE="${INPUT_MODE}"
           else MODE=snapshot; fi
+          TODAY="$(TZ=Asia/Seoul date +%F)"
+          TOMORROW="$(TZ=Asia/Seoul date -d tomorrow +%F)"
           echo "mode=${MODE}" >> "$GITHUB_OUTPUT"
-          echo "today=$(TZ=Asia/Seoul date +%F)" >> "$GITHUB_OUTPUT"
-          echo "tomorrow=$(TZ=Asia/Seoul date -d tomorrow +%F)" >> "$GITHUB_OUTPUT"
+          echo "today=${TODAY}" >> "$GITHUB_OUTPUT"
+          echo "tomorrow=${TOMORROW}" >> "$GITHUB_OUTPUT"
 
       - name: Save upcoming deals
         if: steps.mode.outputs.mode == 'snapshot'
@@ -75,4 +77,4 @@ jobs:
             echo "::error::${{ steps.mode.outputs.today }} 대상 coming soon 예고 저장본이 없어 대조를 중단합니다"
             exit 1
           fi
-          npx tsx scripts/ops/oliveyoung-coming-soon.ts compare coming-soon.json
+          npx tsx scripts/ops/oliveyoung-coming-soon.ts compare coming-soon.json "${{ steps.mode.outputs.today }}"

@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import * as comingSoon from '../../scripts/ops/oliveyoung-coming-soon-check.js';
 import {
   compareUpcoming,
   createUpcomingSnapshot,
@@ -18,6 +19,42 @@ import {
   kstDate,
   type TodayDealsBody,
 } from '../../scripts/ops/oliveyoung-coming-soon-check.js';
+
+type CompareOptions = {
+  baseUrl: string;
+  now: number;
+  expectedTargetDate?: string;
+  fetchImpl?: typeof fetch;
+};
+type CompareResult = {
+  ok: boolean;
+  targetDate: string;
+  matched: number;
+  previewCount: number;
+  dealCount: number;
+  notInDeals: unknown[];
+};
+type CompareFn = (snapshot: unknown, options: CompareOptions) => Promise<CompareResult>;
+
+function fetchAndCompareUpcoming(snapshot: unknown, options: CompareOptions): Promise<CompareResult> {
+  const fn = (comingSoon as unknown as { fetchAndCompareUpcoming?: CompareFn }).fetchAndCompareUpcoming;
+  expect(fn).toBeDefined();
+  if (!fn) throw new Error('fetchAndCompareUpcoming is unavailable');
+  return fn(snapshot, options);
+}
+
+function validateUpcomingSnapshotForCompare(
+  snapshot: unknown,
+  now: number,
+  expectedTargetDate?: string,
+): unknown {
+  const fn = (comingSoon as unknown as {
+    validateUpcomingSnapshotForCompare?: (value: unknown, at: number, expected?: string) => unknown;
+  }).validateUpcomingSnapshotForCompare;
+  expect(fn).toBeDefined();
+  if (!fn) throw new Error('validateUpcomingSnapshotForCompare is unavailable');
+  return fn(snapshot, now, expectedTargetDate);
+}
 
 // 한국 시간 2026-11-03 21:10
 const evening = Date.parse('2026-11-03T12:10:00Z');
@@ -95,9 +132,196 @@ describe('다음 날 오특 대조', () => {
   });
 });
 
+describe('대조 전 snapshot 검증', () => {
+  const snapshot = createUpcomingSnapshot(body(), evening);
+  const expectedTargetDate = '2026-11-04';
+  const targetMorning = Date.parse('2026-11-03T15:20:00Z');
+  const actualToday = (patch: Partial<TodayDealsBody> = {}): TodayDealsBody => ({
+    date: expectedTargetDate,
+    truncated: false,
+    brandDeals: [deal('A000000000003')],
+    todayDeals: [deal('A000000000004')],
+    upcomingDeals: null,
+    ...patch,
+  });
+
+  it('workflow 날짜와 snapshot 관계가 맞으면 fetch 한 번 후 기존 결과를 반환한다', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ success: true, data: actualToday() }));
+    const result = await fetchAndCompareUpcoming(snapshot, {
+      baseUrl: 'https://mcp.example',
+      now: targetMorning,
+      expectedTargetDate,
+      fetchImpl,
+    });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ ok: true, targetDate: expectedTargetDate, matched: 2 });
+  });
+
+  it.each([
+    ['wrong expected target', { expectedTargetDate: '2026-11-05' }],
+    ['wrong source date', { snapshot: { ...snapshot, sourceDate: '2026-11-02' } }],
+    ['impossible source date', { snapshot: { ...snapshot, sourceDate: '2026-02-30' } }],
+    ['source date month 13', { snapshot: { ...snapshot, sourceDate: '2026-13-03' } }],
+    ['invalid target date with valid source', { snapshot: { ...snapshot, targetDate: '2026-13-04' } }],
+    ['wrong target relation', { snapshot: { ...snapshot, targetDate: '2026-11-05' } }],
+    ['invalid checkedAt', { snapshot: { ...snapshot, checkedAt: 'not-a-date' } }],
+    ['parseable noncanonical checkedAt', { snapshot: { ...snapshot, checkedAt: '2026-11-03T12:10:00Z' } }],
+    ['checkedAt before KST 21:00', { snapshot: { ...snapshot, checkedAt: '2026-11-03T11:59:00.000Z' } }],
+    ['wrong checkedAt KST date', { snapshot: { ...snapshot, checkedAt: '2026-11-02T12:10:00.000Z' } }],
+    ['checkedAt in future', { snapshot: { ...snapshot, checkedAt: '2026-11-04T00:00:00.000Z' } }],
+    ['empty preview', { snapshot: { ...snapshot, upcomingDeals: [] } }],
+    ['non-array preview', { snapshot: { ...snapshot, upcomingDeals: null } }],
+    ['malformed preview item', { snapshot: { ...snapshot, upcomingDeals: [{ goodsNo: 7, name: 'bad' }] } }],
+    ['null preview row', { snapshot: { ...snapshot, upcomingDeals: [null] } }],
+    ['primitive preview row', { snapshot: { ...snapshot, upcomingDeals: ['bad'] } }],
+    ['array preview row', { snapshot: { ...snapshot, upcomingDeals: [[ 'A1', 'name' ]] } }],
+    ['missing preview number', { snapshot: { ...snapshot, upcomingDeals: [{ name: 'bad' }] } }],
+    ['missing preview name', { snapshot: { ...snapshot, upcomingDeals: [{ goodsNo: 'A1' }] } }],
+  ])('%s이면 today-deals를 fetch하지 않는다', async (_label, overrides) => {
+    const fetchImpl = vi.fn(async () => Response.json({ success: true, data: actualToday() }));
+    const options = overrides as { snapshot?: unknown; expectedTargetDate?: string };
+    const inputSnapshot = options.snapshot ?? snapshot;
+    const inputTargetDate = options.expectedTargetDate ?? expectedTargetDate;
+
+    await expect(
+      fetchAndCompareUpcoming(inputSnapshot, {
+        baseUrl: 'https://mcp.example',
+        now: targetMorning,
+        expectedTargetDate: inputTargetDate,
+        fetchImpl,
+      }),
+    ).rejects.toThrow('예고 저장본');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('KST 자정 직전에는 다음 날 workflow 날짜가 아직 아니므로 fetch하지 않는다', async () => {
+    const beforeMidnight = Date.parse('2026-11-03T14:59:59Z');
+    const fetchImpl = vi.fn(async () => Response.json({ success: true, data: actualToday() }));
+
+    await expect(
+      fetchAndCompareUpcoming(snapshot, {
+        baseUrl: 'https://mcp.example',
+        now: beforeMidnight,
+        expectedTargetDate,
+        fetchImpl,
+      }),
+    ).rejects.toThrow('KST 날짜');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('KST 자정 경계부터 workflow target date로 검증한다', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ success: true, data: actualToday() }));
+    const result = await fetchAndCompareUpcoming(snapshot, {
+      baseUrl: 'https://mcp.example',
+      now: Date.parse('2026-11-03T15:00:00Z'),
+      expectedTargetDate,
+      fetchImpl,
+    });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ ok: true, targetDate: expectedTargetDate });
+  });
+
+  it('workflow expected date가 빈 문자열이면 수동 재생으로 취급하지 않는다', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ success: true, data: actualToday() }));
+    await expect(
+      fetchAndCompareUpcoming(snapshot, {
+        baseUrl: 'https://mcp.example',
+        now: targetMorning,
+        expectedTargetDate: '',
+        fetchImpl,
+      }),
+    ).rejects.toThrow('workflow 선택 날짜');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('날짜 인자가 없는 수동 과거 재생은 내부 날짜 관계를 지키면 허용한다', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ success: true, data: actualToday() }));
+    const result = await fetchAndCompareUpcoming(snapshot, {
+      baseUrl: 'https://mcp.example',
+      now: Date.parse('2026-11-05T03:00:00Z'),
+      fetchImpl,
+    });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ ok: true, targetDate: expectedTargetDate });
+  });
+
+  it('null 상품번호와 snapshot 추가 필드는 허용하고 null 번호는 기존 불일치로 남긴다', async () => {
+    const legacySnapshot = {
+      ...snapshot,
+      extraSnapshotField: 'preserved',
+      upcomingDeals: [{ goodsNo: null, name: '예고 항목', extraDealField: true }],
+    };
+    const fetchImpl = vi.fn(async () => Response.json({ success: true, data: actualToday({ brandDeals: [], todayDeals: [] }) }));
+    const result = await fetchAndCompareUpcoming(legacySnapshot, {
+      baseUrl: 'https://mcp.example',
+      now: targetMorning,
+      expectedTargetDate,
+      fetchImpl,
+    });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ ok: false, previewCount: 1, dealCount: 0, matched: 0 });
+    expect(result.notInDeals).toEqual([
+      { goodsNo: null, name: '예고 항목', extraDealField: true },
+    ]);
+  });
+
+  it('정상 응답의 실제 특가 0건은 fetch 실패와 구분해 기존 불일치로 처리한다', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ success: true, data: actualToday({ brandDeals: [], todayDeals: [] }) }));
+    const result = await fetchAndCompareUpcoming(snapshot, {
+      baseUrl: 'https://mcp.example',
+      now: targetMorning,
+      expectedTargetDate,
+      fetchImpl,
+    });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ ok: false, dealCount: 0, matched: 0 });
+    expect(result.notInDeals).toHaveLength(2);
+  });
+
+  it('HTTP 실패는 유효한 snapshot 검증 뒤 한 번 fetch하고 예외로 유지한다', async () => {
+    const fetchImpl = vi.fn(async () =>
+      Response.json({ success: false, error: { code: 'UPSTREAM', message: 'failed' } }, { status: 502 }),
+    );
+
+    await expect(
+      fetchAndCompareUpcoming(snapshot, {
+        baseUrl: 'https://mcp.example',
+        now: targetMorning,
+        expectedTargetDate,
+        fetchImpl,
+      }),
+    ).rejects.toThrow('HTTP 502');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('KST 21:00의 checkedAt은 허용한다', () => {
+    const atPublishTime = { ...snapshot, checkedAt: '2026-11-03T12:00:00.000Z' };
+    expect(validateUpcomingSnapshotForCompare(atPublishTime, targetMorning, expectedTargetDate)).toBe(
+      atPublishTime,
+    );
+  });
+
+  it.each([
+    ['invalid clock', snapshot, Number.NaN],
+    ['null snapshot', null, targetMorning],
+    ['array snapshot', [], targetMorning],
+    ['truthy primitive snapshot', 'snapshot', targetMorning],
+    ['non-string checkedAt', { ...snapshot, checkedAt: 123 }, targetMorning],
+  ])('형식이 잘못된 입력은 fetch 전 거부한다: %s', (_label, input, now) => {
+    expect(() => validateUpcomingSnapshotForCompare(input, now)).toThrow('예고 저장본');
+  });
+});
+
 describe('운영 오특 조회', () => {
   it('성공 응답의 본문을 반환한다', async () => {
-    const fetchImpl = vi.fn(async () => Response.json({ success: true, data: body() }));
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL) =>
+      Response.json({ success: true, data: body() }),
+    );
     await expect(fetchTodayDeals('https://mcp.example', fetchImpl)).resolves.toEqual(body());
     expect(String(fetchImpl.mock.calls[0][0])).toBe(
       'https://mcp.example/api/oliveyoung/today-deals',
@@ -128,7 +352,9 @@ it('workflow는 21시 이후 저장하고 자정 이후 대조한다', () => {
   expect(workflow).toContain("cron: '10 12 * * *'");
   expect(workflow).toContain("cron: '20 15 * * *'");
   expect(workflow).toContain('oliveyoung-coming-soon.ts snapshot coming-soon.json');
-  expect(workflow).toContain('oliveyoung-coming-soon.ts compare coming-soon.json');
+  expect(workflow).toContain('oliveyoung-coming-soon.ts compare coming-soon.json "${{ steps.mode.outputs.today }}"');
+  expect(workflow).toContain('TODAY="$(TZ=Asia/Seoul date +%F)"');
+  expect(workflow).toContain('echo "today=${TODAY}" >> "$GITHUB_OUTPUT"');
 });
 
 function runCompareStep(snapshotExists: boolean, npxStatus: number) {

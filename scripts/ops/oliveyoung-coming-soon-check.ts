@@ -98,6 +98,81 @@ export function compareUpcoming(
   };
 }
 
+function isCalendarDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+function invalidUpcomingSnapshot(): never {
+  throw new Error('예고 저장본의 날짜 또는 형식이 올바르지 않습니다');
+}
+
+/** 비교 fetch 전에 저장본의 생성 날짜와 필수 형식을 확인합니다. */
+export function validateUpcomingSnapshotForCompare(
+  value: unknown,
+  now: number,
+  expectedTargetDate?: string,
+): UpcomingSnapshot {
+  if (!Number.isFinite(now)) invalidUpcomingSnapshot();
+  if (!value || typeof value !== 'object' || Array.isArray(value)) invalidUpcomingSnapshot();
+  const snapshot = value as Record<string, unknown>;
+  const { checkedAt, sourceDate, targetDate, upcomingDeals } = snapshot;
+  if (!isCalendarDate(sourceDate) || !isCalendarDate(targetDate)) invalidUpcomingSnapshot();
+  if (targetDate !== kstDate(Date.parse(`${sourceDate}T00:00:00.000Z`), 1)) invalidUpcomingSnapshot();
+  if (typeof checkedAt !== 'string') invalidUpcomingSnapshot();
+  const checkedAtMs = Date.parse(checkedAt);
+  if (
+    !Number.isFinite(checkedAtMs) ||
+    new Date(checkedAtMs).toISOString() !== checkedAt ||
+    checkedAtMs > now ||
+    kstDate(checkedAtMs) !== sourceDate ||
+    kst(checkedAtMs).getUTCHours() < UPCOMING_PUBLIC_HOUR
+  ) invalidUpcomingSnapshot();
+  if (
+    !Array.isArray(upcomingDeals) ||
+    upcomingDeals.length === 0 ||
+    !upcomingDeals.every(
+      (deal) =>
+        !!deal &&
+        typeof deal === 'object' &&
+        !Array.isArray(deal) &&
+        (deal as Record<string, unknown>).goodsNo !== undefined &&
+        ((deal as Record<string, unknown>).goodsNo === null ||
+          typeof (deal as Record<string, unknown>).goodsNo === 'string') &&
+        typeof (deal as Record<string, unknown>).name === 'string',
+    )
+  ) invalidUpcomingSnapshot();
+  if (expectedTargetDate !== undefined) {
+    if (
+      !isCalendarDate(expectedTargetDate) ||
+      targetDate !== expectedTargetDate ||
+      kstDate(now) !== expectedTargetDate
+    ) {
+      throw new Error('예고 저장본 날짜가 workflow 선택 날짜 또는 현재 KST 날짜와 다릅니다');
+    }
+  }
+  return value as UpcomingSnapshot;
+}
+
+export async function fetchAndCompareUpcoming(
+  value: unknown,
+  options: {
+    baseUrl: string;
+    now: number;
+    expectedTargetDate?: string;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<UpcomingComparison> {
+  const snapshot = validateUpcomingSnapshotForCompare(
+    value,
+    options.now,
+    options.expectedTargetDate,
+  );
+  const body = await fetchTodayDeals(options.baseUrl, options.fetchImpl);
+  return compareUpcoming(snapshot, body);
+}
+
 /** /api/oliveyoung/today-deals 응답에서 본문을 꺼내고, 실패 응답은 오류로 바꿉니다. */
 export async function fetchTodayDeals(
   baseUrl: string,
