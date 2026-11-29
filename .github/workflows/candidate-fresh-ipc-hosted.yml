@@ -3,7 +3,7 @@ name: Isolated macOS fresh IPC candidate
 on:
   push:
     branches:
-      - verify/fresh-ipc-hosted-v2-20261130
+      - verify/fresh-ipc-cross-uid-20261130
     paths:
       - .github/workflows/candidate-fresh-ipc-hosted.yml
 
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   macos-fresh-ipc:
-    if: github.repository == 'hmmhmmhm/daiso-mcp' && github.ref == 'refs/heads/verify/fresh-ipc-hosted-v2-20261130' && github.event.created && !github.event.deleted
+    if: github.repository == 'hmmhmmhm/daiso-mcp' && github.ref == 'refs/heads/verify/fresh-ipc-cross-uid-20261130' && github.event.created && !github.event.deleted
     runs-on: macos-15
     timeout-minutes: 5
     steps:
@@ -21,7 +21,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Compile broker and run the separate Darwin socket fixture
+      - name: Compile broker and run the two-UID Darwin fixture
         shell: bash
         run: |
           test "$(uname -m)" = arm64
@@ -32,3 +32,8 @@ jobs:
           xcrun swiftc main.swift policy.swift transport.swift -o "$work/fresh-ipc"
           xcrun swiftc -parse-as-library policy.swift transport.swift tests/transport-test.swift -o "$work/transport-test"
           "$work/transport-test"
+          xcrun swiftc tests/recovery-packet.swift -o "$work/recovery-packet"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          python="$(command -v python3)"
+          sudo -n --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,RUNNER_ARCH \
+            "$python" -I tests/cross-uid.py provision "$work"

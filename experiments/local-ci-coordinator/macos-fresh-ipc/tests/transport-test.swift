@@ -103,6 +103,23 @@ private func boundFixture() throws {
 @main struct FreshIPCTransportTests {
     static func main() throws {
         try require(geteuid() != 0)
+        if CommandLine.arguments == [CommandLine.arguments[0], "reject-other-uid"] {
+            let policy = try IPCPolicy()
+            try require(geteuid() == policy.relay && policy.relay != policy.owner)
+            let check = {
+                [try policy.frontDirectoryIdentity(),
+                 try statPath(frontSocket, type: mode_t(S_IFSOCK), uid: policy.owner, gid: policy.group, mode: 0o660)]
+            }
+            let accepted = try connectPinned(frontSocket, uid: policy.owner, deadline: Deadline(milliseconds: 1000), check: check)
+            close(accepted)
+            // The path check still pins the real owner. Only the expected kernel peer is wrong.
+            try checkFailure {
+                let fd = try connectPinned(frontSocket, uid: policy.relay, deadline: Deadline(milliseconds: 1000), check: check)
+                close(fd)
+            }
+            return
+        }
+        try require(CommandLine.arguments.count == 1)
         try kernelPeerFixture()
         try boundFixture()
     }
