@@ -7,7 +7,7 @@ enum FreshIPCFailure: Error { case closed }
 
 let install = "/Library/Application Support/CandidateFreshIntake"
 let executablePath = install + "/bin/fresh-ipc"
-let frontDirectory = "/private/var/run/candidate-fresh-ipc"
+let frontDirectory = install + "/front"
 let frontSocket = frontDirectory + "/owner-bridge.sock"
 
 #if HOSTED_IPC_DIAGNOSTICS
@@ -210,7 +210,7 @@ struct IPCPolicy {
     }
 
     func frontDirectoryIdentity() throws -> FileIdentity {
-        _ = try directoryChain("/private/var/run")
+        _ = try directoryChain(install)
         return try statPath(frontDirectory, type: mode_t(S_IFDIR), uid: owner, gid: group, mode: 0o710)
     }
 

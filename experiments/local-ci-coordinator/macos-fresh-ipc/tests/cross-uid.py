@@ -14,8 +14,8 @@ import time
 
 RELAY, OWNER, GROUP = "candidate-relay", "candidate-owner", "candidate-ipc"
 INSTALL = Path("/Library/Application Support/CandidateFreshIntake")
-FRONT = Path("/private/var/run/candidate-fresh-ipc")
-HOME_ROOT = Path("/private/var/run/candidate-fresh-home")
+FRONT = INSTALL / "front"
+HOME_ROOT = Path("/Users/candidate-owner")
 BACK = HOME_ROOT / "Library/Application Support/CandidateFreshIntake/owner.sock"
 SOCK = FRONT / "owner-bridge.sock"
 BINARY = INSTALL / "bin/fresh-ipc"
@@ -125,6 +125,22 @@ def run(work, script):
     assert os.environ.get("RUNNER_ARCH") == "ARM64"
     relay_dir = HOME_ROOT.parent / "candidate-fresh-launcher"
     assert not any(os.path.lexists(path) for path in (INSTALL, FRONT, HOME_ROOT, relay_dir))
+    # Read the old mapping's final shared ancestor for diagnosis only.
+    old_runtime = Path("/private/var/run")
+    try:
+        before = old_runtime.lstat()
+        canonical = old_runtime.resolve(strict=True)
+        if canonical == old_runtime and stat.S_ISDIR(before.st_mode):
+            after = old_runtime.lstat()
+            if (before.st_dev, before.st_ino, before.st_mode) == (after.st_dev, after.st_ino, after.st_mode):
+                print(f"old-runtime-ancestor-writable={bool(after.st_mode & 0o022)}", flush=True)
+    except (OSError, RuntimeError):
+        pass  # The diagnostic does not gate the new fixture paths.
+    for prefix in (INSTALL.parent, HOME_ROOT.parent):
+        for directory in (*prefix.parents, prefix):
+            info = directory.lstat()
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+                raise RuntimeError("fixture root ancestry is not root-owned and non-writable")
     users = pwd.getpwall()
     groups = grp.getgrall()
     assert not {RELAY, OWNER} & {user.pw_name for user in users}
@@ -184,31 +200,44 @@ def run(work, script):
         def role(uid, mode, *args, **kwargs):
             return launch(uid, sys.executable, "-I", str(fixture), mode, *args, **kwargs)
 
-        def refused():
+        def refused(expected_stage):
             with launch(owner, str(BINARY), "serve", stderr=subprocess.PIPE) as process:
                 try:
                     _, errors = process.communicate(timeout=3)
                 finally:
                     stop(process)
                 lines = errors.splitlines()
-                if len(lines) != 2 or not lines[0].startswith(b"ipc-stage=policy "):
+                if len(lines) != 2 or not lines[0].startswith(f"ipc-stage={expected_stage} ".encode("ascii")):
                     # Report only the broker's expected static diagnostic form.
                     if lines and lines[0].startswith(b"ipc-stage="):
                         print(lines[0].decode("ascii"), file=sys.stderr)
-                    raise RuntimeError("policy rejection did not reach the expected stage")
+                    raise RuntimeError("broker rejection did not reach the expected stage")
                 assert process.returncode == 1 and lines[1] == b"Fresh IPC unavailable" and not SOCK.exists()
 
         owner_fixture = role(owner, "backend", stdout=subprocess.PIPE)
         cleanup.callback(stop, owner_fixture)
         wait_socket(BACK, owner_fixture, 0o600)
         chmod("+a", f"user:{RELAY} allow read", config)
-        refused()
+        refused("policy")
         chmod("-N", config)
         config.rename(config.with_suffix(".original"))
         config.symlink_to(config.with_suffix(".original"))
-        refused()
+        refused("policy")
         config.unlink()
         config.with_suffix(".original").rename(config)
+        # The endpoint remains the same valid 0600 socket. Only a fixture-owned
+        # directory in its ancestry changes, and the normal checks must fail.
+        writable_ancestor = HOME_ROOT / "Library"
+        socket_identity = BACK.lstat()
+        writable_ancestor.chmod(0o720)
+        try:
+            refused("backendIdentity")
+            observed = BACK.lstat()
+            assert (observed.st_dev, observed.st_ino, observed.st_mode) == (
+                socket_identity.st_dev, socket_identity.st_ino, socket_identity.st_mode
+            )
+        finally:
+            writable_ancestor.chmod(0o700)
         broker = launch(owner, str(BINARY), "serve")
         cleanup.callback(stop, broker)
         wait_socket(SOCK, broker, 0o660)
@@ -223,7 +252,7 @@ def run(work, script):
         wrong_server = launch(relay, str(peer_probe), "reject-other-uid")
         cleanup.callback(stop, wrong_server)
         assert wrong_server.wait(timeout=4) == 0
-        print("cross-UID recovery frame, wrong peers, policy ACL grant and symlink checked")
+        print("cross-UID recovery frame, wrong peers, policy ACL grant, symlink and writable ancestor checked")
 
 
 if __name__ == "__main__":
