@@ -42,13 +42,14 @@ private func denyOnlyACL(_ path: String) throws {
     }
     defer { acl_free(UnsafeMutableRawPointer(acl)) }
     var entry: acl_entry_t?
-    try require(acl_get_entry(acl, ACL_FIRST_ENTRY, &entry) == 0)
+    try require(acl_get_entry(acl, Int32(ACL_FIRST_ENTRY.rawValue), &entry) == 0)
     repeat {
-        guard let entry else { throw FreshIPCFailure.closed }
-        var tag: acl_tag_t = 0
-        try require(acl_get_tag_type(entry, &tag) == 0 && tag == ACL_EXTENDED_DENY)
+        guard let currentEntry = entry else { throw FreshIPCFailure.closed }
+        var tag = ACL_UNDEFINED_TAG
+        try require(acl_get_tag_type(currentEntry, &tag) == 0 && tag == ACL_EXTENDED_DENY)
+        entry = nil
         errno = 0
-        if acl_get_entry(acl, ACL_NEXT_ENTRY, &entry) != 0 {
+        if acl_get_entry(acl, Int32(ACL_NEXT_ENTRY.rawValue), &entry) != 0 {
             try require(errno == EINVAL)
             return
         }
