@@ -190,7 +190,13 @@ def run(work, script):
                     _, errors = process.communicate(timeout=3)
                 finally:
                     stop(process)
-                assert process.returncode == 1 and errors == b"Fresh IPC unavailable\n" and not SOCK.exists()
+                lines = errors.splitlines()
+                if len(lines) != 2 or not lines[0].startswith(b"ipc-stage=policy "):
+                    # Report only the broker's expected static diagnostic form.
+                    if lines and lines[0].startswith(b"ipc-stage="):
+                        print(lines[0].decode("ascii"), file=sys.stderr)
+                    raise RuntimeError("policy rejection did not reach the expected stage")
+                assert process.returncode == 1 and lines[1] == b"Fresh IPC unavailable" and not SOCK.exists()
 
         owner_fixture = role(owner, "backend", stdout=subprocess.PIPE)
         cleanup.callback(stop, owner_fixture)

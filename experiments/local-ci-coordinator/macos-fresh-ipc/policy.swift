@@ -10,9 +10,24 @@ let executablePath = install + "/bin/fresh-ipc"
 let frontDirectory = "/private/var/run/candidate-fresh-ipc"
 let frontSocket = frontDirectory + "/owner-bridge.sock"
 
+#if HOSTED_IPC_DIAGNOSTICS
+struct HostedIPCCheckFailure: Error {
+    let file: String
+    let line: Int
+}
+
+func require(_ condition: Bool, file: StaticString = #fileID, line: Int = #line) throws {
+    if !condition {
+        let basename = file.description.split(separator: "/").last.map(String.init)
+        let recognized = ["main.swift", "policy.swift", "transport.swift"]
+        throw HostedIPCCheckFailure(file: basename.flatMap { recognized.contains($0) ? $0 : nil } ?? "fixture", line: line)
+    }
+}
+#else
 func require(_ condition: Bool) throws {
     if !condition { throw FreshIPCFailure.closed }
 }
+#endif
 
 struct FileIdentity: Equatable {
     let device: dev_t

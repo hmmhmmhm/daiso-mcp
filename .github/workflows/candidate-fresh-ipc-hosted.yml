@@ -3,7 +3,7 @@ name: Isolated macOS fresh IPC candidate
 on:
   push:
     branches:
-      - verify/fresh-ipc-cross-uid-20261130
+      - verify/fresh-ipc-cross-uid-v2-20261130
     paths:
       - .github/workflows/candidate-fresh-ipc-hosted.yml
 
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   macos-fresh-ipc:
-    if: github.repository == 'hmmhmmhm/daiso-mcp' && github.ref == 'refs/heads/verify/fresh-ipc-cross-uid-20261130' && github.event.created && !github.event.deleted
+    if: github.repository == 'hmmhmmhm/daiso-mcp' && github.ref == 'refs/heads/verify/fresh-ipc-cross-uid-v2-20261130' && github.event.created && !github.event.deleted
     runs-on: macos-15
     timeout-minutes: 5
     steps:
@@ -29,7 +29,8 @@ jobs:
           work="$(mktemp -d "${RUNNER_TEMP}/fresh-ipc.XXXXXX")"
           trap 'rm -rf -- "$work"' EXIT
           cd experiments/local-ci-coordinator/macos-fresh-ipc
-          xcrun swiftc main.swift policy.swift transport.swift -o "$work/fresh-ipc"
+          xcrun swiftc main.swift policy.swift transport.swift -o "$work/fresh-ipc-uninstrumented"
+          xcrun swiftc -D HOSTED_IPC_DIAGNOSTICS main.swift policy.swift transport.swift -o "$work/fresh-ipc"
           xcrun swiftc -parse-as-library policy.swift transport.swift tests/transport-test.swift -o "$work/transport-test"
           "$work/transport-test"
           xcrun swiftc tests/recovery-packet.swift -o "$work/recovery-packet"
