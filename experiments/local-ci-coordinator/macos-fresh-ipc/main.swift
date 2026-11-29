@@ -32,7 +32,7 @@ private func requireInstalledBinary() throws {
 
 private func frontend(_ policy: IPCPolicy) throws -> [FileIdentity] {
     let parent = try policy.frontDirectoryIdentity()
-    return [parent, try statPath(frontSocket, type: mode_t(S_IFSOCK), uid: policy.owner, gid: policy.group, mode: 0o660)]
+    return parent + [try statPath(frontSocket, type: mode_t(S_IFSOCK), uid: policy.owner, gid: policy.group, mode: 0o660)]
 }
 
 private func client(_ policy: IPCPolicy) throws {

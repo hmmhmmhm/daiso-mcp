@@ -238,9 +238,15 @@ def run(work, script):
             )
         finally:
             writable_ancestor.chmod(0o700)
+        front_before_bind = FRONT.lstat()
         broker = launch(owner, str(BINARY), "serve")
         cleanup.callback(stop, broker)
         wait_socket(SOCK, broker, 0o660)
+        front_after_bind = FRONT.lstat()
+        assert (front_before_bind.st_dev, front_before_bind.st_ino, front_before_bind.st_mode) == (
+            front_after_bind.st_dev, front_after_bind.st_ino, front_after_bind.st_mode
+        )
+        print(f"front-entry-count-changed={front_before_bind.st_nlink != front_after_bind.st_nlink}", flush=True)
         wrong_peer = role(owner, "wrong")
         cleanup.callback(stop, wrong_peer)
         assert wrong_peer.wait(timeout=3) == 0

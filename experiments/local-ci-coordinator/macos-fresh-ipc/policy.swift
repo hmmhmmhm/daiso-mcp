@@ -35,25 +35,28 @@ struct FileIdentity: Equatable {
     let uid: uid_t
     let gid: gid_t
     let mode: mode_t
-    let links: nlink_t
+    let links: nlink_t?
+    let acl: Data?
 
-    init(_ value: stat) {
+    init(_ value: stat, acl: Data?) {
         device = value.st_dev
         inode = value.st_ino
         uid = value.st_uid
         gid = value.st_gid
         mode = value.st_mode
-        links = value.st_nlink
+        // Directory entry counts can change on bind without replacing the directory.
+        links = (value.st_mode & mode_t(S_IFMT)) == mode_t(S_IFDIR) ? nil : value.st_nlink
+        self.acl = acl
     }
 }
 
-private func denyOnlyACL(_ path: String) throws {
+private func denyOnlyACL(_ path: String) throws -> Data? {
     errno = 0
     guard let acl = acl_get_link_np(path, ACL_TYPE_EXTENDED) else {
         // Darwin reports an absent extended ACL as ENOENT. The caller checks
         // that the same non-symlink inode still exists after this query.
         try require(errno == ENOENT)
-        return
+        return nil
     }
     defer { acl_free(UnsafeMutableRawPointer(acl)) }
     var entry: acl_entry_t?
@@ -66,7 +69,15 @@ private func denyOnlyACL(_ path: String) throws {
         errno = 0
         if acl_get_entry(acl, Int32(ACL_NEXT_ENTRY.rawValue), &entry) != 0 {
             try require(errno == EINVAL)
-            return
+            let size = acl_size(acl)
+            try require(size > 0 && size <= 8192)
+            var bytes = Data(count: size)
+            let copied = bytes.withUnsafeMutableBytes { buffer -> Int in
+                guard let start = buffer.baseAddress else { return -1 }
+                return acl_copy_ext(start, acl, size)
+            }
+            try require(copied == size)
+            return bytes
         }
     } while true
 }
@@ -78,10 +89,14 @@ func statPath(_ path: String, type: mode_t, uid: uid_t, gid: gid_t? = nil, mode:
     if let mode { try require((first.st_mode & 0o7777) == mode) }
     else { try require((first.st_mode & 0o022) == 0) }
     if type != mode_t(S_IFDIR) { try require(first.st_nlink == 1) }
-    try denyOnlyACL(path)
+    let acl = try denyOnlyACL(path)
     var after = stat()
-    try require(lstat(path, &after) == 0 && FileIdentity(first) == FileIdentity(after))
-    return FileIdentity(after)
+    try require(lstat(path, &after) == 0)
+    let identity = FileIdentity(after, acl: acl)
+    try require(FileIdentity(first, acl: acl) == identity)
+    try require(try denyOnlyACL(path) == acl)
+    try require(lstat(path, &after) == 0 && FileIdentity(after, acl: acl) == identity)
+    return identity
 }
 
 func directoryChain(_ path: String, from serviceHome: String? = nil, uid: uid_t = 0) throws -> [FileIdentity] {
@@ -104,16 +119,17 @@ private func publicFile(_ path: String) throws -> [String: Any] {
     try require(fd >= 0)
     defer { close(fd) }
     var opened = stat()
-    try require(fstat(fd, &opened) == 0 && FileIdentity(opened) == before && opened.st_nlink == 1 &&
+    try require(fstat(fd, &opened) == 0 && FileIdentity(opened, acl: before.acl) == before && opened.st_nlink == 1 &&
                 opened.st_size > 0 && opened.st_size <= 8192)
     let bytes = try readFrame(fd, max: 8192, deadline: Deadline(milliseconds: 500))
     var after = stat()
-    try require(fstat(fd, &after) == 0 && FileIdentity(after) == before &&
+    try require(fstat(fd, &after) == 0 && FileIdentity(after, acl: before.acl) == before &&
                 opened.st_mtimespec.tv_sec == after.st_mtimespec.tv_sec &&
                 opened.st_mtimespec.tv_nsec == after.st_mtimespec.tv_nsec &&
                 opened.st_ctimespec.tv_sec == after.st_ctimespec.tv_sec &&
                 opened.st_ctimespec.tv_nsec == after.st_ctimespec.tv_nsec &&
                 bytes.count == Int(opened.st_size))
+    try require(try statPath(path, type: mode_t(S_IFREG), uid: 0) == before)
     return try jsonObject(bytes)
 }
 
@@ -209,9 +225,9 @@ struct IPCPolicy {
         acknowledgement = try Curve25519.Signing.PublicKey(rawRepresentation: ack)
     }
 
-    func frontDirectoryIdentity() throws -> FileIdentity {
-        _ = try directoryChain(install)
-        return try statPath(frontDirectory, type: mode_t(S_IFDIR), uid: owner, gid: group, mode: 0o710)
+    func frontDirectoryIdentity() throws -> [FileIdentity] {
+        let ancestors = try directoryChain(install)
+        return ancestors + [try statPath(frontDirectory, type: mode_t(S_IFDIR), uid: owner, gid: group, mode: 0o710)]
     }
 
     func backendIdentity() throws -> [FileIdentity] {

@@ -135,7 +135,7 @@ func clientControlFD(peerUID: uid_t) throws -> Int32 {
     return fd
 }
 
-func listenPinned(_ policy: IPCPolicy) throws -> (Int32, FileIdentity, FileIdentity) {
+func listenPinned(_ policy: IPCPolicy) throws -> (Int32, [FileIdentity], FileIdentity) {
     let parent = try policy.frontDirectoryIdentity()
     var existing = stat()
     try require(lstat(frontSocket, &existing) != 0 && errno == ENOENT)
@@ -154,7 +154,7 @@ func listenPinned(_ policy: IPCPolicy) throws -> (Int32, FileIdentity, FileIdent
         try require(try policy.frontDirectoryIdentity() == parent)
         try require(Darwin.listen(fd, 4) == 0 && chmod(frontSocket, 0o660) == 0)
         let exposed = try statPath(frontSocket, type: mode_t(S_IFSOCK), uid: policy.owner, gid: policy.group, mode: 0o660)
-        try require(initial.device == exposed.device && initial.inode == exposed.inode)
+        try require(initial.device == exposed.device && initial.inode == exposed.inode && initial.acl == exposed.acl)
         try require(try policy.frontDirectoryIdentity() == parent)
         return (fd, parent, exposed)
     } catch {
@@ -163,7 +163,7 @@ func listenPinned(_ policy: IPCPolicy) throws -> (Int32, FileIdentity, FileIdent
     }
 }
 
-func acceptPinned(_ listener: Int32, policy: IPCPolicy, parent: FileIdentity, identity: FileIdentity) throws -> Int32? {
+func acceptPinned(_ listener: Int32, policy: IPCPolicy, parent: [FileIdentity], identity: FileIdentity) throws -> Int32? {
     let fd = Darwin.accept(listener, nil, nil)
     if fd < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) { return nil }
     try require(fd >= 0)

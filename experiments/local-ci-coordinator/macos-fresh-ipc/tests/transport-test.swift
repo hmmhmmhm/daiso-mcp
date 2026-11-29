@@ -36,6 +36,16 @@ private func kernelPeerFixture() throws {
     }
     guard let directory else { throw FreshIPCFailure.closed }
     defer { rmdir(directory) }
+    let child = directory + "/child"
+    let retained = directory + "/retained"
+    try require(mkdir(child, 0o700) == 0)
+    defer { rmdir(child); rmdir(retained) }
+    let original = try statPath(child, type: mode_t(S_IFDIR), uid: geteuid(), mode: 0o700)
+    try require(rename(child, retained) == 0 && mkdir(child, 0o700) == 0)
+    try require(try statPath(child, type: mode_t(S_IFDIR), uid: geteuid(), mode: 0o700) != original)
+    try require(chmod(child, 0o720) == 0)
+    try checkFailure { _ = try statPath(child, type: mode_t(S_IFDIR), uid: geteuid(), mode: 0o700) }
+    let parent = try statPath(directory, type: mode_t(S_IFDIR), uid: geteuid(), mode: 0o700)
     let path = directory + "/s"
     defer { unlink(path) }
 
@@ -53,6 +63,7 @@ private func kernelPeerFixture() throws {
         pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(listener, $0, size) }
     }
     try require(bound == 0 && listen(listener, 1) == 0)
+    try require(try statPath(directory, type: mode_t(S_IFDIR), uid: geteuid(), mode: 0o700) == parent)
     let peer = try connectPinned(path, uid: geteuid(), deadline: Deadline(milliseconds: 100)) {
         [try statPath(path, type: mode_t(S_IFSOCK), uid: geteuid())]
     }
@@ -107,8 +118,8 @@ private func boundFixture() throws {
             let policy = try IPCPolicy()
             try require(geteuid() == policy.relay && policy.relay != policy.owner)
             let check = {
-                [try policy.frontDirectoryIdentity(),
-                 try statPath(frontSocket, type: mode_t(S_IFSOCK), uid: policy.owner, gid: policy.group, mode: 0o660)]
+                try policy.frontDirectoryIdentity() +
+                    [statPath(frontSocket, type: mode_t(S_IFSOCK), uid: policy.owner, gid: policy.group, mode: 0o660)]
             }
             let accepted = try connectPinned(frontSocket, uid: policy.owner, deadline: Deadline(milliseconds: 1000), check: check)
             close(accepted)
