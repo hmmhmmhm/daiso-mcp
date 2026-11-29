@@ -3,7 +3,7 @@ name: Isolated quota lifecycle candidate
 on:
   push:
     branches:
-      - verify/quota-hosted-20261130
+      - verify/quota-hosted-v2-20261130
     paths:
       - .github/workflows/candidate-quota-hosted.yml
 
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   quota-lifecycle:
-    if: github.repository == 'hmmhmmhm/daiso-mcp' && github.ref == 'refs/heads/verify/quota-hosted-20261130' && github.event.created && !github.event.deleted
+    if: github.repository == 'hmmhmmhm/daiso-mcp' && github.ref == 'refs/heads/verify/quota-hosted-v2-20261130' && github.event.created && !github.event.deleted
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

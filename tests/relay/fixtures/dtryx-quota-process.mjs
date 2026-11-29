@@ -18,6 +18,15 @@ try {
     }
   });
   process.send('ready');
-} catch {
-  process.send('closed', () => process.disconnect());
+} catch (error) {
+  const reasons = new Map([
+    ['Dtryx quota lock is not provisioned', 'lock-not-provisioned'],
+    ['Dtryx quota lock identity changed', 'lock-identity'],
+    ['Dtryx quota lock format changed', 'lock-format'],
+    ['Dtryx quota checkpoint mismatch', 'checkpoint-mismatch'],
+    ['Dtryx quota writer is quarantined', 'writer-quarantined'],
+  ]);
+  const reason = error?.code === 'ERR_SQLITE_ERROR' && (error.errcode & 255) === 5
+    ? 'lock-busy' : reasons.get(error?.message) ?? 'startup-error';
+  process.send({ state: 'closed', reason }, () => process.disconnect());
 }

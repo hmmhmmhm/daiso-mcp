@@ -6,6 +6,7 @@ import { createFileQuota } from './quota.js';
 
 const names = { ledger: 'quota.json', lock: 'quota-writer.sqlite', active: 'quota-writer.active', fence: 'quota-writer.cutover',
   checkpoint: 'quota-writer.checkpoint' };
+const lockSize = 8192;
 const sidecars = ['-wal', '-shm', '-journal'];
 const present = (path: string) => lstatSync(path, { throwIfNoEntry: false }) !== undefined;
 
@@ -60,9 +61,10 @@ export async function openSharedDtryxQuota(requestedRoot: string) {
   const fencePath = join(root, names.fence);
   const checkpointPath = join(root, names.checkpoint);
   const lockId = identity(lockPath, false);
+  if (lstatSync(lockPath).size === 0) throw new Error('Dtryx quota lock is not provisioned');
   const assertLock = () => {
     if (identity(root, true) !== rootId || identity(lockPath, false) !== lockId ||
-        lstatSync(lockPath).size !== 0 || sidecars.some((suffix) => present(lockPath + suffix))) {
+        lstatSync(lockPath).size !== lockSize || sidecars.some((suffix) => present(lockPath + suffix))) {
       throw new Error('Dtryx quota lock identity changed');
     }
   };
@@ -71,6 +73,16 @@ export async function openSharedDtryxQuota(requestedRoot: string) {
   try {
     lock.exec('BEGIN IMMEDIATE');
     assertLock();
+    const schema = lock.prepare('SELECT type, name, sql FROM sqlite_schema').all();
+    if (lock.prepare('PRAGMA application_id').get()?.application_id !== 0x4451544c ||
+        lock.prepare('PRAGMA page_size').get()?.page_size !== 4096 ||
+        lock.prepare('PRAGMA journal_mode').get()?.journal_mode !== 'delete' ||
+        schema.length !== 1 || schema[0]?.type !== 'table' || schema[0]?.name !== 'quota_writer_lock' ||
+        schema[0]?.sql !== 'CREATE TABLE quota_writer_lock (id INTEGER PRIMARY KEY CHECK (id = 1))') {
+      throw new Error('Dtryx quota lock format changed');
+    }
+    const lockRows = lock.prepare('SELECT id FROM quota_writer_lock').all();
+    if (lockRows.length !== 1 || lockRows[0]?.id !== 1) throw new Error('Dtryx quota lock format changed');
     if (present(activePath) || present(fencePath) || present(ledgerPath + '.tmp') ||
         readdirSync(root).some((name) => name === names.ledger + '.cutover' ||
           name.startsWith(names.ledger + '.cutover.part-') || name.startsWith(names.checkpoint + '.part-'))) {
