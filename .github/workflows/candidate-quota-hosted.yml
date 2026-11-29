@@ -1,0 +1,34 @@
+name: Isolated quota lifecycle candidate
+
+on:
+  push:
+    branches:
+      - verify/quota-hosted-20261130
+    paths:
+      - .github/workflows/candidate-quota-hosted.yml
+
+permissions:
+  contents: read
+
+jobs:
+  quota-lifecycle:
+    if: github.repository == 'hmmhmmhm/daiso-mcp' && github.ref == 'refs/heads/verify/quota-hosted-20261130' && github.event.created && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24.15.0'
+          package-manager-cache: false
+
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Test only the quota lifecycle candidate
+        run: node node_modules/vitest/vitest.mjs run tests/relay/dtryx-quota-lifecycle.test.ts --maxWorkers=1 --no-file-parallelism
