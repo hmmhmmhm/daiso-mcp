@@ -6,13 +6,13 @@ async function main() {
   const mf = new Miniflare({
     host: '127.0.0.1',
     port: 0,
-    workers: [{ modules: true, compatibilityDate: '2026-01-01',
-    script: `export default { fetch() {
+    workers: [{ config: { name: 'security-probe', compatibilityDate: '2026-01-01' },
+    legacy: { serviceWorkerScript: `addEventListener('fetch', (event) => {
       const pair = new WebSocketPair();
       pair[1].accept();
       pair[1].addEventListener('message', (event) => pair[1].send(event.data));
-      return new Response(null, { status: 101, webSocket: pair[0] });
-    } }` }],
+      event.respondWith(new Response(null, { status: 101, webSocket: pair[0] }));
+    });` } }],
   });
   let ws;
   try {
