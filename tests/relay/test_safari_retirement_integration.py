@@ -346,7 +346,7 @@ class RetirementIntegrationTests(unittest.TestCase):
                 record, lock, slot, marker, _ = prepare(root, 'opening')
                 original = record.read_bytes()
                 child = subprocess.run(
-                    [sys.executable, '-c', script, __file__, str(root), boundary],
+                    [sys.executable, '-I', '-B', '-c', script, __file__, str(root), boundary],
                     capture_output=True, text=True, timeout=10,
                 )
                 self.assertEqual(child.returncode, -signal.SIGKILL, child.stderr)
@@ -371,7 +371,7 @@ class RetirementIntegrationTests(unittest.TestCase):
             root = Path(temp).resolve()
             record, lock, slot, marker, foreign_global = prepare(root, 'opening')
             before = {path: path.read_bytes() for path in (record, lock, slot, foreign_global)}
-            child = subprocess.run([sys.executable, '-c', script, __file__, str(root)],
+            child = subprocess.run([sys.executable, '-I', '-B', '-c', script, __file__, str(root)],
                                    capture_output=True, text=True, timeout=10)
             self.assertEqual(child.returncode, -signal.SIGKILL, child.stderr)
             self.assertFalse(marker.exists())
