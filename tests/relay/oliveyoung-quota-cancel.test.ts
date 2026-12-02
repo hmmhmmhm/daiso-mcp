@@ -57,3 +57,50 @@ it('할당량 확인 중 합류한 요청이 살아 있으면 원본을 한 번 
   expect((await secondResponse).status).toBe(200);
   expect(runner).toHaveBeenCalledOnce();
 });
+
+it('취소된 작업이 종료되는 순간 도착한 새 요청은 새 작업으로 처리한다', async () => {
+  let release!: (allowed: boolean) => void;
+  let releaseSecond!: (allowed: boolean) => void;
+  const takeQuota = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          release = resolve;
+        }),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          releaseSecond = resolve;
+        }),
+    );
+  const runner = vi.fn(async () => ({ status: 'SUCCESS' }));
+  const first = new AbortController();
+  const second = new AbortController();
+  const third = new AbortController();
+  const outcomes: string[] = [];
+  let secondResponse: Promise<Response> | undefined;
+  const relay = createOliveyoungRelay('test', runner, {
+    takeQuota,
+    onEvent: (event) => {
+      if (event.stage === 'cache') outcomes.push(event.outcome);
+      if (event.stage === 'quota' && event.outcome === 'consumed' && !secondResponse)
+        secondResponse = relay(request(second.signal, 'b'));
+    },
+  });
+  const firstResponse = relay(request(first.signal, 'a'));
+  await vi.waitFor(() => expect(takeQuota).toHaveBeenCalledOnce());
+  first.abort();
+  release(true);
+  expect((await firstResponse).status).toBe(503);
+  expect(secondResponse).toBeDefined();
+  await vi.waitFor(() => expect(takeQuota).toHaveBeenCalledTimes(2));
+  const thirdResponse = relay(request(third.signal, 'c'));
+  await vi.waitFor(() => expect(outcomes).toContain('coalesced'));
+  releaseSecond(true);
+  expect((await secondResponse!).status).toBe(200);
+  expect((await thirdResponse).status).toBe(200);
+  expect(takeQuota).toHaveBeenCalledTimes(2);
+  expect(runner).toHaveBeenCalledOnce();
+});

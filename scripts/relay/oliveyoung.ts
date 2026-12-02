@@ -281,10 +281,16 @@ export function createOliveyoungRelay(
             ([signal, arrived]) =>
               signal.aborted || entry!.startedAt - arrived >= MAX_QUEUE_WAIT_MS,
           );
+        const removeOwnPending = () => {
+          if (pending.get(key) === entry) pending.delete(key);
+        };
         const task = tail
           .then(async (): Promise<Result> => {
             entry!.startedAt = Date.now();
-            if (allWaitersFinished()) return null;
+            if (allWaitersFinished()) {
+              removeOwnPending();
+              return null;
+            }
             const cooling = cooldownError(operation);
             if (cooling) throw cooling;
             options.assertReady?.();
@@ -300,7 +306,10 @@ export function createOliveyoungRelay(
                 return 'unavailable';
               }
             }
-            if (allWaitersFinished()) return null;
+            if (allWaitersFinished()) {
+              removeOwnPending();
+              return null;
+            }
             reservation.commit();
             let result: OliveyoungApiResponse;
             try {
@@ -327,7 +336,7 @@ export function createOliveyoungRelay(
             return result;
           })
           .finally(() => {
-            pending.delete(key);
+            removeOwnPending();
             reservation.release();
           });
         entry = { task, signals, startedAt: 0, requestId };
