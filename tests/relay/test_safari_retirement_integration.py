@@ -64,8 +64,12 @@ def candidate(root):
     return helper
 
 
-@unittest.skipUnless(CANDIDATE, 'requires an explicit isolated helper candidate')
 class RetirementIntegrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not CANDIDATE:
+            raise RuntimeError('DAISO_SAFARI_HELPER_CANDIDATE is required for connection regressions')
+
     def test_historical_protocol_one_wrapper_rejects_real_protocol_two_helper(self):
         legacy = load('historical_protocol_one_relay',
                       Path(__file__).with_name('fixtures') / 'protocol_one_wrapper.py')
