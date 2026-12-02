@@ -1,4 +1,5 @@
 """Opt-in wrapper/helper retirement tests using real temporary files, never Safari."""
+import contextlib
 import hashlib
 import io
 import importlib.util
@@ -146,6 +147,131 @@ class RetirementIntegrationTests(unittest.TestCase):
             self.assertEqual(received, ['inventory', 'status', 'inventory'])
             self.assertEqual({file: file.read_bytes() for file in original}, original)
             self.assertFalse(session.with_name(session.name + '.closing.json').exists())
+
+    def test_real_protocol_two_confirms_absence_after_its_successful_close(self):
+        self.exercise_successful_close_race(reappears=False)
+
+    def test_real_protocol_two_preserves_evidence_when_window_id_reappears_after_close(self):
+        self.exercise_successful_close_race(reappears=True)
+
+    def exercise_successful_close_race(self, *, reappears):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            base = root / 'relay'
+            foreign_base = root / 'foreign-owner'
+            base.mkdir(mode=0o700)
+            foreign_base.mkdir(mode=0o700)
+            helper = candidate(root)
+            self.assertEqual(helper.OWNED_STOP_PROTOCOL, 2)
+            registry = helper.LOCK.parent
+            registry.mkdir(mode=0o700)
+            slots = registry / 'window-slots'
+            slots.mkdir(mode=0o700)
+            session = base / f'safari-session-{os.getpid()}.json'
+            lock = session.with_name(session.name + '.lock')
+            marker = session.with_name(session.name + '.closing.json')
+            slot = slots / (hashlib.sha256(str(session).encode()).hexdigest() + '.json')
+            foreign_session = foreign_base / 'session.json'
+            foreign_slot = slots / (hashlib.sha256(str(foreign_session).encode()).hexdigest() + '.json')
+            private(foreign_session, json.dumps({'window_id': 456, 'safari_pid': '99', 'lock_scope': 'window'}))
+            private(helper.LOCK, str(foreign_session))
+            private(foreign_slot, json.dumps({'session': str(foreign_session)}))
+
+            def identity(path):
+                info = path.stat()
+                return info.st_dev, info.st_ino, info.st_mode, path.read_bytes()
+
+            foreign = {file: identity(file) for file in (helper.LOCK, foreign_slot, foreign_session)}
+            owned = {}
+            windows = {123, 456}
+            trace = []
+            commands = []
+            status_count = 0
+
+            def operate(_helper, path, command, *_args):
+                self.assertEqual(path, session)
+                commands.append(command)
+                if command == 'start':
+                    private(session, json.dumps({'window_id': 123, 'safari_pid': '99', 'lock_scope': 'window'}))
+                    private(lock, str(session))
+                    private(slot, json.dumps({'session': str(session)}))
+                    owned.update({file: identity(file) for file in (session, lock, slot)})
+                    return {'ok': True, 'result': {'session': str(session), 'created': True}, 'window': {'id': 123}}
+                self.assertEqual(command, 'navigate')
+
+            def safari_pid():
+                trace.append(('pid', '99'))
+                return '99'
+
+            def apple(script):
+                nonlocal status_count
+                self.assertNotIn('window id 456', script)
+                if 'get id of every window' in script:
+                    if reappears and status_count == 3:
+                        windows.add(123)
+                    result = ', '.join(str(window) for window in sorted(windows))
+                    trace.append(('inventory', result))
+                    return result
+                if 'close window id' in script:
+                    self.assertIn('close window id 123', script)
+                    self.assertTrue(marker.is_file())
+                    trace.append(('close', 123))
+                    return ''
+                self.assertIn('window id 123', script)
+                self.assertIn('miniaturized of w as text', script)
+                status_count += 1
+                if status_count == 3:
+                    self.assertIn(('close', 123), trace)
+                    windows.remove(123)
+                    trace.append(('status', 'window-absent'))
+                    return 'window-absent'
+                self.assertLess(status_count, 3)
+                trace.append(('status', 'true|false|1'))
+                return 'true|false|1'
+
+            loader = SimpleNamespace(exec_module=lambda _module: None)
+            spec = SimpleNamespace(loader=loader)
+            payload = {'script': 'async () => ({})', 'args': {'path': '/oystore/api/stock/stock-stores'}}
+            output = io.StringIO()
+            with patch.object(sys, 'argv', ['helper', str(base)]), \
+                 patch.object(sys, 'stdin', io.StringIO(json.dumps(payload))), \
+                 patch.object(wrapper.importlib.util, 'spec_from_file_location', return_value=spec), \
+                 patch.object(wrapper.importlib.util, 'module_from_spec', return_value=helper), \
+                 patch.object(wrapper, 'operate', side_effect=operate), \
+                 patch.object(wrapper, 'evaluate', return_value={'done': True, 'value': {'status': 200}}), \
+                 patch.object(helper, 'ensure_safari', return_value='99'), \
+                 patch.object(helper, 'safari_pid', side_effect=safari_pid), \
+                 patch.object(helper, 'apple', side_effect=apple), contextlib.redirect_stdout(output):
+                if reappears:
+                    with self.assertRaisesRegex(RuntimeError, 'Window ID reappeared') as raised:
+                        wrapper.main()
+                    self.assertEqual(raised.exception.safari_stage, 'stop')
+                    self.assertEqual(raised.exception.safari_cleanup, 'failed')
+                else:
+                    wrapper.main()
+
+            self.assertEqual(commands, ['start', 'navigate'])
+            self.assertEqual(len(owned), 3)
+            self.assertEqual(trace.count(('close', 123)), 1)
+            after_close = trace[trace.index(('close', 123)) + 1:]
+            events = [event for event in after_close if event[0] != 'pid']
+            self.assertEqual(events[:2], [('inventory', '123, 456'), ('status', 'window-absent')])
+            for index, event in enumerate(after_close):
+                if event[0] == 'inventory':
+                    self.assertEqual(after_close[index - 1], ('pid', '99'))
+                    self.assertEqual(after_close[index + 1], ('pid', '99'))
+            self.assertEqual({file: identity(file) for file in foreign}, foreign)
+            self.assertIn(456, windows)
+            if reappears:
+                self.assertEqual(events[2:], [('inventory', '123, 456')])
+                self.assertEqual(output.getvalue(), '')
+                self.assertEqual({file: identity(file) for file in owned}, owned)
+                self.assertEqual(json.loads(marker.read_bytes()), {'version': 1, 'safari_pid': '99', 'window_id': 123})
+            else:
+                self.assertEqual(events[2:], [('inventory', '456')] * 3)
+                self.assertEqual(json.loads(output.getvalue()), {'status': 200})
+                self.assertEqual(windows, {456})
+                self.assertFalse(any(file.exists() for file in (*owned, marker)))
 
     def test_real_helper_binds_all_three_retirement_proofs(self):
         for kind, proof in (
