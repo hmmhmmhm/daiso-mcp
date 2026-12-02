@@ -276,16 +276,15 @@ export function createOliveyoungRelay(
         const reservation = admission.reserve();
         if (!reservation) return consumerDenied();
         const signals = new Map([[request.signal, queuedAt]]);
+        const allWaitersFinished = () =>
+          [...signals].every(
+            ([signal, arrived]) =>
+              signal.aborted || entry!.startedAt - arrived >= MAX_QUEUE_WAIT_MS,
+          );
         const task = tail
           .then(async (): Promise<Result> => {
             entry!.startedAt = Date.now();
-            if (
-              [...signals].every(
-                ([signal, arrived]) =>
-                  signal.aborted || entry!.startedAt - arrived >= MAX_QUEUE_WAIT_MS,
-              )
-            )
-              return null;
+            if (allWaitersFinished()) return null;
             const cooling = cooldownError(operation);
             if (cooling) throw cooling;
             options.assertReady?.();
@@ -301,6 +300,7 @@ export function createOliveyoungRelay(
                 return 'unavailable';
               }
             }
+            if (allWaitersFinished()) return null;
             reservation.commit();
             let result: OliveyoungApiResponse;
             try {
