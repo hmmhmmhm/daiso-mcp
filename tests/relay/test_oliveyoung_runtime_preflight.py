@@ -121,6 +121,19 @@ class OliveyoungRuntimePreflightTests(unittest.TestCase):
         marker.unlink(); marker.symlink_to(target)
         self.assertEqual(self.verify('rollback-absent'), 'reject:rollback-marker-invalid')
 
+    def test_rollback_output_is_fixed_and_does_not_disclose_paths(self):
+        (self.source / 'scripts/relay/safari-stop-ownership.py').unlink()
+        (self.runtime / 'scripts/relay/safari-stop-ownership.py').unlink()
+        marker = self.source / 'scripts/relay/.safari-stop-ownership.absent'
+        marker.write_bytes(b'absent\n'); marker.chmod(0o600)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = MODULE.main(['rollback-absent', str(self.plist), str(self.runtime), str(self.source)])
+        self.assertEqual(code, 0)
+        self.assertEqual(output.getvalue(), 'oy-runtime-preflight=rollback-verified\n')
+        self.assertNotIn(str(self.root), output.getvalue())
+        self.assertNotIn('PRIVATE_TOKEN_SENTINEL', output.getvalue())
+
     def test_new_helper_must_match_and_source_must_exist(self):
         target = self.runtime / 'scripts/relay/safari-stop-ownership.py'
         target.write_text('wrong bytes')
