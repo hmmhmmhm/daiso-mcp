@@ -57,12 +57,12 @@ describe('repository maintenance configuration', () => {
     });
   });
 
-  it('Miniflare가 아직 선택하지 못하는 Sharp 보안 버전을 부모 범위로 고정한다', () => {
+  it('Miniflare가 아직 선택하지 못하는 의존성 보안 버전을 부모 범위로 고정한다', () => {
     const pkg = JSON.parse(readText('package.json')) as {
       overrides?: Record<string, string | Record<string, string>>;
     };
 
-    expect(pkg.overrides?.miniflare).toEqual({ sharp: '0.35.5', undici: '7.30.1' });
+    expect(pkg.overrides?.miniflare).toEqual({ sharp: '0.35.5', undici: '7.30.1', ws: '8.23.1' });
   });
 
   it('brace-expansion은 취약점이 수정된 5.0.8 이상을 사용한다', () => {
