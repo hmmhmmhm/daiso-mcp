@@ -173,7 +173,7 @@ async function requestConvenienceRelayRaw<T>(
           status === 429 || status >= 500,
           /^[1-5]\d{2}$/.test(response.headers.get('x-relay-upstream-status') ?? '')
             ? Number(response.headers.get('x-relay-upstream-status'))
-            : status,
+            : operation.startsWith('seven-') && status === 502 ? undefined : status,
           parseRelayQuota(status, response.headers),
         );
       }
