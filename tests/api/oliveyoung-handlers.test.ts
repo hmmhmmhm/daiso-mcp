@@ -29,6 +29,7 @@ function createMockContext(query: Record<string, string> = {}) {
       ZYTE_API_KEY: 'test-key',
     },
     req: {
+      raw: new Request('https://example.test/'),
       query: (key: string) => query[key],
       param: () => undefined,
     },

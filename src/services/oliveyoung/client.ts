@@ -142,7 +142,7 @@ export async function fetchOliveyoungStores(
     writeStaleResult(oliveyoungStoreSearchCache, cacheKey, result, cloneOliveyoungStoreSearchResult);
     return result;
   } catch (error) {
-    if (options.bypassCache) throw error;
+    if (options.bypassCache || options.signal?.aborted) throw error;
     const staleResult = readStaleResult(oliveyoungStoreSearchCache, cacheKey, cloneOliveyoungStoreSearchResult);
     if (staleResult) {
       return staleResult;
@@ -198,7 +198,7 @@ export async function fetchOliveyoungProducts(
     writeStaleResult(oliveyoungProductSearchCache, cacheKey, result, cloneOliveyoungProductSearchResult);
     return result;
   } catch (error) {
-    if (options.bypassCache) throw error;
+    if (options.bypassCache || options.signal?.aborted) throw error;
     const staleResult = readStaleResult(oliveyoungProductSearchCache, cacheKey, cloneOliveyoungProductSearchResult);
     if (staleResult) {
       return {
@@ -318,7 +318,7 @@ export async function enrichOliveyoungProductsWithNearbyStoreInventory(
           try {
             productId = await fetchOliveyoungProductId(product.goodsNumber, options);
           } catch (error) {
-            if (options.bypassCache) throw error;
+            if (options.bypassCache || options.signal?.aborted) throw error;
             return { checked: false, product };
           }
 
@@ -340,7 +340,7 @@ export async function enrichOliveyoungProductsWithNearbyStoreInventory(
               options
             );
           } catch (error) {
-            if (options.bypassCache) throw error;
+            if (options.bypassCache || options.signal?.aborted) throw error;
             return { checked: false, product };
           }
 
