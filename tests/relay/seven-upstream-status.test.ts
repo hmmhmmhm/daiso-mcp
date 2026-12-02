@@ -52,11 +52,13 @@ it('미분류 Seven stock 400은 본문을 공개하지 않고 상태만 기록�
   expect(onEvent).toHaveBeenCalledWith(expect.objectContaining({ status: 502, upstreamStatus: 400 }));
   expect(JSON.stringify(onEvent.mock.calls)).not.toContain('private');
 });
-it('Seven 이외의 오류 기록은 바꾸지 않는다', async () => {
+it('CU 원본 오류 상태를 기록하고 다른 편의점 오류 기록은 바꾸지 않는다', async () => {
   const onEvent = vi.fn();
   const relay = createConvenienceRelay('test-token', { takeQuota: async () => true, onEvent, fetcher: async () => new Response('', { status: 500 }) });
   expect((await relay(request('cu-prime', {}))).status).toBe(502);
-  expect(onEvent.mock.calls[0][0]).not.toHaveProperty('upstreamStatus');
+  expect(onEvent.mock.calls[0][0]).toEqual(expect.objectContaining({ upstreamStatus: 500 }));
+  expect((await relay(request('gs25-products', { query: '과자' }))).status).toBe(502);
+  expect(onEvent.mock.calls[1][0]).not.toHaveProperty('upstreamStatus');
 });
 it('응답 스트림의 미분류 오류에 원본 상태를 추정해서 붙이지 않는다', async () => {
   const onEvent = vi.fn();
