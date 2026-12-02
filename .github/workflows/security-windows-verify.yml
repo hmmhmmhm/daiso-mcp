@@ -1,0 +1,22 @@
+name: Isolated Windows security verification
+on:
+  push:
+    branches: [verify/security-windows-20261202]
+    paths: [.github/workflows/security-windows-verify.yml]
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.repository == 'hmmhmmhm/daiso-mcp' && github.ref == 'refs/heads/verify/security-windows-20261202' && github.event.created && !github.event.deleted
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.15.0'
+          package-manager-cache: false
+      - run: npm ci
+      - run: node docs/temporary-security-verification/security-windows-probe.cjs
