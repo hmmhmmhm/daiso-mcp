@@ -14,37 +14,33 @@
   "timezone": "Asia/Seoul",
   "coverageVersion": 1,
   "days": 30,
-  "startDate": "2026-11-01",
-  "endDate": "2026-11-30",
-  "updatedAt": "2026-12-01T05:50:19.818Z",
-  "renderedAt": "2026-12-01T05:50:19.818Z",
-  "total": 476825870,
-  "average": 15894196,
-  "median": 16359515,
+  "startDate": "2026-11-02",
+  "endDate": "2026-12-01",
+  "updatedAt": "2026-12-02T13:07:22.072Z",
+  "renderedAt": "2026-12-02T13:07:22.072Z",
+  "total": 484536095,
+  "average": 16151203,
+  "median": 16600295,
   "peak": {
     "date": "2026-11-03",
     "requests": 20954671
   },
-  "recent7Total": 121653497,
-  "recent7Average": 17379071,
-  "previous7Total": 96834720,
-  "weekOverWeekDiff": 24818777,
-  "weekOverWeekPercent": 25.63003951475256,
+  "recent7Total": 126507770,
+  "recent7Average": 18072539,
+  "previous7Total": 94928712,
+  "weekOverWeekDiff": 31579058,
+  "weekOverWeekPercent": 33.26607654805219,
   "latest": {
-    "date": "2026-11-30",
-    "requests": 20085759
+    "date": "2026-12-01",
+    "requests": 20084511
   },
   "previous": {
-    "date": "2026-11-29",
-    "requests": 16592266
+    "date": "2026-11-30",
+    "requests": 20086225
   },
-  "dayOverDayDiff": 3493493,
-  "dayOverDayPercent": 21.054948130653163,
+  "dayOverDayDiff": -1714,
+  "dayOverDayPercent": -0.00853321119324313,
   "points": [
-    {
-      "date": "2026-11-01",
-      "requests": 12374383
-    },
     {
       "date": "2026-11-02",
       "requests": 18384886
@@ -143,7 +139,7 @@
     },
     {
       "date": "2026-11-26",
-      "requests": 17832257
+      "requests": 17831888
     },
     {
       "date": "2026-11-27",
@@ -159,7 +155,11 @@
     },
     {
       "date": "2026-11-30",
-      "requests": 20085759
+      "requests": 20086225
+    },
+    {
+      "date": "2026-12-01",
+      "requests": 20084511
     }
   ]
 }
