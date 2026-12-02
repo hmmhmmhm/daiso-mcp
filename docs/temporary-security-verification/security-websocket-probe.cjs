@@ -4,16 +4,15 @@ const WebSocket = require('ws');
 
 async function main() {
   const mf = new Miniflare({
-    modules: true,
     host: '127.0.0.1',
     port: 0,
-    compatibilityDate: '2026-01-01',
+    workers: [{ modules: true, compatibilityDate: '2026-01-01',
     script: `export default { fetch() {
       const pair = new WebSocketPair();
       pair[1].accept();
       pair[1].addEventListener('message', (event) => pair[1].send(event.data));
       return new Response(null, { status: 101, webSocket: pair[0] });
-    } }`,
+    } }` }],
   });
   let ws;
   try {

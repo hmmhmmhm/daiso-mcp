@@ -1,4 +1,4 @@
-name: Isolated dependency security verification
+name: Isolated WebSocket compatibility verification
 on:
   push:
     branches: [verify/security-v2-20261202]
