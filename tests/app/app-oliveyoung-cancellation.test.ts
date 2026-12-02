@@ -101,10 +101,10 @@ it('propagates a health check deadline to its in-flight relay request', async ()
   const fetcher = vi.fn((url: string, options: RequestInit) => new Promise<Response>((resolve, reject) => {
     if (url.endsWith('/find-store') || url.endsWith('/product-search-v3')) {
       const data = url.endsWith('/find-store') ? { storeList: [] } : { serachList: [{ goodsNumber: 'A1' }] };
-      setTimeout(() => resolve(Response.json({ status: 'SUCCESS', data })), 60);
+      setTimeout(() => resolve(Response.json({ status: 'SUCCESS', data })), 300);
       return;
     }
-    const timer = setTimeout(() => resolve(Response.json({ status: 'SUCCESS', data: {} })), 250);
+    const timer = setTimeout(() => resolve(Response.json({ status: 'SUCCESS', data: {} })), 1500);
     options.signal?.addEventListener('abort', () => {
       abortReason = options.signal?.reason?.name || '';
       clearTimeout(timer);
@@ -113,7 +113,7 @@ it('propagates a health check deadline to its in-flight relay request', async ()
   }));
   vi.stubGlobal('fetch', fetcher);
   const response = await app.request(
-    '/api/health/checks?mode=full&check=oliveyoung.inventory&fresh=true&timeoutMs=100',
+    '/api/health/checks?mode=full&check=oliveyoung.inventory&fresh=true&timeoutMs=800',
     { headers: { Authorization: 'Bearer test-secret', 'x-health-check-force-fresh': 'true' } },
     { HEALTH_CHECK_SECRET: 'test-secret', OY_RELAY_URL: 'https://relay.example', OY_RELAY_TOKEN: 'test-token' },
   );
