@@ -92,6 +92,35 @@ class OliveyoungRuntimePreflightTests(unittest.TestCase):
         target.unlink(); os.mkfifo(target)
         self.assertEqual(self.verify('plan'), 'reject:runtime-file-invalid')
 
+    def test_rollback_verifies_original_files_and_explicit_helper_absence(self):
+        (self.source / 'scripts/relay/safari-stop-ownership.py').unlink()
+        (self.runtime / 'scripts/relay/safari-stop-ownership.py').unlink()
+        marker = self.source / 'scripts/relay/.safari-stop-ownership.absent'
+        marker.write_bytes(b'absent\n'); marker.chmod(0o600)
+        self.assertEqual(self.verify('rollback-absent'), 'rollback-verified')
+        (self.runtime / 'scripts/relay/safari-stop-ownership.py').write_text('unexpected')
+        self.assertEqual(self.verify('rollback-absent'), 'reject:rollback-unexpected-file')
+
+    def test_rollback_rejects_untrusted_or_contradictory_absence_marker(self):
+        (self.source / 'scripts/relay/safari-stop-ownership.py').unlink()
+        (self.runtime / 'scripts/relay/safari-stop-ownership.py').unlink()
+        marker = self.source / 'scripts/relay/.safari-stop-ownership.absent'
+        marker.write_text('incorrect'); marker.chmod(0o600)
+        self.assertEqual(self.verify('rollback-absent'), 'reject:rollback-marker-invalid')
+        marker.write_bytes(b'absent\n')
+        (self.source / 'scripts/relay/safari-stop-ownership.py').write_text('contradiction')
+        self.assertEqual(self.verify('rollback-absent'), 'reject:rollback-unexpected-file')
+
+    def test_rollback_rejects_nonprivate_or_symlink_marker(self):
+        (self.source / 'scripts/relay/safari-stop-ownership.py').unlink()
+        (self.runtime / 'scripts/relay/safari-stop-ownership.py').unlink()
+        marker = self.source / 'scripts/relay/.safari-stop-ownership.absent'
+        marker.write_bytes(b'absent\n'); marker.chmod(0o644)
+        self.assertEqual(self.verify('rollback-absent'), 'reject:rollback-marker-invalid')
+        target = self.root / 'marker-target'; target.write_bytes(b'absent\n'); target.chmod(0o600)
+        marker.unlink(); marker.symlink_to(target)
+        self.assertEqual(self.verify('rollback-absent'), 'reject:rollback-marker-invalid')
+
     def test_new_helper_must_match_and_source_must_exist(self):
         target = self.runtime / 'scripts/relay/safari-stop-ownership.py'
         target.write_text('wrong bytes')

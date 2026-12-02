@@ -42,6 +42,10 @@ class RelayTests(unittest.TestCase):
         self.retirement_records = {}
         self.helper.retired_window_snapshot = lambda _session, _parent, _identity: ('fake-evidence',)
         self.helper.unresolved_owned_slots = lambda _base: False
+        self.helper.main = lambda: None
+        self.helper.js = lambda *_args: '{}'
+        self.helper.opening_cleanup_script = lambda _nonce: ''
+        self.helper.release = lambda *_args: None
 
     def fake_confirm_retirement(self, session, _parent, record, _expected, _evidence, _proof, *, archive_name):
         self.assertTrue((session.parent / 'retired-safari-sessions' / archive_name).exists())
@@ -201,6 +205,27 @@ class RelayTests(unittest.TestCase):
         with patch.object(m, 'retire_restarted_sessions', side_effect=AssertionError('must not retire')):
             with self.assertRaisesRegex(RuntimeError, 'unsupported-stop-protocol'):
                 self.run_main('--check')
+
+    def test_check_rejects_missing_request_capability_before_safari(self):
+        self.helper.uuid = None
+        self.helper.ensure_safari = lambda: self.fail('must not prepare Safari')
+        with self.assertRaisesRegex(RuntimeError, 'unsupported-stop-protocol'):
+            self.run_main('--check')
+
+    def test_check_rejects_each_missing_helper_method(self):
+        methods = ('main', 'apple', 'js', 'safari_pid', 'ensure_safari',
+                   'opening_cleanup_script', 'release', 'stop_bound', 'session_guard',
+                   'unresolved_owned_slots', 'retired_window_snapshot',
+                   'confirm_retired_window', 'resume_retired_window')
+        for name in methods:
+            with self.subTest(name=name):
+                original = getattr(self.helper, name)
+                setattr(self.helper, name, None)
+                try:
+                    with self.assertRaisesRegex(RuntimeError, 'unsupported-stop-protocol'):
+                        self.run_main('--check')
+                finally:
+                    setattr(self.helper, name, original)
 
     def test_retirement_preserves_session_with_unresolved_close_marker(self):
         original = self.old_session()

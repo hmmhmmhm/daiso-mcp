@@ -466,9 +466,13 @@ def main():
     helper = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(helper)
     required = ('stop_bound', 'session_guard', 'unresolved_owned_slots',
-                'retired_window_snapshot', 'confirm_retired_window', 'resume_retired_window')
+                'retired_window_snapshot', 'confirm_retired_window', 'resume_retired_window',
+                'main', 'apple', 'js', 'safari_pid', 'ensure_safari',
+                'opening_cleanup_script', 'release')
     if (type(getattr(helper, 'OWNED_STOP_PROTOCOL', None)) is not int
             or helper.OWNED_STOP_PROTOCOL != 1
+            or not isinstance(getattr(helper, 'LOCK', None), Path) or not helper.LOCK.is_absolute()
+            or not callable(getattr(getattr(helper, 'uuid', None), 'uuid4', None))
             or not all(callable(getattr(helper, name, None)) for name in required)):
         raise RuntimeError('unsupported-stop-protocol')
     session = base / ('safari-session-' + str(os.getpid()) + '.json')

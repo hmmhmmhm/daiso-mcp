@@ -48,6 +48,10 @@ class OwnershipTests(unittest.TestCase):
         self.helper.retired_window_snapshot = lambda *_args: ('fixture',)
         self.helper.confirm_retired_window = lambda *_args, **_kwargs: None
         self.helper.resume_retired_window = lambda *_args: None
+        self.helper.main = lambda: None
+        self.helper.js = lambda *_args: '{}'
+        self.helper.opening_cleanup_script = lambda _nonce: ''
+        self.helper.release = lambda *_args: None
 
     def tearDown(self):
         signal.signal(signal.SIGTERM, self.previous)
