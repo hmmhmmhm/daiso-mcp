@@ -517,9 +517,12 @@ def main():
     primary_error = None
     result = None
     owned = None
+    pin_stack = contextlib.ExitStack()
     try:
         started = operate(helper, session, 'start', '--independent-window')
-        candidate = ownership.snapshot(helper, session)
+        candidate, pinned = ownership.pin_ownership(helper, session)
+        for pinned_fd in pinned:
+            pin_stack.callback(os.close, pinned_fd)
         if (not isinstance(started, dict) or started.get('ok') is not True
                 or not isinstance(started.get('result'), dict)
                 or started['result'].get('session') != str(session)
@@ -560,76 +563,79 @@ def main():
         failed = True
         primary_error = error
     finally:
-        # 중단 시에도 소유 창만 회수하고 불명확한 소유권은 덮어쓰지 않습니다.
-        signal.signal(signal.SIGTERM, signal.SIG_IGN)
         try:
-            has_session = owned is not None or ownership.has_evidence(helper, session)
-        except Exception as error:
-            cleanup = 'failed'
-            if not failed:
-                stage = 'stop'
-                failed = True
-                primary_error = error
-        else:
-            if has_session:
-                # Separate helper invocation from its stdout parsing so a failed
-                # stop can be classified without exposing its output or exception.
-                try:
-                    if owned is None:
-                        raise RuntimeError('start-ownership-unconfirmed')
-                    ownership.verify_before_stop(helper, session, owned)
-                    output = helper.stop_bound(
-                        session, owned, lambda path: ownership.snapshot(helper, path))
-                except subprocess.TimeoutExpired as error:
-                    cleanup = 'failed'
-                    cleanup_detail = 'stop-timeout'
-                    if not failed:
-                        stage = 'stop'
-                        failed = True
-                        primary_error = error
-                except TimeoutError as error:
-                    cleanup = 'failed'
-                    cleanup_detail = 'stop-timeout'
-                    if not failed:
-                        stage = 'stop'
-                        failed = True
-                        primary_error = error
-                except OSError as error:
-                    cleanup = 'failed'
-                    cleanup_detail = 'stop-os-error'
-                    if not failed:
-                        stage = 'stop'
-                        failed = True
-                        primary_error = error
-                except Exception as error:
-                    cleanup = 'failed'
-                    cleanup_detail = 'stop-unknown'
-                    if not failed:
-                        stage = 'stop'
-                        failed = True
-                        primary_error = error
-                else:
+            # 중단 시에도 소유 창만 회수하고 불명확한 소유권은 덮어쓰지 않습니다.
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+            try:
+                has_session = owned is not None or ownership.has_evidence(helper, session)
+            except Exception as error:
+                cleanup = 'failed'
+                if not failed:
+                    stage = 'stop'
+                    failed = True
+                    primary_error = error
+            else:
+                if has_session:
+                    # Separate helper invocation from its stdout parsing so a failed
+                    # stop can be classified without exposing its output or exception.
                     try:
-                        stop_result = decode_output(output)
+                        if owned is None:
+                            raise RuntimeError('start-ownership-unconfirmed')
+                        ownership.verify_before_stop(helper, session, owned)
+                        output = helper.stop_bound(
+                            session, owned, lambda path: ownership.snapshot(helper, path))
+                    except subprocess.TimeoutExpired as error:
+                        cleanup = 'failed'
+                        cleanup_detail = 'stop-timeout'
+                        if not failed:
+                            stage = 'stop'
+                            failed = True
+                            primary_error = error
+                    except TimeoutError as error:
+                        cleanup = 'failed'
+                        cleanup_detail = 'stop-timeout'
+                        if not failed:
+                            stage = 'stop'
+                            failed = True
+                            primary_error = error
+                    except OSError as error:
+                        cleanup = 'failed'
+                        cleanup_detail = 'stop-os-error'
+                        if not failed:
+                            stage = 'stop'
+                            failed = True
+                            primary_error = error
                     except Exception as error:
                         cleanup = 'failed'
-                        cleanup_detail = 'stop-output-decode-error'
+                        cleanup_detail = 'stop-unknown'
                         if not failed:
                             stage = 'stop'
                             failed = True
                             primary_error = error
                     else:
                         try:
-                            ownership.confirm_stop(helper, session, owned, stop_result)
+                            stop_result = decode_output(output)
                         except Exception as error:
                             cleanup = 'failed'
-                            cleanup_detail = 'stop-unknown'
+                            cleanup_detail = 'stop-output-decode-error'
                             if not failed:
                                 stage = 'stop'
                                 failed = True
                                 primary_error = error
                         else:
-                            cleanup = 'success'
+                            try:
+                                ownership.confirm_stop(helper, session, owned, stop_result)
+                            except Exception as error:
+                                cleanup = 'failed'
+                                cleanup_detail = 'stop-unknown'
+                                if not failed:
+                                    stage = 'stop'
+                                    failed = True
+                                    primary_error = error
+                            else:
+                                cleanup = 'success'
+        finally:
+            pin_stack.close()
     if failed:
         primary_error.safari_stage = stage
         primary_error.safari_cleanup = cleanup

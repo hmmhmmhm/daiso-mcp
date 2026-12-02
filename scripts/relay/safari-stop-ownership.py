@@ -22,8 +22,10 @@ def private_file(path, *, dir_fd=None):
             raw.extend(chunk)
         after = os.fstat(fd)
         if (len(raw) != info.st_size or len(raw) > 16384
-                or (info.st_dev, info.st_ino, info.st_size) !=
-                (after.st_dev, after.st_ino, after.st_size)):
+                or (info.st_dev, info.st_ino, info.st_size, info.st_mode, info.st_uid,
+                    info.st_mtime_ns, info.st_ctime_ns) !=
+                (after.st_dev, after.st_ino, after.st_size, after.st_mode, after.st_uid,
+                 after.st_mtime_ns, after.st_ctime_ns)):
             raise RuntimeError('ownership-evidence-changed')
         return (info.st_dev, info.st_ino), bytes(raw)
     finally:
@@ -111,6 +113,35 @@ def snapshot(helper, session):
     check_global(helper, session)
     return (session_identity, state['safari_pid'], state['window_id'], lock_identity,
             slot_dir_identity, slot_identity)
+
+
+def pin_ownership(helper, session):
+    """Open the evidence first and keep its inodes allocated for this request."""
+    descriptors = []
+    try:
+        for path in (session, session.with_name(session.name + '.lock')):
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            descriptors.append(fd)
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                raise RuntimeError('ownership-evidence-changed')
+        slot_fd, slot_dir_identity = open_slot_directory(helper)
+        descriptors.append(slot_fd)
+        fd = os.open(slot_name(session), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=slot_fd)
+        descriptors.append(fd)
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise RuntimeError('ownership-evidence-changed')
+        expected = snapshot(helper, session)
+        identities = [(os.fstat(fd).st_dev, os.fstat(fd).st_ino) for fd in descriptors]
+        if (identities != [expected[0], expected[3], expected[4], expected[5]]
+                or slot_dir_identity != expected[4] or snapshot(helper, session) != expected):
+            raise RuntimeError('ownership-evidence-changed')
+        return expected, descriptors
+    except BaseException:
+        for fd in descriptors:
+            os.close(fd)
+        raise
 
 
 def window_state(helper, window_id):

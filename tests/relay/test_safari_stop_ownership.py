@@ -67,6 +67,63 @@ class OwnershipTests(unittest.TestCase):
             m.ownership.snapshot(self.helper, self.session)
         self.assertTrue(marker.exists())
 
+    def test_original_inode_remains_pinned_during_two_replacements(self):
+        self.operate(self.helper, self.session, 'start', '--independent-window')
+        before, descriptors = m.ownership.pin_ownership(self.helper, self.session)
+        try:
+            for _ in range(2):
+                replacement = self.base / 'new-session'
+                self.write_private(replacement, self.session.read_text())
+                os.replace(replacement, self.session)
+            self.assertNotEqual(m.ownership.snapshot(self.helper, self.session), before)
+        finally:
+            for fd in descriptors: os.close(fd)
+
+    def test_replacement_during_initial_snapshot_is_rejected(self):
+        self.operate(self.helper, self.session, 'start', '--independent-window')
+        snapshot = m.ownership.snapshot
+        def replace_then_snapshot(helper, session):
+            for _ in range(2):
+                replacement = self.base / 'new-session'
+                self.write_private(replacement, self.session.read_text())
+                os.replace(replacement, self.session)
+            return snapshot(helper, session)
+        with patch.object(m.ownership, 'snapshot', side_effect=replace_then_snapshot):
+            with self.assertRaisesRegex(RuntimeError, 'ownership-evidence-changed'):
+                m.ownership.pin_ownership(self.helper, self.session)
+
+    def test_partial_pin_failure_closes_already_open_descriptors(self):
+        self.operate(self.helper, self.session, 'start', '--independent-window')
+        real_open = os.open
+        opened = []
+        def fail_slot(path, flags, *args, **kwargs):
+            if path == m.ownership.slot_name(self.session):
+                raise OSError('synthetic slot open failure')
+            fd = real_open(path, flags, *args, **kwargs)
+            opened.append(fd)
+            return fd
+        with patch.object(m.ownership.os, 'open', side_effect=fail_slot):
+            with self.assertRaisesRegex(OSError, 'synthetic slot open failure'):
+                m.ownership.pin_ownership(self.helper, self.session)
+        self.assertEqual(len(opened), 3)
+        for fd in opened:
+            with self.assertRaises(OSError): os.fstat(fd)
+
+    def test_request_failure_closes_pinned_descriptors(self):
+        self.scenario = 'foreign-lock'
+        actual = m.ownership.pin_ownership
+        pinned = []
+        def capture(*args):
+            evidence, fds = actual(*args)
+            pinned.extend(fds)
+            return evidence, fds
+        with patch.object(m.ownership, 'pin_ownership', side_effect=capture):
+            code, _, _ = self.run_case()
+        self.assertEqual(code, 1)
+        self.assertEqual(len(pinned), 4)
+        for fd in pinned:
+            with self.assertRaises(OSError): os.fstat(fd)
+
     def operate(self, _helper, _session, command, *_args, decode=True):
         self.calls.append(command)
         if command == 'start':
@@ -89,6 +146,8 @@ class OwnershipTests(unittest.TestCase):
             if self.scenario != 'destructive-helper-window-present':
                 self.helper.apple = lambda _script: ''
             return json.dumps({'ok': True, 'closed_window_id': 123})
+        if command == 'navigate' and self.scenario == 'navigation-rewrite':
+            self.write_private(self.session, self.session.read_text())
         return {'ok': True}
 
     def evaluate(self, *_args):
@@ -165,6 +224,12 @@ class OwnershipTests(unittest.TestCase):
         self.assertNotIn('stop', self.calls)
         self.assertTrue(self.session.exists())
         self.assertEqual(self.lock.read_text(), str(self.base / 'foreign-session.json'))
+
+    def test_navigation_can_rewrite_unchanged_owned_session(self):
+        self.scenario = 'navigation-rewrite'
+        code, _, _ = self.run_case()
+        self.assertEqual(code, 0)
+        self.assertIn('stop', self.calls)
 
     def test_missing_slot_preserves_session_and_never_calls_stop(self):
         self.scenario = 'missing-slot'
