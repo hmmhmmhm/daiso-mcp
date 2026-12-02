@@ -34,6 +34,7 @@ class OwnershipTests(unittest.TestCase):
         self.helper = SimpleNamespace(
             ensure_safari=lambda: '99', safari_pid=lambda: '99', LOCK=self.global_lock,
             OWNED_STOP_PROTOCOL=1,
+            OPENING_CLEANUP_VERSION=2,
             apple=lambda script: '123' if 'get id of every window' in script else 'true|false|1',
             status=lambda _state: {'id': 123, 'minimized': True, 'visible': False, 'tabs': 1},
             uuid=SimpleNamespace(uuid4=lambda: SimpleNamespace(hex='fixture')),

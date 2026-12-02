@@ -475,6 +475,9 @@ def main():
             or not callable(getattr(getattr(helper, 'uuid', None), 'uuid4', None))
             or not all(callable(getattr(helper, name, None)) for name in required)):
         raise RuntimeError('unsupported-stop-protocol')
+    opening_version = getattr(helper, 'OPENING_CLEANUP_VERSION', None)
+    if type(opening_version) is not int or opening_version < 2:
+        raise RuntimeError('opening-cleanup-helper-upgrade-required')
     session = base / ('safari-session-' + str(os.getpid()) + '.json')
     def unresolved():
         # 확인할 수 없는 global lock에서 ensure_safari나 retirement가 먼저 실행되지 않게 합니다.

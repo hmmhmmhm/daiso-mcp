@@ -42,6 +42,7 @@ class RelayTests(unittest.TestCase):
         self.retirement_records = {}
         self.helper.retired_window_snapshot = lambda _session, _parent, _identity: ('fake-evidence',)
         self.helper.unresolved_owned_slots = lambda _base: False
+        self.helper.OPENING_CLEANUP_VERSION = 2
         self.helper.main = lambda: None
         self.helper.js = lambda *_args: '{}'
         self.helper.opening_cleanup_script = lambda _nonce: ''
@@ -226,6 +227,13 @@ class RelayTests(unittest.TestCase):
                         self.run_main('--check')
                 finally:
                     setattr(self.helper, name, original)
+
+    def test_check_rejects_old_or_invalid_opening_cleanup_version(self):
+        for version in (None, True, 1, '2'):
+            with self.subTest(version=version):
+                self.helper.OPENING_CLEANUP_VERSION = version
+                with self.assertRaisesRegex(RuntimeError, 'opening-cleanup-helper-upgrade-required'):
+                    self.run_main('--check')
 
     def test_retirement_preserves_session_with_unresolved_close_marker(self):
         original = self.old_session()
@@ -829,6 +837,7 @@ class RelayTests(unittest.TestCase):
         own_lock = self.session.with_name(self.session.name + '.lock')
         own_lock.write_text(str(self.session.resolve())); own_lock.chmod(0o600)
         self.helper.ensure_safari = lambda: '99'
+        self.helper.OPENING_CLEANUP_VERSION = 1
         with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
             with self.assertRaisesRegex(RuntimeError, 'upgrade-required'):self.run_main('--check')
         self.assertTrue(opening.exists())
