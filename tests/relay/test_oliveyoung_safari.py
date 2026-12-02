@@ -195,6 +195,13 @@ class RelayTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'unsupported-stop-protocol'):
                 self.run_main('--check')
 
+    def test_check_rejects_incomplete_retirement_contract_before_safari(self):
+        del self.helper.confirm_retired_window
+        self.helper.ensure_safari = lambda: self.fail('must not prepare Safari')
+        with patch.object(m, 'retire_restarted_sessions', side_effect=AssertionError('must not retire')):
+            with self.assertRaisesRegex(RuntimeError, 'unsupported-stop-protocol'):
+                self.run_main('--check')
+
     def test_retirement_preserves_session_with_unresolved_close_marker(self):
         original = self.old_session()
         self.write_global_lock(str(self.session))
@@ -326,7 +333,7 @@ class RelayTests(unittest.TestCase):
         del self.helper.confirm_retired_window
         self.helper.release = lambda *_args: self.fail('unbound release is unsafe')
         with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
-            with self.assertRaisesRegex(RuntimeError, 'unsupported-retirement-release'):
+            with self.assertRaisesRegex(RuntimeError, 'unsupported-stop-protocol'):
                 self.run_main('--check')
         self.assertTrue(self.session.exists()); self.assertTrue(own_lock.exists()); self.assertTrue(slot.exists())
 
@@ -417,7 +424,7 @@ class RelayTests(unittest.TestCase):
         del self.helper.confirm_retired_window
         self.helper.apple = lambda _script: self.fail('must not call Safari')
         with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
-            with self.assertRaisesRegex(RuntimeError, 'unsupported-retirement-release'):
+            with self.assertRaisesRegex(RuntimeError, 'unsupported-stop-protocol'):
                 self.run_main('--check')
         for path, raw in before.items():
             self.assertEqual(path.read_bytes(), raw)

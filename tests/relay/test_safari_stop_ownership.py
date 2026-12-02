@@ -45,6 +45,9 @@ class OwnershipTests(unittest.TestCase):
             self.helper, session, 'stop', decode=False)
         self.helper.session_guard = lambda _session: contextlib.nullcontext()
         self.helper.unresolved_owned_slots = lambda _base: False
+        self.helper.retired_window_snapshot = lambda *_args: ('fixture',)
+        self.helper.confirm_retired_window = lambda *_args, **_kwargs: None
+        self.helper.resume_retired_window = lambda *_args: None
 
     def tearDown(self):
         signal.signal(signal.SIGTERM, self.previous)

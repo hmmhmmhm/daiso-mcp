@@ -465,10 +465,11 @@ def main():
     spec = importlib.util.spec_from_file_location('safari_owned', helper_path)
     helper = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(helper)
+    required = ('stop_bound', 'session_guard', 'unresolved_owned_slots',
+                'retired_window_snapshot', 'confirm_retired_window', 'resume_retired_window')
     if (type(getattr(helper, 'OWNED_STOP_PROTOCOL', None)) is not int
-            or helper.OWNED_STOP_PROTOCOL != 1 or not callable(getattr(helper, 'stop_bound', None))
-            or not callable(getattr(helper, 'session_guard', None))
-            or not callable(getattr(helper, 'unresolved_owned_slots', None))):
+            or helper.OWNED_STOP_PROTOCOL != 1
+            or not all(callable(getattr(helper, name, None)) for name in required)):
         raise RuntimeError('unsupported-stop-protocol')
     session = base / ('safari-session-' + str(os.getpid()) + '.json')
     def unresolved():
