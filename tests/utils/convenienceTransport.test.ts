@@ -68,7 +68,7 @@ it.each([
   expect(hasConvenienceRelay(binding)).toBe(false);
   await expect(requestConvenienceRelay('cu-prime', {}, input || {})).rejects.toThrow('설정');
 });
-it.each([429, 503, 504, 302, 401, 500])(
+it.each([429, 502, 503, 504, 302, 401, 500])(
   'HTTP %i를 안전한 서비스 오류로 전달한다',
   async (status) => {
     vi.stubGlobal('fetch', async () => new Response('secret', { status }));
@@ -214,15 +214,29 @@ it('캐시 우회 옵션은 인증된 고정 릴레이 요청 헤더로만 전�
     vi.unstubAllGlobals();
   }
 });
+it('세븐 릴레이의 502에 원본 상태 헤더가 없으면 원본 상태를 미확인으로 둔다', async () => {
+  vi.stubGlobal('fetch', async () => new Response('private upstream body', { status: 502 }));
+  try {
+    await expect(requestConvenienceRelay('seven-store', {}, options)).rejects.toMatchObject({
+      code: 'CONVENIENCE_RELAY_FAILED',
+      status: 502,
+      retryable: true,
+      upstreamStatus: undefined,
+    });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 it.each([
   ['403', 403],
   ['200', 200],
+  ['502', 502],
   ['599', 599],
-  ['', 502],
-  ['099', 502],
-  ['600', 502],
-  ['403.5', 502],
-  ['secret', 502],
+  ['', undefined],
+  ['099', undefined],
+  ['600', undefined],
+  ['403.5', undefined],
+  ['secret', undefined],
 ])('원본 상태 진단을 안전하게 전달한다: %s', async (header, expected) => {
   vi.stubGlobal(
     'fetch',

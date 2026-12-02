@@ -123,3 +123,22 @@ it('카탈로그는 편의점 중계 응답을 검증하며 502를 빈 성공으
   expect(bad.structuredContent).toBeUndefined();
   expect(bad.content[0].text).toContain('CONVENIENCE_RELAY_FAILED');
 });
+
+it.each([
+  [undefined, undefined],
+  ['403', 403],
+  ['502', 502],
+] as const)('세븐 MCP 매장 오류에서 원본 상태 %s를 정확하게 구분한다', async (header, expected) => {
+  vi.stubGlobal('fetch', async () => new Response('private upstream body', {
+    status: 502,
+    headers: header === undefined ? {} : { 'x-relay-upstream-status': header },
+  }));
+  const result = await call('find_stores', { service: 'seveneleven', keyword: 'synthetic' });
+  expect(result.isError).toBe(true);
+  expect(result.structuredContent).toBeUndefined();
+  const text = result.content[0].text;
+  const body = JSON.parse(text);
+  expect(body.diagnostics).toMatchObject({ status: 502, retryable: true });
+  expect(body.diagnostics.upstreamStatus).toBe(expected);
+  expect(text).not.toContain('private upstream body');
+});
