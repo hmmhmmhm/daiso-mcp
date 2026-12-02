@@ -1,0 +1,26 @@
+name: Isolated dependency security verification
+on:
+  push:
+    branches: [verify/security-v2-20261202]
+    paths: [.github/workflows/security-verify-v2-20261202.yml]
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.repository == 'hmmhmmhm/daiso-mcp' && github.ref == 'refs/heads/verify/security-v2-20261202' && github.event.created && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.15.0'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm audit --audit-level=low
+      - run: npm run check
+      - run: npm run test:coverage
+      - run: npm run build
+      - run: node docs/temporary-security-verification/security-websocket-probe.cjs
