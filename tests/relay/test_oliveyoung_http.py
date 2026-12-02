@@ -64,6 +64,15 @@ class HelperTest(unittest.TestCase):
                 with self.assertRaisesRegex(self.helper.RelayError, '^Upstream unavailable$'):
                     self.helper.fetch(next(iter(self.helper.PATHS)), {})
 
+    def test_http_error_closes_upstream_body_after_sanitizing(self):
+        body = io.BytesIO(b'private')
+        opener = self.request()
+        opener.open.side_effect = HTTPError('secret', 403, 'private', {}, body)
+        with patch.object(self.helper.urllib.request, 'build_opener', return_value=opener):
+            with self.assertRaisesRegex(self.helper.RelayError, '^Upstream unavailable$'):
+                self.helper.fetch(next(iter(self.helper.PATHS)), {})
+        self.assertTrue(body.closed)
+
     def test_main_preserves_only_numeric_upstream_status(self):
         for status in [403, 302, 503]:
             opener = self.request()

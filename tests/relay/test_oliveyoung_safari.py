@@ -1,10 +1,12 @@
 """실제 Safari를 열지 않는 소유 창 회수 회귀입니다."""
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
 import os
 import signal
+import shutil
 import sys
 import subprocess
 import tempfile
@@ -22,14 +24,37 @@ spec.loader.exec_module(m)
 class RelayTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        self.base = Path(self.temp.name)
+        self.base = Path(self.temp.name).resolve()
         self.session = self.base / ('safari-session-' + str(os.getpid()) + '.json')
         self.lock = self.base / 'lock'
         self.calls = []
-        self.helper = SimpleNamespace(ensure_safari=lambda: None, LOCK=self.lock,
+        self.helper = SimpleNamespace(ensure_safari=lambda: '99', safari_pid=lambda: '99', OWNED_STOP_PROTOCOL=1,
+                                      apple=lambda script: '123' if 'get id of every window' in script else 'true|false|1',
+                                      status=lambda _state: {'id': 123, 'minimized': True, 'visible': False, 'tabs': 1}, LOCK=self.lock,
                                       uuid=SimpleNamespace(uuid4=lambda: SimpleNamespace(hex='test')))
         self.payload = {'script': 'async () => ({})', 'args': {'path': '/oystore/api/stock/stock-stores'}}
         self.previous = signal.getsignal(signal.SIGTERM)
+        self.helper.stop_bound = lambda session, _expected, _snapshot: m.operate(
+            self.helper, session, 'stop', decode=False)
+        self.helper.session_guard = lambda _session: contextlib.nullcontext()
+        self.helper.confirm_retired_window = self.fake_confirm_retirement
+        self.helper.resume_retired_window = self.fake_resume_retirement
+        self.retirement_records = {}
+        self.helper.retired_window_snapshot = lambda _session, _parent, _identity: ('fake-evidence',)
+        self.helper.unresolved_owned_slots = lambda _base: False
+
+    def fake_confirm_retirement(self, session, _parent, record, _expected, _evidence, _proof, *, archive_name):
+        self.assertTrue((session.parent / 'retired-safari-sessions' / archive_name).exists())
+        self.retirement_records[session] = session.parent / record
+
+    def fake_resume_retirement(self, session, _parent):
+        record = self.retirement_records[session]
+        self.helper.release(session, True)
+        lock = session.with_name(session.name + '.lock')
+        if not lock.exists():
+            _, slot = self.owned_paths()
+            slot.unlink(missing_ok=True)
+            record.unlink()
 
     def tearDown(self):
         signal.signal(signal.SIGTERM, self.previous)
@@ -39,14 +64,37 @@ class RelayTests(unittest.TestCase):
         self.lock.write_text(value)
         self.lock.chmod(0o600)
 
+    def owned_paths(self):
+        own_lock = self.session.with_name(self.session.name + '.lock')
+        slot_dir = self.lock.parent / 'window-slots'
+        slot = slot_dir / (hashlib.sha256(str(self.session).encode()).hexdigest() + '.json')
+        return own_lock, slot
+
+    def create_owned(self):
+        own_lock, slot = self.owned_paths()
+        slot.parent.mkdir(mode=0o700, exist_ok=True)
+        self.session.write_text(json.dumps({'safari_pid': '99', 'window_id': 123, 'lock_scope': 'window'}))
+        own_lock.write_text(str(self.session))
+        slot.write_text(json.dumps({'session': str(self.session)}))
+        for path in (self.session, own_lock, slot):
+            path.chmod(0o600)
+        self.helper.apple = lambda script: '123' if 'get id of every window' in script else 'true|false|1'
+        return {'ok': True, 'window': {'id': 123},
+                'result': {'session': str(self.session), 'created': True}}
+
+    def remove_owned(self):
+        for path in (self.session, *self.owned_paths()):
+            path.unlink(missing_ok=True)
+
     def operate(self, _helper, _session, command, *_args, decode=True):
         self.calls.append(command)
         if command == 'start':
             self.assertIn('--independent-window', _args)
-            self.session.write_text('{}')
+            return self.create_owned()
         if command == 'stop':
-            self.session.unlink()
-        return {'ok': True} if decode else '{"ok":true}'
+            self.remove_owned()
+            self.helper.apple = lambda _script: ''
+        return {'ok': True} if decode else '{"ok":true,"closed_window_id":123}'
 
     def run_main(self, *flags, values=None):
         loader = SimpleNamespace(exec_module=lambda _h: None)
@@ -61,12 +109,12 @@ class RelayTests(unittest.TestCase):
         return json.loads(stdout.getvalue())
 
     def run_cli_failure(
-        self, fail_at, *, stop_fails=False, stop_error=None, stop_output='{"ok":true}',
+        self, fail_at, *, stop_fails=False, stop_error=None, stop_output='{"ok":true,"closed_window_id":123}',
         stop_parse_error=None,
         flags=(), preserve_session=False, interrupt_at=None,
     ):
-        if self.session.exists() and not preserve_session:
-            self.session.unlink()
+        if not preserve_session:
+            self.remove_owned()
         loader = SimpleNamespace(exec_module=lambda _h: None)
         stdout = io.StringIO()
         stderr = io.StringIO()
@@ -77,13 +125,14 @@ class RelayTests(unittest.TestCase):
             if command == fail_at:
                 raise RuntimeError('private URL cookie body detail')
             if command == 'start':
-                self.session.write_text('{}')
+                return self.create_owned()
             if command == 'stop':
                 if stop_error is not None:
                     raise stop_error
                 if stop_fails:
                     raise RuntimeError('private stop detail')
-                self.session.unlink()
+                self.remove_owned()
+                self.helper.apple = lambda _script: ''
                 return {'ok': True} if decode else stop_output
             return {'ok': True}
 
@@ -138,6 +187,487 @@ class RelayTests(unittest.TestCase):
         self.assertFalse(self.lock.exists())
         self.assertFalse(self.session.exists())
         self.assertEqual(self.calls, [])
+
+    def test_check_rejects_unsupported_helper_before_any_safari_or_retirement(self):
+        del self.helper.OWNED_STOP_PROTOCOL
+        self.helper.ensure_safari = lambda: self.fail('must not start or inspect Safari')
+        with patch.object(m, 'retire_restarted_sessions', side_effect=AssertionError('must not retire')):
+            with self.assertRaisesRegex(RuntimeError, 'unsupported-stop-protocol'):
+                self.run_main('--check')
+
+    def test_retirement_preserves_session_with_unresolved_close_marker(self):
+        original = self.old_session()
+        self.write_global_lock(str(self.session))
+        marker = self.session.with_name(self.session.name + '.closing.json')
+        marker.write_text('{"version":1}'); marker.chmod(0o600)
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            with self.assertRaisesRegex(RuntimeError, 'unresolved-close'):
+                self.run_main('--check')
+        self.assertEqual(self.session.read_bytes(), original)
+        self.assertEqual(self.lock.read_text(), str(self.session))
+        self.assertTrue(marker.exists())
+        self.assertFalse((self.base / 'retired-safari-sessions').exists())
+
+    def test_retirement_rechecks_close_marker_after_acquiring_session_guard(self):
+        original = self.old_session()
+        self.write_global_lock(str(self.session))
+        marker = self.session.with_name(self.session.name + '.closing.json')
+        @contextlib.contextmanager
+        def guard(path):
+            self.assertEqual(path, self.session)
+            marker.write_text('{}'); marker.chmod(0o600)
+            yield
+        self.helper.session_guard = guard
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            with self.assertRaisesRegex(RuntimeError, 'unresolved-close'):
+                self.run_main('--check')
+        self.assertEqual(self.session.read_bytes(), original)
+        self.assertEqual(self.lock.read_text(), str(self.session))
+        self.assertTrue(marker.exists())
+        self.assertFalse((self.base / 'retired-safari-sessions').exists())
+
+    def test_live_owner_is_skipped_without_waiting_on_session_guard(self):
+        original = self.old_session()
+        self.helper.session_guard = lambda _path: self.fail('must not wait for a live owner')
+        m.retire_restarted_sessions(self.helper, self.base, '99')
+        self.assertEqual(self.session.read_bytes(), original)
+
+    def test_session_removed_while_waiting_for_guard_is_skipped(self):
+        self.old_session()
+        @contextlib.contextmanager
+        def guard(_path):
+            self.session.unlink()
+            yield
+        self.helper.session_guard = guard
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            m.retire_restarted_sessions(self.helper, self.base, '99')
+        self.assertFalse((self.base / 'retired-safari-sessions').exists())
+
+    def test_replaced_parent_after_scan_cannot_redirect_retirement(self):
+        original = self.old_session()
+        self.write_global_lock(str(self.session))
+        detached = self.base.with_name(self.base.name + '-detached')
+        @contextlib.contextmanager
+        def guard(_path):
+            self.base.rename(detached)
+            self.base.mkdir(mode=0o700)
+            os.link(detached / self.session.name, self.session)
+            os.link(detached / self.lock.name, self.lock)
+            yield
+        self.helper.session_guard = guard
+        try:
+            with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+                with self.assertRaisesRegex(RuntimeError, 'retirement-parent-changed'):
+                    m.retire_restarted_sessions(self.helper, self.base, '99')
+            self.assertEqual(self.session.read_bytes(), original)
+            self.assertEqual(self.lock.read_text(), str(self.session))
+            self.assertFalse((self.base / 'retired-safari-sessions').exists())
+        finally:
+            if detached.exists():
+                shutil.rmtree(self.base)
+                detached.rename(self.base)
+
+    def test_retirement_refuses_changed_safari_pid_before_archive(self):
+        original = self.old_session()
+        self.write_global_lock(str(self.session))
+        self.helper.safari_pid = lambda: '88'
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            with self.assertRaisesRegex(RuntimeError, 'safari-changed-during-retirement'):
+                self.run_main('--check')
+        self.assertEqual(self.session.read_bytes(), original)
+        self.assertEqual(self.lock.read_text(), str(self.session))
+        self.assertFalse((self.base / 'retired-safari-sessions').exists())
+
+    def test_retirement_preserves_replaced_session_before_lock_release(self):
+        original = self.old_session()
+        self.write_global_lock(str(self.session))
+        real_sync = m.sync_directory
+        replaced = []
+        def sync(path):
+            real_sync(path)
+            if path == self.base and not replaced:
+                new = self.base / 'replacement.json'
+                new.write_bytes(original); new.chmod(0o600)
+                os.replace(new, self.session)
+                replaced.append(True)
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError), patch.object(m, 'sync_directory', side_effect=sync):
+            with self.assertRaisesRegex(RuntimeError, 'retirement-session-changed'):
+                self.run_main('--check')
+        self.assertEqual(replaced, [True])
+        self.assertEqual(self.session.read_bytes(), original)
+        self.assertEqual(self.lock.read_text(), str(self.session))
+
+    def test_replaced_equal_window_lock_is_not_released(self):
+        self.create_owned()
+        state = json.loads(self.session.read_text()); state['safari_pid'] = '88'
+        self.session.write_text(json.dumps(state)); self.session.chmod(0o600)
+        own_lock, slot = self.owned_paths()
+        sync = m.sync_directory
+        replaced = []
+        def replace_lock(path):
+            sync(path)
+            if path == self.base / 'retired-safari-sessions' and not replaced:
+                replacement = self.base / 'replacement-lock'
+                replacement.write_text(str(self.session)); replacement.chmod(0o600)
+                os.replace(replacement, own_lock)
+                replaced.append(True)
+        self.helper.release = lambda *_args: self.fail('must not release replacement lock')
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError), patch.object(m, 'sync_directory', side_effect=replace_lock):
+            with self.assertRaisesRegex(RuntimeError, 'lock-changed'):
+                self.run_main('--check')
+        self.assertEqual(replaced, [True])
+        self.assertTrue(self.session.exists()); self.assertTrue(own_lock.exists()); self.assertTrue(slot.exists())
+
+    def test_independent_retirement_never_uses_unbound_release(self):
+        self.create_owned()
+        state = json.loads(self.session.read_text()); state['safari_pid'] = '88'
+        self.session.write_text(json.dumps(state)); self.session.chmod(0o600)
+        own_lock, slot = self.owned_paths()
+        del self.helper.confirm_retired_window
+        self.helper.release = lambda *_args: self.fail('unbound release is unsafe')
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            with self.assertRaisesRegex(RuntimeError, 'unsupported-retirement-release'):
+                self.run_main('--check')
+        self.assertTrue(self.session.exists()); self.assertTrue(own_lock.exists()); self.assertTrue(slot.exists())
+
+    def test_independent_retirement_confirms_archive_before_resuming(self):
+        self.create_owned()
+        original = self.session.read_bytes()
+        self.helper.apple = lambda _script: '456'
+        calls = []
+        marker = self.session.with_name(self.session.name + '.retirement-confirmed.json')
+
+        def confirm(path, parent_fd, name, expected_record, evidence, proof, *, archive_name):
+            self.assertEqual(path, self.session)
+            self.assertEqual(os.fstat(parent_fd).st_ino, self.base.stat().st_ino)
+            self.assertEqual(name, path.name)
+            self.assertEqual(expected_record[1], original)
+            self.assertEqual((self.base / 'retired-safari-sessions' / archive_name).read_bytes(), original)
+            self.assertEqual(evidence, ('fake-evidence',))
+            self.assertEqual(proof, 'window-absent')
+            self.assertTrue(self.session.exists())
+            marker.touch()
+            calls.append('confirmed')
+
+        def resume(path, parent_fd):
+            self.assertEqual(path, self.session)
+            self.assertEqual(os.fstat(parent_fd).st_ino, self.base.stat().st_ino)
+            self.assertTrue(marker.exists())
+            calls.append('resumed')
+            self.remove_owned()
+            marker.unlink()
+
+        self.helper.confirm_retired_window = confirm
+        self.helper.resume_retired_window = resume
+        self.helper.release = lambda *_args: self.fail('legacy release is not bound to the confirmation')
+        self.helper.release_retired_window = self.helper.release
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            self.assertEqual(self.run_main('--check'), {'ready': True})
+        self.assertEqual(calls, ['confirmed', 'resumed'])
+
+    def test_independent_window_present_after_archive_is_not_confirmed(self):
+        self.create_owned()
+        before = {path: path.read_bytes() for path in (self.session, *self.owned_paths())}
+        self.helper.apple = lambda _script: next(inventory)
+        inventory = iter(('456', '123'))
+        self.helper.confirm_retired_window = lambda *_args, **_kw: self.fail('must not confirm a live window')
+        self.helper.resume_retired_window = lambda *_args: self.fail('must not return live evidence')
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            with self.assertRaisesRegex(RuntimeError, 'window-still-present'):
+                self.run_main('--check')
+        self.assertEqual({path: path.read_bytes() for path in before}, before)
+
+    def test_independent_resume_leaving_slot_cannot_report_ready(self):
+        self.create_owned()
+        self.helper.apple = lambda _script: ''
+        lock, slot = self.owned_paths()
+
+        def incomplete_resume(_path, _parent_fd):
+            lock.unlink()
+            self.session.unlink()
+
+        self.helper.resume_retired_window = incomplete_resume
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            with self.assertRaisesRegex(RuntimeError, 'retirement-resume-unconfirmed'):
+                self.run_main('--check')
+        self.assertEqual(slot.read_text(), json.dumps({'session': str(self.session)}))
+
+    def test_contradictory_window_and_global_ownership_is_preserved(self):
+        self.create_owned()
+        state = json.loads(self.session.read_text()); state['safari_pid'] = '88'
+        self.session.write_text(json.dumps(state)); self.session.chmod(0o600)
+        own_lock, slot = self.owned_paths()
+        self.write_global_lock(str(self.session))
+        self.helper.resume_retired_window = lambda *_args: self.fail('must not release contradictory ownership')
+        self.helper.release = lambda *_args: self.fail('must not release contradictory ownership')
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            with self.assertRaisesRegex(RuntimeError, 'contradictory-ownership'):
+                self.run_main('--check')
+        self.assertTrue(self.session.exists()); self.assertTrue(own_lock.exists()); self.assertTrue(slot.exists())
+        self.assertEqual(self.lock.read_text(), str(self.session))
+
+    def test_opening_without_bound_release_never_calls_nonce_or_archives(self):
+        self.create_owned()
+        self.session.unlink()
+        opening = self.session.with_name(self.session.name + '.opening.json')
+        opening.write_text(json.dumps({'safari_pid': '99', 'nonce': 'about:blank#safari-owned-' + 'a' * 32}))
+        opening.chmod(0o600)
+        own_lock, slot = self.owned_paths()
+        before = {path: path.read_bytes() for path in (opening, own_lock, slot)}
+        del self.helper.confirm_retired_window
+        self.helper.apple = lambda _script: self.fail('must not call Safari')
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            with self.assertRaisesRegex(RuntimeError, 'unsupported-retirement-release'):
+                self.run_main('--check')
+        for path, raw in before.items():
+            self.assertEqual(path.read_bytes(), raw)
+        self.assertFalse((self.base / 'retired-safari-sessions').exists())
+
+    def test_opening_with_unverified_slot_never_calls_nonce_or_archives(self):
+        self.create_owned(); self.session.unlink()
+        opening = self.session.with_name(self.session.name + '.opening.json')
+        opening.write_text(json.dumps({'safari_pid': '99', 'nonce': 'about:blank#safari-owned-' + 'b' * 32})); opening.chmod(0o600)
+        own_lock, slot = self.owned_paths()
+        before = {path: path.read_bytes() for path in (opening, own_lock, slot)}
+        self.helper.retired_window_snapshot = lambda *_args: (_ for _ in ()).throw(RuntimeError('slot-unconfirmed'))
+        self.helper.apple = lambda _script: self.fail('must not call Safari')
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            with self.assertRaisesRegex(RuntimeError, 'slot-unconfirmed'):
+                self.run_main('--check')
+        for path, raw in before.items(): self.assertEqual(path.read_bytes(), raw)
+        self.assertFalse((self.base / 'retired-safari-sessions').exists())
+
+    def test_opening_and_complete_session_coexistence_preserves_all_evidence(self):
+        self.create_owned()
+        opening = self.session.with_name(self.session.name + '.opening.json')
+        opening.write_text(json.dumps({'safari_pid': '99', 'nonce': 'about:blank#safari-owned-' + 'c' * 32})); opening.chmod(0o600)
+        own_lock, slot = self.owned_paths()
+        before = {path: path.read_bytes() for path in (opening, self.session, own_lock, slot)}
+        self.helper.apple = lambda _script: self.fail('must not call Safari')
+        self.helper.resume_retired_window = lambda *_args: self.fail('must not release')
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            with self.assertRaisesRegex(RuntimeError, 'conflicting-session-records'):
+                self.run_main('--check')
+        for path, raw in before.items(): self.assertEqual(path.read_bytes(), raw)
+        self.assertFalse((self.base / 'retired-safari-sessions').exists())
+
+    def test_confirmed_marker_only_resumes_under_guard_without_safari(self):
+        marker = self.session.with_name(self.session.name + '.retirement-confirmed.json')
+        marker.write_text('{}'); marker.chmod(0o600)
+        guard_active = []
+        @contextlib.contextmanager
+        def guard(path):
+            self.assertEqual(path, self.session); guard_active.append(True)
+            try: yield
+            finally: guard_active.pop()
+        def resume(path, parent_fd):
+            self.assertTrue(guard_active); self.assertEqual(path, self.session)
+            self.assertEqual(os.fstat(parent_fd).st_ino, self.base.stat().st_ino)
+            marker.unlink()
+        self.helper.session_guard = guard
+        self.helper.resume_retired_window = resume
+        self.helper.apple = lambda _script: self.fail('must not call Safari')
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            m.retire_restarted_sessions(self.helper, self.base, '99')
+        self.assertFalse(marker.exists())
+
+    def test_invalid_confirmed_marker_is_preserved_without_safari(self):
+        marker = self.session.with_name(self.session.name + '.retirement-confirmed.json')
+        marker.write_text('invalid'); marker.chmod(0o600)
+        self.helper.resume_retired_window = lambda *_args: (_ for _ in ()).throw(RuntimeError('invalid-confirmation'))
+        self.helper.apple = lambda _script: self.fail('must not call Safari')
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            with self.assertRaisesRegex(RuntimeError, 'invalid-confirmation'):
+                m.retire_restarted_sessions(self.helper, self.base, '99')
+        self.assertEqual(marker.read_text(), 'invalid')
+
+    def test_confirmed_marker_noop_resume_cannot_report_success(self):
+        marker = self.session.with_name(self.session.name + '.retirement-confirmed.json')
+        marker.write_text('{}'); marker.chmod(0o600)
+        self.helper.resume_retired_window = lambda *_args: None
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            with self.assertRaisesRegex(RuntimeError, 'retirement-resume-unconfirmed'):
+                m.retire_restarted_sessions(self.helper, self.base, '99')
+        self.assertTrue(marker.exists())
+
+    def test_confirmed_marker_owned_by_live_process_is_preserved(self):
+        marker = self.session.with_name(self.session.name + '.retirement-confirmed.json')
+        marker.write_text('{}'); marker.chmod(0o600)
+        self.helper.resume_retired_window = lambda *_args: self.fail('must not resume live owner')
+        m.retire_restarted_sessions(self.helper, self.base, '99')
+        self.assertTrue(marker.exists())
+
+    def test_retirement_session_reader_rejects_symlink(self):
+        target = self.base / 'unowned.json'
+        target.write_text('{}'); target.chmod(0o600)
+        self.session.symlink_to(target)
+        with self.assertRaises(OSError):
+            m.read_retirement_file(self.session)
+        self.assertEqual(target.read_text(), '{}')
+        self.assertTrue(self.session.is_symlink())
+
+    def test_retirement_session_reader_rejects_fifo_without_blocking(self):
+        os.mkfifo(self.session, 0o600)
+        with self.assertRaisesRegex(RuntimeError, 'unsafe-retirement-session'):
+            m.read_retirement_file(self.session)
+        self.assertTrue(self.session.exists())
+
+    def test_existing_archive_verifier_rejects_fifo_without_blocking(self):
+        archive = self.base / 'saved.json'
+        os.mkfifo(archive, 0o600)
+        with self.assertRaisesRegex(RuntimeError, 'retirement-copy-mismatch'):
+            m.verify_existing_archive(archive, b'{}')
+        self.assertTrue(archive.exists())
+
+    def test_existing_archive_verifier_accepts_only_private_exact_bytes(self):
+        archive = self.base / 'saved.json'
+        archive.write_bytes(b'{}'); archive.chmod(0o600)
+        m.verify_existing_archive(archive, b'{}')
+        with self.assertRaisesRegex(RuntimeError, 'retirement-copy-mismatch'):
+            m.verify_existing_archive(archive, b'{ }')
+        archive.chmod(0o644)
+        with self.assertRaisesRegex(RuntimeError, 'retirement-copy-mismatch'):
+            m.verify_existing_archive(archive, b'{}')
+
+    def test_retirement_existing_fifo_archive_preserves_session_and_lock(self):
+        original = self.old_session()
+        self.write_global_lock(str(self.session))
+        archive = self.base / 'retired-safari-sessions'
+        archive.mkdir(mode=0o700)
+        saved = archive / (self.session.stem + '-' + hashlib.sha256(original).hexdigest() + '.json')
+        os.mkfifo(saved, 0o600)
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            with self.assertRaisesRegex(RuntimeError, 'retirement-copy-mismatch'):
+                self.run_main('--check')
+        self.assertEqual(self.session.read_bytes(), original)
+        self.assertEqual(self.lock.read_text(), str(self.session))
+        self.assertTrue(saved.exists())
+
+    def test_existing_archive_fsync_failure_preserves_session_and_lock(self):
+        original = self.old_session()
+        self.write_global_lock(str(self.session))
+        archive = self.base / 'retired-safari-sessions'
+        archive.mkdir(mode=0o700)
+        saved = archive / (self.session.stem + '-' + hashlib.sha256(original).hexdigest() + '.json')
+        saved.write_bytes(original); saved.chmod(0o600)
+        saved_inode = saved.stat().st_ino
+        real_fsync = os.fsync
+        def fail_saved(fd):
+            if os.fstat(fd).st_ino == saved_inode:
+                raise OSError('saved archive fsync failure')
+            return real_fsync(fd)
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError), patch.object(m.os, 'fsync', side_effect=fail_saved):
+            with self.assertRaisesRegex(RuntimeError, 'retirement-copy-mismatch'):
+                self.run_main('--check')
+        self.assertEqual(self.session.read_bytes(), original)
+        self.assertEqual(self.lock.read_text(), str(self.session))
+        self.assertEqual(saved.read_bytes(), original)
+
+    def test_replaced_archive_directory_preserves_session_and_lock(self):
+        original = self.old_session()
+        self.write_global_lock(str(self.session))
+        archive = self.base / 'retired-safari-sessions'
+        detached = self.base / 'detached-archive'
+        link = os.link
+        swaps = []
+        def link_and_swap(*args, **kwargs):
+            link(*args, **kwargs)
+            archive.rename(detached)
+            archive.mkdir(mode=0o700)
+            swaps.append(True)
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError), patch.object(m.os, 'link', side_effect=link_and_swap):
+            with self.assertRaisesRegex(RuntimeError, 'retirement-directory-changed'):
+                self.run_main('--check')
+        self.assertEqual(swaps, [True])
+        self.assertEqual(self.session.read_bytes(), original)
+        self.assertEqual(self.lock.read_text(), str(self.session))
+        self.assertEqual(list(archive.iterdir()), [])
+
+    def test_archive_directory_swap_before_temp_creation_does_not_write_replacement(self):
+        original = self.old_session()
+        self.write_global_lock(str(self.session))
+        archive = self.base / 'retired-safari-sessions'
+        detached = self.base / 'detached-archive'
+        real_open = os.open
+        swaps = []
+        def open_and_swap(name, flags, *args, **kwargs):
+            if str(name).startswith('.retire-') and not swaps:
+                archive.rename(detached)
+                archive.mkdir(mode=0o700)
+                swaps.append(True)
+            return real_open(name, flags, *args, **kwargs)
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError), patch.object(m.os, 'open', side_effect=open_and_swap):
+            with self.assertRaisesRegex(RuntimeError, 'retirement-directory-changed'):
+                self.run_main('--check')
+        self.assertEqual(swaps, [True])
+        self.assertEqual(list(archive.iterdir()), [])
+        self.assertEqual(self.session.read_bytes(), original)
+        self.assertEqual(self.lock.read_text(), str(self.session))
+
+    def test_unsafe_archive_directory_permissions_are_preserved(self):
+        self.old_session()
+        archive = self.base / 'retired-safari-sessions'
+        archive.mkdir(mode=0o700); archive.chmod(0o755)
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError):
+            with self.assertRaisesRegex(RuntimeError, 'unsafe-retirement-directory'):
+                self.run_main('--check')
+        self.assertEqual(archive.stat().st_mode & 0o777, 0o755)
+        self.assertTrue(self.session.exists())
+
+    def test_removed_saved_archive_prevents_session_release(self):
+        original = self.old_session()
+        self.write_global_lock(str(self.session))
+        archive = self.base / 'retired-safari-sessions'
+        sync = m.sync_directory
+        removed = []
+        def remove_archive(path):
+            sync(path)
+            if path == archive and not removed:
+                saved = archive / (self.session.stem + '-' + hashlib.sha256(original).hexdigest() + '.json')
+                saved.unlink()
+                removed.append(True)
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError), patch.object(m, 'sync_directory', side_effect=remove_archive):
+            with self.assertRaisesRegex(RuntimeError, 'retirement-copy-mismatch'):
+                self.run_main('--check')
+        self.assertEqual(removed, [True])
+        self.assertEqual(self.session.read_bytes(), original)
+        self.assertEqual(self.lock.read_text(), str(self.session))
+
+    def test_replaced_equal_archive_prevents_session_release(self):
+        original = self.old_session()
+        self.write_global_lock(str(self.session))
+        archive = self.base / 'retired-safari-sessions'
+        sync = m.sync_directory
+        replaced = []
+        def replace_archive(path):
+            sync(path)
+            if path == archive and not replaced:
+                saved = archive / (self.session.stem + '-' + hashlib.sha256(original).hexdigest() + '.json')
+                replacement = archive / 'replacement'
+                replacement.write_bytes(original); replacement.chmod(0o600)
+                os.replace(replacement, saved)
+                replaced.append(True)
+        with patch.object(m.os, 'kill', side_effect=ProcessLookupError), patch.object(m, 'sync_directory', side_effect=replace_archive):
+            with self.assertRaisesRegex(RuntimeError, 'retirement-copy-mismatch'):
+                self.run_main('--check')
+        self.assertEqual(replaced, [True])
+        self.assertEqual(self.session.read_bytes(), original)
+        self.assertEqual(self.lock.read_text(), str(self.session))
+
+    def test_retirement_session_reader_rejects_same_size_mutation_during_read(self):
+        self.session.write_text('123456'); self.session.chmod(0o600)
+        original_read = os.read
+        changed = []
+        def read(fd, count):
+            data = original_read(fd, count)
+            if data and not changed:
+                self.session.write_text('654321')
+                changed.append(True)
+            return data
+        with patch.object(m.os, 'read', side_effect=read):
+            with self.assertRaisesRegex(RuntimeError, 'retirement-session-changed'):
+                m.read_retirement_file(self.session)
+        self.assertEqual(changed, [True])
 
     def test_dead_owned_opening_is_reconciled_by_its_nonce(self):
         opening = self.session.with_name(self.session.name + '.opening.json')
@@ -611,6 +1141,18 @@ class RelayTests(unittest.TestCase):
             self.run_main()
         self.assertEqual(self.calls, [])
         self.assertTrue(self.session.exists())
+
+    def test_slot_only_partial_start_cannot_report_ready(self):
+        self.helper.unresolved_owned_slots = lambda _base: True
+        with self.assertRaisesRegex(RuntimeError, 'unresolved-session'):
+            self.run_main('--check')
+
+    def test_unsafe_slot_is_rejected_before_safari_or_retirement(self):
+        self.helper.unresolved_owned_slots = lambda _base: (_ for _ in ()).throw(RuntimeError('unsafe-slot'))
+        self.helper.ensure_safari = lambda: self.fail('must not prepare Safari')
+        with patch.object(m, 'retire_restarted_sessions', side_effect=AssertionError('must not retire')):
+            with self.assertRaisesRegex(RuntimeError, 'unsafe-slot'):
+                self.run_main('--check')
 
     def test_lock_only_partial_start_cannot_report_ready(self):
         self.write_global_lock(str(self.session.resolve()))

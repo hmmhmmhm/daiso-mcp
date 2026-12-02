@@ -26,6 +26,8 @@ class OliveyoungRuntimePreflightTests(unittest.TestCase):
         self.expected_files = (
             ('scripts', 'relay', 'oliveyoung-safari.py'),
             ('scripts', 'relay', 'safari-lifecycle.ts'),
+            ('scripts', 'relay', 'safari-stop-ownership.py'),
+            ('scripts', 'relay', 'oliveyoung-http.py'),
         )
         for relative in self.expected_files:
             for root in (self.source, self.runtime):
@@ -73,6 +75,36 @@ class OliveyoungRuntimePreflightTests(unittest.TestCase):
         target.write_text('old but regular file')
         self.assertEqual(self.verify('plan'), 'target-ready')
         self.assertEqual(self.verify('exact'), 'reject:file-mismatch')
+
+    def test_new_helper_may_be_absent_only_during_plan(self):
+        target = self.runtime / 'scripts/relay/safari-stop-ownership.py'
+        target.unlink()
+        self.assertEqual(self.verify('plan'), 'target-ready')
+        self.assertEqual(self.verify('exact'), 'reject:runtime-file-invalid')
+
+    def test_new_helper_symlink_is_not_treated_as_absent(self):
+        target = self.runtime / 'scripts/relay/safari-stop-ownership.py'
+        target.unlink(); target.symlink_to(self.root / 'missing')
+        self.assertEqual(self.verify('plan'), 'reject:runtime-file-invalid')
+
+    def test_new_helper_fifo_is_rejected_without_waiting(self):
+        target = self.runtime / 'scripts/relay/safari-stop-ownership.py'
+        target.unlink(); os.mkfifo(target)
+        self.assertEqual(self.verify('plan'), 'reject:runtime-file-invalid')
+
+    def test_new_helper_must_match_and_source_must_exist(self):
+        target = self.runtime / 'scripts/relay/safari-stop-ownership.py'
+        target.write_text('wrong bytes')
+        self.assertEqual(self.verify('exact'), 'reject:file-mismatch')
+        (self.source / 'scripts/relay/safari-stop-ownership.py').unlink()
+        self.assertEqual(self.verify('plan'), 'reject:source-file-invalid')
+
+    def test_http_helper_must_exist_and_match(self):
+        target = self.runtime / 'scripts/relay/oliveyoung-http.py'
+        target.write_text('old helper')
+        self.assertEqual(self.verify('exact'), 'reject:file-mismatch')
+        target.unlink()
+        self.assertEqual(self.verify('plan'), 'reject:runtime-file-invalid')
 
     def test_runtime_candidate_must_match_plist_working_directory(self):
         other = self.root / 'dtryx-runtime'

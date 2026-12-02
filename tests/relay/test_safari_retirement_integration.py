@@ -1,0 +1,212 @@
+"""Opt-in wrapper/helper retirement tests using real temporary files, never Safari."""
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+SOURCE = Path(__file__).resolve().parents[2] / 'scripts/relay/oliveyoung-safari.py'
+CANDIDATE = os.environ.get('DAISO_SAFARI_HELPER_CANDIDATE')
+SESSION_NAME = 'safari-session-2147483600.json'
+NONCE = 'about:blank#safari-owned-' + 'a' * 32
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+wrapper = load('retirement_relay', SOURCE)
+
+
+def private(path, data):
+    path.write_text(data)
+    path.chmod(0o600)
+
+
+def prepare(root, kind):
+    session = root / SESSION_NAME
+    lock = session.with_name(session.name + '.lock')
+    marker = session.with_name(session.name + '.retirement-confirmed.json')
+    registry = root / 'registry'
+    registry.mkdir(mode=0o700)
+    slot_dir = registry / 'window-slots'
+    slot_dir.mkdir(mode=0o700)
+    slot = slot_dir / (hashlib.sha256(str(session).encode()).hexdigest() + '.json')
+    foreign_global = registry / 'global.lock'
+    private(foreign_global, str(root / 'foreign-session.json'))
+    private(lock, str(session))
+    private(slot, json.dumps({'session': str(session)}))
+    if kind == 'opening':
+        record = session.with_name(session.name + '.opening.json')
+        private(record, json.dumps({'safari_pid': '99', 'nonce': NONCE}))
+    else:
+        record = session
+        pid = '88' if kind == 'restart' else '99'
+        private(record, json.dumps({'safari_pid': pid, 'window_id': 123, 'lock_scope': 'window'}))
+    return record, lock, slot, marker, foreign_global
+
+
+def candidate(root):
+    helper = load('retirement_candidate', CANDIDATE)
+    helper.LOCK = root / 'registry/global.lock'
+    return helper
+
+
+@unittest.skipUnless(CANDIDATE, 'requires an explicit isolated helper candidate')
+class RetirementIntegrationTests(unittest.TestCase):
+    def test_real_helper_binds_all_three_retirement_proofs(self):
+        for kind, proof in (
+            ('same-pid', 'window-absent'),
+            ('opening', 'opening-closed'),
+            ('restart', 'safari-restarted'),
+        ):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp).resolve()
+                record, lock, slot, marker, foreign_global = prepare(root, kind)
+                original = record.read_bytes()
+                helper = candidate(root)
+                scripts = []
+                real_resume = helper.resume_retired_window
+                evidence = []
+
+                def apple(script):
+                    scripts.append(script)
+                    if kind == 'same-pid':
+                        self.assertIn('get id of every window', script)
+                        return '456'
+                    self.assertEqual(kind, 'opening')
+                    self.assertIn(NONCE, script)
+                    self.assertIn('close w', script)
+                    return 'closed'
+
+                def resume(path, parent_fd):
+                    evidence.append(json.loads(marker.read_text()))
+                    return real_resume(path, parent_fd)
+
+                with patch.object(wrapper.os, 'kill', side_effect=ProcessLookupError), \
+                     patch.object(helper, 'safari_pid', return_value='99'), \
+                     patch.object(helper, 'apple', side_effect=apple), \
+                     patch.object(helper, 'resume_retired_window', side_effect=resume):
+                    wrapper.retire_restarted_sessions(helper, root, '99')
+                self.assertEqual(len(scripts), {'same-pid': 2, 'opening': 1, 'restart': 0}[kind])
+                self.assertEqual(len(evidence), 1)
+                journal = evidence[0]
+                self.assertEqual(journal['proof'], proof)
+                self.assertEqual(journal['record'], record.name)
+                self.assertEqual(journal['archive']['hash'], hashlib.sha256(original).hexdigest())
+                archive = root / 'retired-safari-sessions' / journal['archive']['name']
+                self.assertEqual(archive.read_bytes(), original)
+                self.assertFalse(any(path.exists() for path in (record, lock, slot, marker)))
+                self.assertEqual(foreign_global.read_text(), str(root / 'foreign-session.json'))
+
+    def test_real_helper_refuses_unverified_opening_slot_before_nonce(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            record, lock, slot, marker, _ = prepare(root, 'opening')
+            private(slot, json.dumps({'session': str(root / 'foreign-session.json')}))
+            before = {path: path.read_bytes() for path in (record, lock, slot)}
+            helper = candidate(root)
+            with patch.object(wrapper.os, 'kill', side_effect=ProcessLookupError), \
+                 patch.object(helper, 'safari_pid', return_value='99'), \
+                 patch.object(helper, 'apple', side_effect=AssertionError('must not send nonce')):
+                with self.assertRaisesRegex(RuntimeError, 'Slot owner mismatch'):
+                    wrapper.retire_restarted_sessions(helper, root, '99')
+            self.assertEqual({path: path.read_bytes() for path in before}, before)
+            self.assertFalse(marker.exists())
+            self.assertFalse((root / 'retired-safari-sessions').exists())
+
+    def test_actual_process_kill_resumes_without_replaying_nonce(self):
+        script = (
+            'import runpy, sys; '
+            'ns = runpy.run_path(sys.argv[1]); '
+            'ns["kill_mid_retirement"](sys.argv[2], sys.argv[3])'
+        )
+        for boundary in ('slot-returned', 'marker-only'):
+            with self.subTest(boundary=boundary), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp).resolve()
+                record, lock, slot, marker, _ = prepare(root, 'opening')
+                original = record.read_bytes()
+                child = subprocess.run(
+                    [sys.executable, '-c', script, __file__, str(root), boundary],
+                    capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual(child.returncode, -signal.SIGKILL, child.stderr)
+                self.assertTrue(marker.exists())
+                self.assertFalse(slot.exists())
+                self.assertEqual(record.exists(), boundary == 'slot-returned')
+                self.assertEqual(lock.exists(), boundary == 'slot-returned')
+                helper = candidate(root)
+                with patch.object(wrapper.os, 'kill', side_effect=ProcessLookupError), \
+                     patch.object(helper, 'safari_pid', side_effect=AssertionError('must not query PID')), \
+                     patch.object(helper, 'apple', side_effect=AssertionError('must not replay nonce')):
+                    wrapper.retire_restarted_sessions(helper, root, '99')
+                self.assertFalse(any(path.exists() for path in (record, lock, slot, marker)))
+                archives = list((root / 'retired-safari-sessions').glob('*.json'))
+                self.assertEqual(len(archives), 1)
+                self.assertEqual(archives[0].read_bytes(), original)
+
+    def test_kill_after_opening_close_before_confirmation_preserves_ambiguous_record(self):
+        script = ('import runpy, sys; ns = runpy.run_path(sys.argv[1]); '
+                  'ns["kill_mid_retirement"](sys.argv[2], "after-nonce-before-journal")')
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            record, lock, slot, marker, foreign_global = prepare(root, 'opening')
+            before = {path: path.read_bytes() for path in (record, lock, slot, foreign_global)}
+            child = subprocess.run([sys.executable, '-c', script, __file__, str(root)],
+                                   capture_output=True, text=True, timeout=10)
+            self.assertEqual(child.returncode, -signal.SIGKILL, child.stderr)
+            self.assertFalse(marker.exists())
+            self.assertEqual({path: path.read_bytes() for path in before}, before)
+            helper = candidate(root)
+            with patch.object(wrapper.os, 'kill', side_effect=ProcessLookupError), \
+                 patch.object(helper, 'safari_pid', return_value='99'), \
+                 patch.object(helper, 'apple', return_value='absent'):
+                with self.assertRaisesRegex(RuntimeError, 'unresolved-opening-window'):
+                    wrapper.retire_restarted_sessions(helper, root, '99')
+            self.assertEqual({path: path.read_bytes() for path in before}, before)
+            self.assertFalse(marker.exists())
+            archives = list((root / 'retired-safari-sessions').glob('*.json'))
+            self.assertEqual(len(archives), 1)
+            self.assertEqual(archives[0].read_bytes(), before[record])
+
+
+def kill_mid_retirement(location, boundary):
+    root = Path(location)
+    session = root / SESSION_NAME
+    record = session.with_name(session.name + '.opening.json')
+    marker = session.with_name(session.name + '.retirement-confirmed.json')
+    slot_dir = root / 'registry/window-slots'
+    slot_directory = slot_dir.stat()
+    helper = candidate(root)
+    helper.safari_pid = lambda: '99'
+    helper.apple = lambda script: 'closed' if NONCE in script else ''
+    real_kill = os.kill
+    real_fsync = os.fsync
+    if boundary == 'after-nonce-before-journal':
+        helper.confirm_retired_window = lambda *_args, **_kwargs: real_kill(os.getpid(), signal.SIGKILL)
+
+    def interrupt(fd):
+        real_fsync(fd)
+        info = os.fstat(fd)
+        after_slot = (info.st_dev, info.st_ino) == (slot_directory.st_dev, slot_directory.st_ino)
+        if ((boundary == 'slot-returned' and after_slot)
+                or (boundary == 'marker-only' and marker.exists() and not record.exists())):
+            real_kill(os.getpid(), signal.SIGKILL)
+
+    with patch.object(wrapper.os, 'kill', side_effect=ProcessLookupError), \
+         patch.object(os, 'fsync', side_effect=interrupt):
+        wrapper.retire_restarted_sessions(helper, root, '99')
+
+
+if __name__ == '__main__':
+    unittest.main()

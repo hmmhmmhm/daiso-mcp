@@ -12,7 +12,10 @@ ENTRYPOINT = ('scripts', 'relay', 'start.ts')
 FILES = (
     ('scripts', 'relay', 'oliveyoung-safari.py'),
     ('scripts', 'relay', 'safari-lifecycle.ts'),
+    ('scripts', 'relay', 'safari-stop-ownership.py'),
+    ('scripts', 'relay', 'oliveyoung-http.py'),
 )
+BOOTSTRAP_FILES = frozenset({('scripts', 'relay', 'safari-stop-ownership.py')})
 MAX_PLIST_BYTES = 1024 * 1024
 MAX_SOURCE_BYTES = 1024 * 1024
 NOFOLLOW = getattr(os, 'O_NOFOLLOW', None)
@@ -127,11 +130,34 @@ def _read_relative(root_fd, parts):
         os.close(descriptor)
 
 
+def _target_absent(root_fd, parts):
+    descriptor = os.dup(root_fd)
+    try:
+        for part in parts[:-1]:
+            try:
+                child = os.open(part, os.O_RDONLY | NOFOLLOW | NONBLOCK | DIRECTORY, dir_fd=descriptor)
+            except (OSError, ValueError):
+                raise Rejected('runtime-file-invalid') from None
+            os.close(descriptor)
+            descriptor = child
+        try:
+            os.stat(parts[-1], dir_fd=descriptor, follow_symlinks=False)
+        except FileNotFoundError:
+            return True
+        except (OSError, ValueError):
+            raise Rejected('runtime-file-invalid') from None
+        return False
+    finally:
+        os.close(descriptor)
+
+
 def _verify(phase, plist_path, runtime_candidate, source_root):
     if phase not in ('plan', 'exact'):
         raise Rejected('phase-invalid')
     if (NOFOLLOW is None or NONBLOCK is None or DIRECTORY is None
-            or os.open not in getattr(os, 'supports_dir_fd', set())):
+            or os.open not in getattr(os, 'supports_dir_fd', set())
+            or os.stat not in getattr(os, 'supports_dir_fd', set())
+            or os.stat not in getattr(os, 'supports_follow_symlinks', set())):
         raise Rejected('platform-unsupported')
     try:
         plist_data = _read_absolute(plist_path, MAX_PLIST_BYTES)
@@ -187,6 +213,8 @@ def _verify(phase, plist_path, runtime_candidate, source_root):
                 try:
                     runtime_data = _read_relative(runtime_fd, relative)
                 except Rejected:
+                    if phase == 'plan' and relative in BOOTSTRAP_FILES and _target_absent(runtime_fd, relative):
+                        continue
                     raise Rejected('runtime-file-invalid') from None
                 if (phase == 'exact'
                         and hashlib.sha256(source_data).digest() != hashlib.sha256(runtime_data).digest()):

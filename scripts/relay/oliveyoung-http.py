@@ -53,7 +53,12 @@ def fetch(path, body):
             raise RelayError('Upstream unavailable')
         return result
     except HTTPError as error:
-        raise RelayError('Upstream unavailable', error.code) from None
+        status = error.code
+        try:
+            error.close()
+        except Exception:
+            pass
+        raise RelayError('Upstream unavailable', status) from None
     except RelayError:
         raise
     except Exception:
