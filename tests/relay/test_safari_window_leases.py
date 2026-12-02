@@ -18,19 +18,19 @@ class LeaseTests(unittest.TestCase):
     def tearDown(self):
         self.pressure.stop()
         self.temp.cleanup()
-    def test_twelve_independent_sessions_and_owned_release(self):
-        sessions = [self.root / f'{i}.json' for i in range(13)]
-        for p in sessions[:12]: m.reserve(self.root, p)
-        with self.assertRaisesRegex(RuntimeError, 'capacity'): m.reserve(self.root, sessions[12])
+    def test_four_independent_sessions_and_owned_release(self):
+        sessions = [self.root / f'{i}.json' for i in range(5)]
+        for p in sessions[:4]: m.reserve(self.root, p)
+        with self.assertRaisesRegex(RuntimeError, 'capacity'): m.reserve(self.root, sessions[4])
         m.release(self.root, sessions[0])
-        m.reserve(self.root, sessions[12])
-        self.assertEqual(len(list((self.root/'window-slots').glob('*.json'))), 12)
+        m.reserve(self.root, sessions[4])
+        self.assertEqual(len(list((self.root/'window-slots').glob('*.json'))), 4)
         m.release(self.root, sessions[0])
-        self.assertEqual(len(list((self.root/'window-slots').glob('*.json'))), 12)
+        self.assertEqual(len(list((self.root/'window-slots').glob('*.json'))), 4)
     def test_legacy_global_counts_but_is_never_removed(self):
         lock = self.root / 'work-session.lock'; lock.write_text('another-task')
-        for i in range(11): m.reserve(self.root, self.root/f'{i}.json')
-        with self.assertRaisesRegex(RuntimeError, 'capacity'): m.reserve(self.root, self.root/'12.json')
+        for i in range(3): m.reserve(self.root, self.root/f'{i}.json')
+        with self.assertRaisesRegex(RuntimeError, 'capacity'): m.reserve(self.root, self.root/'4.json')
         self.assertEqual(lock.read_text(), 'another-task')
     def test_resource_refusal_does_not_reserve_slot(self):
         with patch.object(m, 'check_resources', side_effect=RuntimeError('memory')):
