@@ -586,36 +586,38 @@ def main():
                 if has_session:
                     # Separate helper invocation from its stdout parsing so a failed
                     # stop can be classified without exposing its output or exception.
+                    stop_invoked = False
                     try:
                         if owned is None:
                             raise RuntimeError('start-ownership-unconfirmed')
                         ownership.verify_before_stop(helper, session, owned)
+                        stop_invoked = True
                         output = helper.stop_bound(
                             session, owned, lambda path: ownership.snapshot(helper, path))
                     except subprocess.TimeoutExpired as error:
                         cleanup = 'failed'
-                        cleanup_detail = 'stop-timeout'
+                        cleanup_detail = 'stop-timeout' if stop_invoked else 'stop-ownership-unconfirmed'
                         if not failed:
                             stage = 'stop'
                             failed = True
                             primary_error = error
                     except TimeoutError as error:
                         cleanup = 'failed'
-                        cleanup_detail = 'stop-timeout'
+                        cleanup_detail = 'stop-timeout' if stop_invoked else 'stop-ownership-unconfirmed'
                         if not failed:
                             stage = 'stop'
                             failed = True
                             primary_error = error
                     except OSError as error:
                         cleanup = 'failed'
-                        cleanup_detail = 'stop-os-error'
+                        cleanup_detail = 'stop-os-error' if stop_invoked else 'stop-ownership-unconfirmed'
                         if not failed:
                             stage = 'stop'
                             failed = True
                             primary_error = error
                     except Exception as error:
                         cleanup = 'failed'
-                        cleanup_detail = 'stop-unknown'
+                        cleanup_detail = 'stop-helper-error' if stop_invoked else 'stop-ownership-unconfirmed'
                         if not failed:
                             stage = 'stop'
                             failed = True
@@ -635,7 +637,7 @@ def main():
                                 ownership.confirm_stop(helper, session, owned, stop_result)
                             except Exception as error:
                                 cleanup = 'failed'
-                                cleanup_detail = 'stop-unknown'
+                                cleanup_detail = 'stop-ownership-unconfirmed'
                                 if not failed:
                                     stage = 'stop'
                                     failed = True
@@ -666,6 +668,7 @@ def cli():
             cleanup = 'not-attempted'
         if cleanup_detail not in (
             'stop-timeout', 'stop-os-error', 'stop-output-decode-error', 'stop-unknown',
+            'stop-helper-error', 'stop-ownership-unconfirmed',
         ) or cleanup != 'failed':
             cleanup_detail = None
         detail = f' detail={cleanup_detail}' if cleanup_detail else ''

@@ -1213,7 +1213,7 @@ class RelayTests(unittest.TestCase):
         expected = {
             'preflight': 'stage=preflight cleanup=not-attempted',
             'start': 'stage=start cleanup=not-attempted',
-            'navigate': 'stage=navigate cleanup=failed detail=stop-unknown',
+            'navigate': 'stage=navigate cleanup=failed detail=stop-helper-error',
             'initial-evaluate': 'stage=initial-evaluate cleanup=success',
             'result-poll': 'stage=result-poll cleanup=success',
         }
@@ -1240,7 +1240,7 @@ class RelayTests(unittest.TestCase):
             (subprocess.TimeoutExpired('private command', 30), 'stop-timeout'),
             (TimeoutError('private timeout URL'), 'stop-timeout'),
             (OSError('private path cookie'), 'stop-os-error'),
-            (RuntimeError('private unknown body'), 'stop-unknown'),
+            (RuntimeError('private unknown body'), 'stop-helper-error'),
         )
         for error, cleanup in cases:
             with self.subTest(cleanup=cleanup):
@@ -1260,6 +1260,36 @@ class RelayTests(unittest.TestCase):
             'Safari relay diagnostic stage=stop cleanup=failed detail=stop-output-decode-error',
         )
         self.assertNotRegex(stderr, r'secret|URL|not-json')
+
+    def test_stop_ownership_confirmation_failure_has_fixed_diagnostic(self):
+        with patch.object(m.ownership, 'confirm_stop', side_effect=RuntimeError('private ownership detail')):
+            stdout, stderr = self.run_cli_failure(None)
+        self.assertEqual(stdout, '')
+        self.assertEqual(stderr.strip(),
+                         'Safari relay diagnostic stage=stop cleanup=failed detail=stop-ownership-unconfirmed')
+        self.assertNotIn('private', stderr)
+
+    def test_stop_preflight_ownership_failure_never_calls_helper_stop(self):
+        with patch.object(m.ownership, 'verify_before_stop', side_effect=RuntimeError('private evidence')):
+            stdout, stderr = self.run_cli_failure(None)
+        self.assertEqual(stdout, '')
+        self.assertEqual(stderr.strip(),
+                         'Safari relay diagnostic stage=stop cleanup=failed detail=stop-ownership-unconfirmed')
+        self.assertNotIn('private', stderr)
+        self.assertNotIn('stop', self.calls)
+        self.assertTrue(self.session.exists())
+        self.assertTrue(all(path.exists() for path in self.owned_paths()))
+
+    def test_stop_ownership_failure_keeps_original_failure_stage(self):
+        with patch.object(m.ownership, 'verify_before_stop', side_effect=RuntimeError('private evidence')):
+            stdout, stderr = self.run_cli_failure('navigate')
+        self.assertEqual(stdout, '')
+        self.assertEqual(stderr.strip(),
+                         'Safari relay diagnostic stage=navigate cleanup=failed detail=stop-ownership-unconfirmed')
+        self.assertNotIn('private', stderr)
+        self.assertNotIn('stop', self.calls)
+        self.assertTrue(self.session.exists())
+        self.assertTrue(all(path.exists() for path in self.owned_paths()))
 
     def test_stop_decode_exception_does_not_replace_primary_failure(self):
         stdout, stderr = self.run_cli_failure(

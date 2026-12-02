@@ -146,6 +146,8 @@ it.each([
   ['stop', 'failed', 'stop-os-error'],
   ['navigate', 'failed', 'stop-output-decode-error'],
   ['initial-evaluate', 'failed', 'stop-unknown'],
+  ['stop', 'failed', 'stop-helper-error'],
+  ['stop', 'failed', 'stop-ownership-unconfirmed'],
 ] as const)(
   'helper의 검증된 단계/정리 enum만 고정 이벤트로 전달한다: %s',
   async (stage, cleanup, detail?) => {
