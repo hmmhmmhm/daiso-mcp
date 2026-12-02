@@ -10,7 +10,7 @@ import stat
 import subprocess
 import time
 
-MAX_WINDOWS = 4
+MAX_WINDOWS = 12
 
 @contextlib.contextmanager
 def gate(root, name='window-admission.lock'):
@@ -64,7 +64,7 @@ def reserve(root, session):
             raise RuntimeError('Safari session already owns a window slot')
         count = len(list(folder.glob('*.json'))) + int((root / 'work-session.lock').exists())
         if count >= MAX_WINDOWS:
-            raise RuntimeError('Safari window capacity reached (4); close only your own completed task')
+            raise RuntimeError(f'Safari window capacity reached ({MAX_WINDOWS}); close only your own completed task')
         fd = os.open(folder / key, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(fd, 'w') as out:
             json.dump({'session': str(session)}, out)
