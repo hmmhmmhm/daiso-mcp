@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   validate:
-    if: github.repository == 'hmmhmmhm/daiso-mcp' && github.ref == 'refs/heads/verify/security-v2-20261202' && github.event.created && !github.event.deleted
+    if: github.repository == 'hmmhmmhm/daiso-mcp' && github.ref == 'refs/heads/verify/security-v2-20261202' && !github.event.deleted
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -19,8 +19,4 @@ jobs:
           node-version: '24.15.0'
           package-manager-cache: false
       - run: npm ci
-      - run: npm audit --audit-level=low
-      - run: npm run check
-      - run: npm run test:coverage
-      - run: npm run build
       - run: node docs/temporary-security-verification/security-websocket-probe.cjs

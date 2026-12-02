@@ -33,4 +33,4 @@ async function main() {
     await mf.dispose();
   }
 }
-main().catch(() => { process.exitCode = 1; });
+main().catch((error) => { console.error(error); process.exitCode = 1; });
