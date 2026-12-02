@@ -7,6 +7,42 @@ const req = (operation: string, body: unknown) =>
     body: JSON.stringify(body),
   });
 describe('편의점 고정 작업 중계', () => {
+  it.each([
+    ['원본 차단', () => new Response('private upstream body', { status: 403 }), '403'],
+    ['원본 형식 오류', () => Response.json({ unexpected: 'private upstream body' }), '200'],
+    ['원본 리다이렉트', () => new Response(null, { status: 302 }), '302'],
+    ['원본 JSON 오류', () => new Response('private upstream body', { status: 200 }), '200'],
+  ])('CU 재고 실패에서 %s 상태만 진단에 보존한다', async (_name, upstream, expected) => {
+    const events: unknown[] = [];
+    const relay = createConvenienceRelay('convenience', {
+      fetcher: async () => upstream(),
+      takeQuota: async () => true,
+      onEvent: (event) => events.push(event),
+    });
+    const response = await relay(
+      req('cu-stock', {
+        searchWord: '과자',
+        prevSearchWord: '',
+        spellModifyUseYn: 'Y',
+        offset: 0,
+        limit: 20,
+        searchSort: 'recom',
+      }),
+    );
+    expect(response.status).toBe(502);
+    expect(response.headers.get('x-relay-upstream-status')).toBe(expected);
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        operation: 'cu-stock',
+        outcome: 'error',
+        upstreamStatus: Number(expected),
+      }),
+    );
+    expect(await response.text()).not.toContain('private upstream body');
+    expect(JSON.stringify(events)).not.toContain('private upstream body');
+    expect(JSON.stringify(events)).not.toContain('convenience');
+    expect(JSON.stringify(events)).not.toContain('과자');
+  });
   it('CU 검색 원본을 보존하고 별도 예산을 소비한다', async () => {
     const data = { resp_cd: '0000', data: { stockResult: { result: { rows: [] } } } };
     const fetcher = vi.fn(async () => Response.json(data));
@@ -339,6 +375,8 @@ it('정수 범위를 벗어나는 재고 문자열을 거절한다', async () =>
 it('구형 상품 요청도 호환 중계해 먼저 배포할 수 있다', async () => {
   const fetcher = vi.fn(async () => Response.json({ data: {} }));
   const relay = createConvenienceRelay('convenience', { fetcher, takeQuota: async () => true });
-  expect((await relay(req('seven-goods', { query: '커피', pageNo: 0, pageSize: 20 }))).status).toBe(200);
+  expect((await relay(req('seven-goods', { query: '커피', pageNo: 0, pageSize: 20 }))).status).toBe(
+    200,
+  );
   expect(fetcher).toHaveBeenCalledTimes(1);
 });

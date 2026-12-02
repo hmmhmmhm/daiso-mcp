@@ -9,13 +9,14 @@ type SafariFailureStage =
 type SafariCleanupResult =
   | 'success' | 'failed' | 'not-attempted';
 type SafariCleanupDetail =
-  | 'stop-timeout' | 'stop-os-error' | 'stop-output-decode-error' | 'stop-unknown';
+  | 'stop-timeout' | 'stop-os-error' | 'stop-output-decode-error' | 'stop-unknown'
+  | 'stop-helper-error' | 'stop-ownership-unconfirmed';
 type SafariDiagnosticOutcome =
   | `safari-stage-${SafariFailureStage}`
   | `safari-cleanup-${SafariCleanupResult}`
   | `safari-cleanup-detail-${SafariCleanupDetail}`;
 const safariDiagnostic =
-  /^Safari relay diagnostic stage=(preflight|start|navigate|initial-evaluate|result-poll|stop) cleanup=(success|failed|not-attempted)(?: detail=(stop-timeout|stop-os-error|stop-output-decode-error|stop-unknown))?$/;
+  /^Safari relay diagnostic stage=(preflight|start|navigate|initial-evaluate|result-poll|stop) cleanup=(success|failed|not-attempted)(?: detail=(stop-timeout|stop-os-error|stop-output-decode-error|stop-unknown|stop-helper-error|stop-ownership-unconfirmed))?$/;
 
 export function createSafariLifecycle(
   stateDir: string,
