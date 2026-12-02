@@ -99,7 +99,7 @@ it.each(['api', 'mcp'])('%s는 큰 제한값을 허용하되 실패/미보강 �
   } else {
     const { handleOliveyoungCheckInventory } = await import('../../../src/api/handlers.js');
     const context = {
-      req: { query: (key: string) => ({ keyword: '상품', stockCheckLimit: '1000' })[key] },
+      req: { raw: new Request('https://example.test/'), query: (key: string) => ({ keyword: '상품', stockCheckLimit: '1000' })[key] },
       json: (data: unknown) => data,
     } as unknown as Parameters<typeof handleOliveyoungCheckInventory>[0];
     const result = await handleOliveyoungCheckInventory(context) as unknown as {

@@ -68,6 +68,7 @@ export async function handleOliveyoungSearchProducts(c: ApiContext) {
       },
       {
         bypassCache: await isFreshOperationalRequest(c),
+        signal: c.req.raw.signal,
         relayUrl: c.env?.OY_RELAY_URL,
         relayToken: c.env?.OY_RELAY_TOKEN,
         accessClientId: c.env?.OY_ACCESS_CLIENT_ID,
@@ -118,6 +119,7 @@ export async function handleOliveyoungFindStores(c: ApiContext) {
       },
       {
         bypassCache: await isFreshOperationalRequest(c),
+        signal: c.req.raw.signal,
         relayUrl: c.env?.OY_RELAY_URL,
         relayToken: c.env?.OY_RELAY_TOKEN,
         accessClientId: c.env?.OY_ACCESS_CLIENT_ID,
@@ -176,6 +178,7 @@ export async function handleOliveyoungCheckInventory(c: ApiContext) {
         },
         {
           bypassCache: await isFreshOperationalRequest(c),
+          signal: c.req.raw.signal,
           relayUrl: c.env?.OY_RELAY_URL,
           relayToken: c.env?.OY_RELAY_TOKEN,
           accessClientId: c.env?.OY_ACCESS_CLIENT_ID,
@@ -193,6 +196,7 @@ export async function handleOliveyoungCheckInventory(c: ApiContext) {
         },
         {
           bypassCache: await isFreshOperationalRequest(c),
+          signal: c.req.raw.signal,
           relayUrl: c.env?.OY_RELAY_URL,
           relayToken: c.env?.OY_RELAY_TOKEN,
           accessClientId: c.env?.OY_ACCESS_CLIENT_ID,
@@ -211,6 +215,7 @@ export async function handleOliveyoungCheckInventory(c: ApiContext) {
       },
       {
         bypassCache: await isFreshOperationalRequest(c),
+        signal: c.req.raw.signal,
         relayUrl: c.env?.OY_RELAY_URL,
         relayToken: c.env?.OY_RELAY_TOKEN,
         accessClientId: c.env?.OY_ACCESS_CLIENT_ID,

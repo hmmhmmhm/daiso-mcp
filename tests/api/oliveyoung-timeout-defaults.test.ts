@@ -43,7 +43,7 @@ for (const handler of [
       const query: Record<string, string | undefined> = { keyword: 'test', timeoutMs };
       const context = {
         env: { OY_RELAY_URL: relayUrl },
-        req: { query: (key: string) => query[key] },
+        req: { raw: new Request('https://example.test/'), query: (key: string) => query[key] },
         json: vi.fn(),
       } as unknown as Parameters<typeof handler>[0];
       await handler(context);

@@ -28,6 +28,7 @@ export async function handleOliveyoungGetTodayDeals(c: ApiContext) {
   try {
     const result = await fetchOliveyoungTodayDeals({
       bypassCache: await isFreshOperationalRequest(c),
+      signal: c.req.raw.signal,
       relayUrl: c.env?.OY_RELAY_URL,
       relayToken: c.env?.OY_RELAY_TOKEN,
       accessClientId: c.env?.OY_ACCESS_CLIENT_ID,
