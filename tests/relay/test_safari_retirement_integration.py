@@ -1,9 +1,11 @@
 """Opt-in wrapper/helper retirement tests using real temporary files, never Safari."""
 import hashlib
+import io
 import importlib.util
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 import signal
 import subprocess
 import sys
@@ -64,6 +66,83 @@ def candidate(root):
 
 @unittest.skipUnless(CANDIDATE, 'requires an explicit isolated helper candidate')
 class RetirementIntegrationTests(unittest.TestCase):
+    def test_historical_protocol_one_wrapper_rejects_real_protocol_two_helper(self):
+        legacy = load('historical_protocol_one_relay',
+                      Path(__file__).with_name('fixtures') / 'protocol_one_wrapper.py')
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            helper = candidate(root)
+            self.assertEqual(type(helper.OWNED_STOP_PROTOCOL), int)
+            self.assertEqual(helper.OWNED_STOP_PROTOCOL, 2)
+
+            def unresolved(loaded):
+                loaded.ensure_safari()
+                loaded.main()
+
+            with patch.object(helper, 'ensure_safari', side_effect=AssertionError('must not prepare Safari')), \
+                 patch.object(helper, 'main', side_effect=AssertionError('must not open a window')):
+                with self.assertRaisesRegex(RuntimeError, 'unsupported-stop-protocol'):
+                    legacy.start_check(helper, unresolved)
+            self.assertEqual(list(root.iterdir()), [])
+
+            # A fully capable protocol-one module reaches the continuation.
+            # This proves that the frozen gate rejects v2 rather than every module.
+            with patch.object(helper, 'OWNED_STOP_PROTOCOL', 1):
+                self.assertIs(legacy.start_check(helper, lambda accepted: accepted), helper)
+
+    def test_real_protocol_two_helper_preserves_window_evidence_when_it_disappears_after_precheck(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            helper = candidate(root)
+            registry = helper.LOCK.parent
+            registry.mkdir(mode=0o700)
+            slots = registry / 'window-slots'
+            slots.mkdir(mode=0o700)
+            session = root / f'safari-session-{os.getpid()}.json'
+            lock = session.with_name(session.name + '.lock')
+            slot = slots / (hashlib.sha256(str(session).encode()).hexdigest() + '.json')
+            received = []
+            original = {}
+
+            def operate(_helper, path, command, *_args):
+                self.assertEqual(path, session)
+                if command == 'start':
+                    private(session, json.dumps({'window_id': 123, 'safari_pid': '99', 'lock_scope': 'window'}))
+                    private(lock, str(session))
+                    private(slot, json.dumps({'session': str(session)}))
+                    original.update({file: file.read_bytes() for file in (session, lock, slot)})
+                    return {'ok': True, 'result': {'session': str(session), 'created': True}, 'window': {'id': 123}}
+                self.assertEqual(command, 'navigate')
+
+            def apple(script):
+                self.assertNotIn('close window id', script)
+                if 'get id of every window' in script:
+                    received.append('inventory')
+                    return '123, 456' if received.count('inventory') == 1 else '456'
+                self.assertIn('window id 123', script)
+                received.append('status')
+                return 'true|false|1'
+
+            loader = SimpleNamespace(exec_module=lambda _module: None)
+            spec = SimpleNamespace(loader=loader)
+            payload = {'script': 'async () => ({})', 'args': {'path': '/oystore/api/stock/stock-stores'}}
+            with patch.object(sys, 'argv', ['helper', str(root)]), \
+                 patch.object(sys, 'stdin', io.StringIO(json.dumps(payload))), \
+                 patch.object(wrapper.importlib.util, 'spec_from_file_location', return_value=spec), \
+                 patch.object(wrapper.importlib.util, 'module_from_spec', return_value=helper), \
+                 patch.object(wrapper, 'operate', side_effect=operate), \
+                 patch.object(wrapper, 'evaluate', return_value={'done': True, 'value': {'status': 200}}), \
+                 patch.object(helper, 'ensure_safari', return_value='99'), \
+                 patch.object(helper, 'safari_pid', return_value='99'), \
+                 patch.object(helper, 'apple', side_effect=apple):
+                with self.assertRaisesRegex(RuntimeError, 'Window absent before close') as raised:
+                    wrapper.main()
+            self.assertEqual(raised.exception.safari_stage, 'stop')
+            self.assertEqual(raised.exception.safari_cleanup, 'failed')
+            self.assertEqual(received, ['inventory', 'status', 'inventory'])
+            self.assertEqual({file: file.read_bytes() for file in original}, original)
+            self.assertFalse(session.with_name(session.name + '.closing.json').exists())
+
     def test_real_helper_binds_all_three_retirement_proofs(self):
         for kind, proof in (
             ('same-pid', 'window-absent'),

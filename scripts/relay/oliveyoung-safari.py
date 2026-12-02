@@ -470,7 +470,7 @@ def main():
                 'main', 'apple', 'js', 'safari_pid', 'ensure_safari',
                 'opening_cleanup_script', 'release')
     if (type(getattr(helper, 'OWNED_STOP_PROTOCOL', None)) is not int
-            or helper.OWNED_STOP_PROTOCOL != 1
+            or helper.OWNED_STOP_PROTOCOL != 2
             or not isinstance(getattr(helper, 'LOCK', None), Path) or not helper.LOCK.is_absolute()
             or not callable(getattr(getattr(helper, 'uuid', None), 'uuid4', None))
             or not all(callable(getattr(helper, name, None)) for name in required)):

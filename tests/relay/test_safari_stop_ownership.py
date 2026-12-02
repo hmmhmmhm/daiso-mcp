@@ -33,7 +33,7 @@ class OwnershipTests(unittest.TestCase):
         self.global_lock = self.registry / 'global.lock'
         self.helper = SimpleNamespace(
             ensure_safari=lambda: '99', safari_pid=lambda: '99', LOCK=self.global_lock,
-            OWNED_STOP_PROTOCOL=1,
+            OWNED_STOP_PROTOCOL=2,
             OPENING_CLEANUP_VERSION=2,
             apple=lambda script: '123' if 'get id of every window' in script else 'true|false|1',
             status=lambda _state: {'id': 123, 'minimized': True, 'visible': False, 'tabs': 1},
@@ -214,7 +214,7 @@ class OwnershipTests(unittest.TestCase):
         payload = {'script': 'async () => ({})', 'args': {'path': '/oystore/api/stock/stock-stores'}}
         with patch.object(m.importlib.util, 'spec_from_file_location', return_value=SimpleNamespace(loader=loader)), \
              patch.object(m.importlib.util, 'module_from_spec', return_value=self.helper), \
-             patch.object(m, 'retire_restarted_sessions'), patch.object(m, 'operate', side_effect=self.operate), \
+             patch.object(m, 'retire_restarted_sessions') as retire, patch.object(m, 'operate', side_effect=self.operate), \
              patch.object(m, 'evaluate', side_effect=self.evaluate), patch.object(sys, 'argv', ['helper', str(self.base)]), \
              patch.object(sys, 'stdin', io.StringIO(json.dumps(payload))), contextlib.redirect_stdout(stdout), \
              contextlib.redirect_stderr(stderr):
@@ -223,6 +223,7 @@ class OwnershipTests(unittest.TestCase):
                 code = 0
             except SystemExit as exc:
                 code = exc.code
+        self.retirement_calls = retire.call_count
         return code, stdout.getvalue(), stderr.getvalue()
 
     def test_foreign_lock_preserves_session_and_never_calls_stop(self):
@@ -298,6 +299,70 @@ class OwnershipTests(unittest.TestCase):
         self.assertFalse(self.lock.exists())
         self.assertFalse(self.slot.exists())
 
+    def test_complete_protocol_one_helper_is_rejected_before_any_safari_call(self):
+        self.helper.OWNED_STOP_PROTOCOL = 1
+        observed = []
+        self.helper.ensure_safari = lambda: observed.append('Safari') or '99'
+        self.helper.unresolved_owned_slots = lambda *_args: observed.append('slots') or False
+        code, stdout, stderr = self.run_case()
+        self.assertEqual(code, 1)
+        self.assertEqual(stdout, '')
+        self.assertIn('stage=preflight cleanup=not-attempted', stderr)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(observed, [])
+        self.assertEqual(self.retirement_calls, 0)
+        for path in (self.session, self.lock, self.slot):
+            self.assertFalse(path.exists())
+
+    def test_pre_stop_absence_empty_and_ambiguous_status_preserve_owned_evidence(self):
+        for inventory, status, error in (
+            ('456', 'true|false|1', 'window-absent-before-stop'),
+            ('123', 'false|false|0', 'window-state-unconfirmed'),
+            ('123', 'window-absent', 'window-state-unconfirmed'),
+        ):
+            with self.subTest(inventory=inventory, status=status):
+                self.operate(self.helper, self.session, 'start', '--independent-window')
+                owned = m.ownership.snapshot(self.helper, self.session)
+                before = {file: file.read_bytes() for file in (self.session, self.lock, self.slot)}
+                self.helper.apple = lambda script: inventory if 'get id of every window' in script else status
+                with self.assertRaisesRegex(RuntimeError, error):
+                    m.ownership.verify_before_stop(self.helper, self.session, owned)
+                self.assertEqual({file: file.read_bytes() for file in before}, before)
+                self.assertNotIn('stop', self.calls)
+
+    def test_wrapper_does_not_call_stop_for_absent_or_empty_window(self):
+        for inventory, status in (('456', 'true|false|1'), ('123', 'false|false|0')):
+            with self.subTest(inventory=inventory, status=status):
+                before = {}
+                def evaluate(*_args):
+                    before.update({file: file.read_bytes() for file in (self.session, self.lock, self.slot)})
+                    self.helper.apple = lambda script: inventory if 'get id of every window' in script else status
+                    return {'done': True, 'value': {'status': 200}}
+                with patch.object(self, 'evaluate', side_effect=evaluate):
+                    code, stdout, stderr = self.run_case()
+                self.assertEqual(code, 1)
+                self.assertEqual(stdout, '')
+                self.assertIn('stage=stop cleanup=failed', stderr)
+                self.assertEqual(self.calls, ['start', 'navigate'])
+                self.assertEqual(len(before), 3)
+                self.assertEqual({file: file.read_bytes() for file in before}, before)
+                for file in before:
+                    file.unlink()
+                self.calls.clear()
+
+    def test_already_closed_reply_is_not_a_successful_close(self):
+        self.operate(self.helper, self.session, 'start', '--independent-window')
+        owned = m.ownership.snapshot(self.helper, self.session)
+        for path in (self.session, self.lock, self.slot):
+            path.unlink()
+        self.helper.apple = lambda _script: '456'
+        for result in (
+            {'ok': True, 'already_closed_window_id': 123},
+            {'ok': True, 'closed_window_id': 123, 'already_closed_window_id': 123},
+        ):
+            with self.subTest(result=result), self.assertRaisesRegex(RuntimeError, 'stop-result-unconfirmed'):
+                m.ownership.confirm_stop(self.helper, self.session, owned, result)
+
     def test_old_helper_is_not_asked_to_stop_an_owned_window(self):
         del self.helper.OWNED_STOP_PROTOCOL
         code, stdout, _ = self.run_case()
@@ -310,7 +375,7 @@ class OwnershipTests(unittest.TestCase):
         self.assertFalse(self.slot.exists())
 
     def test_unknown_stop_protocol_does_not_open_a_window(self):
-        for version in (None, True, 2, '1'):
+        for version in (None, True, 1, 3, '1', '2'):
             with self.subTest(version=version):
                 self.helper.OWNED_STOP_PROTOCOL = version
                 code, _, _ = self.run_case()

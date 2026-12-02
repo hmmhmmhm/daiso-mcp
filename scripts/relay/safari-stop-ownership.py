@@ -163,20 +163,22 @@ def verify_before_stop(helper, session, expected):
         raise RuntimeError('window-inventory-unconfirmed')
     if str(helper.safari_pid()) != expected[1]:
         raise RuntimeError('safari-pid-changed')
-    if expected[2] in [int(value) for value in ids.split(', ') if value]:
-        minimized, visible, tabs = window_state(helper, expected[2])
-        if visible:
-            raise RuntimeError('window-visibility-unconfirmed')
-        if not (tabs == 0 or (tabs == 1 and minimized)):
-            raise RuntimeError('window-state-unconfirmed')
+    if expected[2] not in [int(value) for value in ids.split(', ') if value]:
+        raise RuntimeError('window-absent-before-stop')
+    minimized, visible, tabs = window_state(helper, expected[2])
+    if visible:
+        raise RuntimeError('window-visibility-unconfirmed')
+    if not minimized or tabs != 1:
+        raise RuntimeError('window-state-unconfirmed')
     if snapshot(helper, session) != expected:
         raise RuntimeError('ownership-evidence-changed')
 
 
 def confirm_stop(helper, session, expected, result):
-    if not isinstance(result, dict) or result.get('ok') is not True:
+    if (not isinstance(result, dict) or result.get('ok') is not True
+            or 'already_closed_window_id' in result):
         raise RuntimeError('stop-result-unconfirmed')
-    keys = ('closed_window_id', 'already_closed_window_id', 'retired_empty_window_id')
+    keys = ('closed_window_id', 'retired_empty_window_id')
     selected = [key for key in keys if key in result]
     if (len(selected) != 1 or type(result[selected[0]]) is not int
             or result[selected[0]] != expected[2]):
@@ -197,6 +199,8 @@ def confirm_stop(helper, session, expected, result):
         raise RuntimeError('closed-window-still-present')
     if selected[0] == 'retired_empty_window_id' and present:
         _, visible, tabs = window_state(helper, expected[2])
+        if str(helper.safari_pid()) != expected[1]:
+            raise RuntimeError('safari-pid-changed')
         if visible or tabs != 0:
             raise RuntimeError('empty-window-unconfirmed')
     for path in (session, session.with_name(session.name + '.lock'),

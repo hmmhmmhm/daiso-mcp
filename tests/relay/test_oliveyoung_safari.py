@@ -28,7 +28,7 @@ class RelayTests(unittest.TestCase):
         self.session = self.base / ('safari-session-' + str(os.getpid()) + '.json')
         self.lock = self.base / 'lock'
         self.calls = []
-        self.helper = SimpleNamespace(ensure_safari=lambda: '99', safari_pid=lambda: '99', OWNED_STOP_PROTOCOL=1,
+        self.helper = SimpleNamespace(ensure_safari=lambda: '99', safari_pid=lambda: '99', OWNED_STOP_PROTOCOL=2,
                                       apple=lambda script: '123' if 'get id of every window' in script else 'true|false|1',
                                       status=lambda _state: {'id': 123, 'minimized': True, 'visible': False, 'tabs': 1}, LOCK=self.lock,
                                       uuid=SimpleNamespace(uuid4=lambda: SimpleNamespace(hex='test')))

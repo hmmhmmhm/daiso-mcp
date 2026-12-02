@@ -54,6 +54,8 @@ python3 scripts/relay/verify-oliveyoung-runtime.py exact \
 
 새 중계는 호환되는 공유 Safari helper를 요구합니다. 다른 Safari 작업의 창·잠금·슬롯 또는 이전 helper 프로세스의 진행 상태가 불명확하면 공유 helper를 교체하지 않습니다. 공유 helper와 skill 문서의 백업·반영·복원 및 OY와 Seven runtime의 버전 호환성을 별도로 확인합니다. 위 OY preflight는 공유 helper나 Seven runtime을 검증하지 않습니다.
 
+이 중계의 소유 창 종료 계약은 `OWNED_STOP_PROTOCOL=2`인 helper를 요구합니다. 구형 계약은 창이 종료 전에 사라진 경우를 성공으로 보고할 수 있으므로 함수가 모두 있어도 준비 전에 거절합니다. 구형 중계도 버전 2 helper를 거절하므로 함께 검증한 묶음으로 전환해야 합니다. helper 연결 회귀는 격리 후보 경로를 `DAISO_SAFARI_HELPER_CANDIDATE`로 지정했을 때만 실행되며 기본 CI에서는 생략됩니다. 실제 Safari의 AppleScript 응답과 운영 전환을 이 모의 검사만으로 검증한 것으로 보지 않습니다.
+
 이어서 기존 OY LaunchAgent를 정상적으로 다시 등록하고 `ready`, `pages=0`, `recoveryRequired=false`, `retryAt=0`을 확인합니다. 실패하면 LaunchAgent를 다시 중지하고 확인된 원본과 기존 부재 상태를 복원합니다. plist/runtime 연결이 모호하거나 파일 대조가 실패하면 다른 runtime으로 추정해 계속하지 않습니다. Preflight 성공은 검사 시점의 경로·파일 대응만 증명하며, 검사 직후 변경 경쟁이나 launchd에 이미 적재된 설정을 잠그거나 증명하지 않습니다. 이 상태 확인은 작동 준비를 확인할 뿐 실제 상품·재고 정상까지 증명하지 않습니다. 정상 기능 검증은 검사 절의 순차적인 실제 조회 절차로 별도 수행합니다.
 
 일반적인 설치 전환에서는 검증한 코드를 runtime에 반영한 뒤 환경 파일의 전송 모드를 바꿉니다. 토큰과 quota 파일은 보존합니다. 기존 OY LaunchAgent 정상 중지와 소유 Chrome 회수 확인 후 Safari 모드로 시작합니다. OY Chrome 숨김 도우미는 별도 중지해야 하며 Tunnel과 다른 서비스 중계는 유지합니다.
