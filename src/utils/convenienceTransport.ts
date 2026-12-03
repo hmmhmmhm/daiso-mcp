@@ -35,17 +35,17 @@ async function isCuRelayErrorEnvelope(response: Response, signal: AbortSignal): 
   const chunks: Uint8Array[] = [];
   let bytes = 0;
   let chunkCount = 0;
-  let abortListener: (() => void) | undefined;
+  let resolveAbort!: (reason: 'aborted') => void;
   const aborted = new Promise<'aborted'>((resolve) => {
-    abortListener = () => resolve('aborted');
-    signal.addEventListener('abort', abortListener, { once: true });
+    resolveAbort = resolve;
   });
+  const abortListener = () => resolveAbort('aborted');
+  signal.addEventListener('abort', abortListener, { once: true });
   try {
     while (true) {
       const result = await Promise.race([reader.read(), aborted]);
       if (result === 'aborted') return false;
       if (result.done) break;
-      if (!result.value) return false;
       chunkCount += 1;
       if (chunkCount > CU_RELAY_ERROR_CHUNK_LIMIT) return false;
       bytes += result.value.byteLength;
@@ -55,7 +55,7 @@ async function isCuRelayErrorEnvelope(response: Response, signal: AbortSignal): 
   } catch {
     return false;
   } finally {
-    if (abortListener) signal.removeEventListener('abort', abortListener);
+    signal.removeEventListener('abort', abortListener);
     void reader.cancel().catch(() => undefined);
   }
 
