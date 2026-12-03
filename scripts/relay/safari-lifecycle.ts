@@ -28,6 +28,7 @@ export function createSafariLifecycle(
       .map((key) => [key, process.env[key]!]),
   );
   let state = 'idle';
+  let lifecycleClosed = false;
   let active = false;
   let calls = 0;
   let uncertain = false;
@@ -44,7 +45,7 @@ export function createSafariLifecycle(
       // 진단 기록 실패는 helper 오류 처리를 바꾸지 않습니다.
     }
   };
-  const closed = () => state === 'closed';
+  const closed = () => lifecycleClosed;
   const execute = (input?: string): Promise<unknown> => {
     pending = new Promise((resolve, reject) => {
       child = execFile(
@@ -142,6 +143,7 @@ export function createSafariLifecycle(
       try {
         if (((await execute()) as { ready?: boolean })?.ready !== true)
           throw new BrowserRequestError('safari-helper');
+        if (closed()) throw new Error('Safari lifecycle closed');
         state = 'ready';
         uncertain = false;
       } catch (error) {
@@ -161,6 +163,7 @@ export function createSafariLifecycle(
     evaluate: (script: string, args: Record<string, unknown>) =>
       runTask(() => execute(JSON.stringify({ script, args }))),
     async close() {
+      lifecycleClosed = true;
       state = 'closed';
       clearTimeout(recoveryTimer);
       recoveryTimer = undefined;

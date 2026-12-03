@@ -127,6 +127,18 @@ it('준비 응답이 잘못되면 거절한다', async () => {
   await expect(a).rejects.toThrow();
   await x.close();
 });
+it('preflight 응답 직후 close가 오면 ready 상태로 다시 열리지 않는다', async () => {
+  const x = createSafariLifecycle('/state');
+  const starting = x.start();
+  done(null, '{"ready":true}');
+  const closing = x.close();
+
+  await expect(starting).rejects.toThrow('closed');
+  await closing;
+  expect(x.status().state).toBe('closed');
+  await expect(x.start()).rejects.toThrow('closed');
+  await expect(x.run('x', {})).rejects.toThrow('closed');
+});
 it('요청 중 helper 실패와 stdin 오류는 인증 정보를 감춘다', async () => {
   const x = await ready();
   const a = x.run('x', {});
