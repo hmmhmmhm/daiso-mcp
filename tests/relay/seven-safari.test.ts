@@ -1,5 +1,7 @@
+import { createRelayDrain } from '../../scripts/relay/dtryx-drain.js';
+import { abortable } from '../../scripts/relay/http-relay.js';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
-const mock = vi.hoisted(() => ({ start: vi.fn(), evaluate: vi.fn(), close: vi.fn() }));
+const mock = vi.hoisted(() => ({ start: vi.fn(), evaluate: vi.fn(), close: vi.fn(), cleanupUncertain: vi.fn(() => false) }));
 vi.mock('../../scripts/relay/safari-lifecycle.js', () => ({ createSafariLifecycle: () => mock }));
 import { createSevenSafariTransport, browserFetch } from '../../scripts/relay/seven-safari.js';
 const url = 'https://new.7-elevenapp.co.kr/api/v1/open/search/goods';
@@ -465,4 +467,46 @@ it.each([
     takeQuota: vi.fn().mockResolvedValue(true),
   });
   await expect(x.fetch(url)).rejects.toThrow('Invalid Safari response');
+});
+
+it('reports unresolved ownership after awaiting Safari cleanup', async () => {
+  const onCleanupUncertain = vi.fn();
+  mock.cleanupUncertain.mockReturnValueOnce(true);
+  const transport = createSevenSafariTransport('/state', {
+    fetcher: vi.fn().mockResolvedValue(new Response('', { status: 403 })),
+    takeQuota: vi.fn().mockResolvedValue(true),
+    onCleanupUncertain,
+  });
+  expect((await transport.fetch(url)).status).toBe(200);
+  expect(onCleanupUncertain).toHaveBeenCalledOnce();
+});
+
+it('drain still waits for Safari cleanup after the calling request aborts', async () => {
+  const drain = createRelayDrain();
+  const controller = new AbortController();
+  const cleaning = Promise.withResolvers<void>();
+  mock.close.mockReturnValue(cleaning.promise);
+  const transport = createSevenSafariTransport('/state', {
+    fetcher: vi.fn().mockResolvedValue(new Response('', { status: 403 })),
+    takeQuota: vi.fn().mockResolvedValue(true),
+  });
+  const request = drain.run(() => abortable(
+    transport.fetch(url, { signal: controller.signal }),
+    controller.signal,
+  ));
+  try {
+    await vi.waitFor(() => expect(mock.close).toHaveBeenCalled());
+    const rejected = expect(request).rejects.toMatchObject({ status: 499 });
+    controller.abort();
+    await rejected;
+    const done = vi.fn();
+    const stopped = drain.wait().then(done);
+    await Promise.resolve();
+    expect(done).not.toHaveBeenCalled();
+    cleaning.resolve();
+    await stopped;
+    expect(done).toHaveBeenCalledOnce();
+  } finally {
+    cleaning.resolve();
+  }
 });

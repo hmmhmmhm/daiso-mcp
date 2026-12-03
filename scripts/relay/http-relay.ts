@@ -1,3 +1,4 @@
+import { trackRelayWork } from './dtryx-drain.js';
 import type { RelayQuota } from '../../src/utils/relayQuota.js';
 import type { QuotaStatus } from './quota.js';
 import type { SevenStockFailure } from '../../src/utils/sevenStockFailure.js';
@@ -73,7 +74,7 @@ const reply = (status: number, body: unknown, headers: Record<string, string> = 
 export function abortable<T>(task: Promise<T>, signal: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
     const abort = () => reject(new RelayError(499));
-    task.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+    trackRelayWork(task).then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
     if (signal.aborted) {
       reject(new RelayError(499));
       return;

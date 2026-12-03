@@ -537,3 +537,46 @@ it('창 준비 시간을 포함해도15초 이내 원본 응답을 중간 종료
   expect(await result).toEqual([{ status: 'fulfilled', value: { status: 'SUCCESS', data: {} } }]);
   await x.close();
 });
+
+it.each([
+  ['', true],
+  ['Safari relay diagnostic stage=stop cleanup=failed\n', true],
+  ['Safari relay diagnostic stage=navigate cleanup=success\n', false],
+  ['Safari relay diagnostic stage=preflight cleanup=not-attempted\n', true],
+  ['Safari relay diagnostic stage=start cleanup=not-attempted\n', true],
+])('records whether an interrupted Safari request confirmed cleanup (%s)', async (stderr, uncertain) => {
+  const lifecycle = await ready();
+  const call = lifecycle.evaluate('script', {});
+  const rejection = expect(call).rejects.toThrow('safari-helper');
+  done(new Error('private helper error'), '', stderr);
+  await rejection;
+  await lifecycle.close();
+  expect(lifecycle.cleanupUncertain()).toBe(uncertain);
+});
+
+it.each([
+  '',
+  'Safari relay diagnostic stage=preflight cleanup=not-attempted\n',
+])('keeps earlier Safari ownership unconfirmed when readiness fails (%s)', async (stderr) => {
+  const lifecycle = createSafariLifecycle('/state');
+  const start = lifecycle.start();
+  const rejection = expect(start).rejects.toThrow('safari-helper');
+  done(new Error('private readiness failure'), '', stderr);
+  await rejection;
+  await lifecycle.close();
+  expect(lifecycle.cleanupUncertain()).toBe(true);
+});
+
+it('accepts successful helper cleanup during close without marking cleanup uncertain', async () => {
+  const lifecycle = await ready();
+  const call = lifecycle.evaluate('script', {});
+  const rejection = expect(call).rejects.toThrow('safari-helper');
+  child.kill.mockImplementation(() => true);
+
+  const closing = lifecycle.close();
+  done(null, JSON.stringify({ status: 200, body: { status: 'SUCCESS', data: {} } }));
+
+  await rejection;
+  await closing;
+  expect(lifecycle.cleanupUncertain()).toBe(false);
+});

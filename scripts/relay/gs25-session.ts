@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { GS25_API } from '../../src/services/gs25/api.js';
 import { abortable, readJson, RelayError } from './http-relay.js';
+import { trackRelayWork } from './dtryx-drain.js';
 
 interface Session {
   accessToken: string;
@@ -168,7 +169,7 @@ export function createGs25SessionTransport(
       throw new RelayError(502);
     } finally {
       clearTimeout(timer);
-      void unlink(temporary).catch(() => undefined);
+      void trackRelayWork(unlink(temporary)).catch(() => undefined);
     }
   }
 

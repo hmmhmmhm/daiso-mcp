@@ -32,6 +32,7 @@ export function createSafariLifecycle(
   let active = false;
   let calls = 0;
   let uncertain = false;
+  let unconfirmedCleanup = false;
   let child: ChildProcess | undefined;
   let pending: Promise<unknown> | undefined;
   let starting: Promise<void> | undefined;
@@ -62,16 +63,19 @@ export function createSafariLifecycle(
           clearTimeout(hardStop);
           child = undefined;
           if (error || closed()) {
-            if (error && typeof stderr === 'string' && stderr.length <= 128) {
-              const line = stderr.endsWith('\n') ? stderr.slice(0, -1) : stderr;
-              const match = safariDiagnostic.exec(line);
-              if (match && (!match[3] || match[2] === 'failed')) {
-                const stage = match[1] as SafariFailureStage;
-                const cleanup = match[2] as SafariCleanupResult;
-                report(`safari-stage-${stage}`);
-                report(`safari-cleanup-${cleanup}`);
-                if (match[3]) report(`safari-cleanup-detail-${match[3] as SafariCleanupDetail}`);
-              }
+            const diagnostic = error && typeof stderr === 'string' && stderr.length <= 128
+              ? safariDiagnostic.exec(stderr.endsWith('\n') ? stderr.slice(0, -1) : stderr)
+              : null;
+            if (diagnostic && (!diagnostic[3] || diagnostic[2] === 'failed')) {
+              const stage = diagnostic[1] as SafariFailureStage;
+              const cleanup = diagnostic[2] as SafariCleanupResult;
+              report(`safari-stage-${stage}`);
+              report(`safari-cleanup-${cleanup}`);
+              if (diagnostic[3]) report(`safari-cleanup-detail-${diagnostic[3] as SafariCleanupDetail}`);
+              // A preflight error may leave a previously owned session in place.
+              unconfirmedCleanup ||= cleanup !== 'success';
+            } else if (error) {
+              unconfirmedCleanup = true;
             }
             return reject(new BrowserRequestError('safari-helper'));
           }
@@ -171,6 +175,7 @@ export function createSafariLifecycle(
       child?.kill('SIGTERM');
       await pending?.catch(() => undefined);
     },
+    cleanupUncertain: () => unconfirmedCleanup,
     status: () => ({
       state,
       transport: 'safari',
