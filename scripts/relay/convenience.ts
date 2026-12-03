@@ -1,4 +1,7 @@
-import { emart24DirectRouteSpecs, isEmart24Operation } from '../../src/services/emart24/relaySpecs.js';
+import {
+  emart24DirectRouteSpecs,
+  isEmart24Operation,
+} from '../../src/services/emart24/relaySpecs.js';
 import { parseSevenStockFailure } from '../../src/utils/sevenStockFailure.js';
 import { CU_DEFAULT_HEADERS } from '../../src/services/cu/client.js';
 import { GS25_DEFAULT_HEADERS } from '../../src/services/gs25/client.js';
@@ -267,11 +270,17 @@ export function createConvenienceRelay(
   return createHttpRelay(token, {
     ...options,
     cacheTtl: (operation) =>
-      ['cu-store', 'seven-stock', 'gs25-stock', 'emart24-stock'].includes(operation) ? 30000 : 300000,
+      ['cu-store', 'seven-stock', 'gs25-stock', 'emart24-stock'].includes(operation)
+        ? 30000
+        : 300000,
     prefix: '/v1/convenience/',
     operations: [...Object.keys(paths), ...Object.keys(emart24DirectRouteSpecs)],
     validate(value, operation) {
-      const parsed = (isEmart24Operation(operation) ? emart24DirectRouteSpecs[operation].input : schemas[operation as Operation]).safeParse(value);
+      const parsed = (
+        isEmart24Operation(operation)
+          ? emart24DirectRouteSpecs[operation].input
+          : schemas[operation as Operation]
+      ).safeParse(value);
       if (!parsed.success) throw new RelayError(400);
       return parsed.data;
     },
@@ -279,7 +288,10 @@ export function createConvenienceRelay(
       if (isEmart24Operation(operation)) {
         const spec = emart24DirectRouteSpecs[operation];
         const { url, init } = spec.build(params);
-        const response = await abortable(fetcher(url, { ...init, redirect: 'manual', signal }), signal);
+        const response = await abortable(
+          fetcher(url, { ...init, redirect: 'manual', signal }),
+          signal,
+        );
         if (response.status !== 200) {
           void response.body?.cancel().catch(() => undefined);
           throw new RelayError(502, undefined, undefined, response.status);
@@ -332,7 +344,9 @@ export function createConvenienceRelay(
             .safeParse(data);
           throw new RelayError(
             502,
-            rejected.success ? parseSevenStockFailure({ ...rejected.data, status: 400 }) : undefined,
+            rejected.success
+              ? parseSevenStockFailure({ ...rejected.data, status: 400 })
+              : undefined,
           );
         }
         if (response.status !== 200) {
@@ -363,8 +377,11 @@ export function createConvenienceRelay(
         if (!successSchema.and(schema).safeParse(data).success) throw new RelayError(502);
         return data;
       } catch (error) {
-        // 원본 본문·인증·검색 조건은 보존하지 않고 Seven 오류의 HTTP 상태만 기록합니다.
-        if (operation.startsWith('seven-') && error instanceof RelayError)
+        // 원본 본문·인증·검색 조건은 보존하지 않고 HTTP 상태만 기록합니다.
+        if (
+          (operation.startsWith('seven-') || operation.startsWith('cu-')) &&
+          error instanceof RelayError
+        )
           throw new RelayError(error.status, error.upstreamError, error.quota, response.status);
         throw error;
       }

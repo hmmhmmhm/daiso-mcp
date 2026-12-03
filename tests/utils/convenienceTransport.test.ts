@@ -75,6 +75,12 @@ it.each([429, 502, 503, 504, 302, 401, 500])(
     try {
       await expect(requestConvenienceRelay('cu-prime', {}, options)).rejects.toMatchObject({
         status: [429, 503, 504].includes(status) ? status : 502,
+        upstreamStatus: undefined,
+      });
+      await expect(
+        requestConvenienceRelay('gs25-products', { query: '과자' }, options),
+      ).rejects.toMatchObject({
+        status: [429, 503, 504].includes(status) ? status : 502,
         upstreamStatus: status,
       });
     } finally {
@@ -227,6 +233,61 @@ it('세븐 릴레이의 502에 원본 상태 헤더가 없으면 원본 상태�
     vi.unstubAllGlobals();
   }
 });
+it.each([403, 502])(
+  'CU 릴레이 응답 %s에 원본 상태 헤더가 없으면 미확인으로 둔다',
+  async (status) => {
+    vi.stubGlobal('fetch', async () => new Response('private upstream body', { status }));
+    try {
+      await expect(requestConvenienceRelay('cu-prime', {}, options)).rejects.toMatchObject({
+        code: 'CONVENIENCE_RELAY_FAILED',
+        status: 502,
+        upstreamStatus: undefined,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
+it('CU 자체 할당량은 원본 상태가 없어도 이유와 대기 시간을 보존한다', async () => {
+  vi.stubGlobal(
+    'fetch',
+    async () =>
+      new Response('', {
+        status: 429,
+        headers: { 'x-relay-quota-reason': 'minute', 'retry-after': '60' },
+      }),
+  );
+  try {
+    await expect(requestConvenienceRelay('cu-prime', {}, options)).rejects.toMatchObject({
+      status: 429,
+      upstreamStatus: undefined,
+      quotaReason: 'minute',
+      retryAfter: 60,
+    });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+it.each([403, 429, 503])(
+  'CU 비502 중계 응답 %s의 원본 상태 헤더를 신뢰하지 않는다',
+  async (status) => {
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response('', {
+          status,
+          headers: { 'x-relay-upstream-status': '403' },
+        }),
+    );
+    try {
+      await expect(requestConvenienceRelay('cu-prime', {}, options)).rejects.toMatchObject({
+        upstreamStatus: undefined,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
 it.each([
   ['403', 403],
   ['200', 200],
@@ -241,9 +302,9 @@ it.each([
   vi.stubGlobal(
     'fetch',
     async () =>
-      new Response('private upstream body', {
+      new Response(JSON.stringify({ error: 'Relay request failed' }), {
         status: 502,
-        headers: { 'x-relay-upstream-status': header },
+        headers: { 'content-type': 'application/json', 'x-relay-upstream-status': header },
       }),
   );
   try {

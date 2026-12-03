@@ -157,6 +157,39 @@ describe('handleCuFindStores', () => {
   });
 });
 
+it.each([
+  ['원본 403', { 'x-relay-upstream-status': '403' }, 403],
+  ['원본 상태 미확인', {}, undefined],
+])('CU 재고 handler가 %s 진단을 전달한다', async (_label, headers, expected) => {
+  mockFetch.mockImplementation(
+    async () =>
+      new Response(
+        expected === undefined
+          ? 'private-upstream-body'
+          : JSON.stringify({ error: 'Relay request failed' }),
+        {
+          status: 502,
+          headers:
+            expected === undefined ? headers : { 'content-type': 'application/json', ...headers },
+        },
+      ),
+  );
+  const ctx = createMockContextWithEnv(
+    { keyword: '과자' },
+    { CONVENIENCE_RELAY_URL: 'https://relay.example', CONVENIENCE_RELAY_TOKEN: 'test-token' },
+  );
+  await handleCuCheckInventory(ctx);
+  expect(ctx.json).toHaveBeenCalledWith(
+    expect.objectContaining({
+      success: false,
+      diagnostics: expect.objectContaining({ upstreamStatus: expected }),
+    }),
+    502,
+  );
+  expect(JSON.stringify(vi.mocked(ctx.json).mock.calls)).not.toContain('private-upstream-body');
+  expect(JSON.stringify(vi.mocked(ctx.json).mock.calls)).not.toContain('test-token');
+});
+
 describe('handleCuCheckInventory', () => {
   it('원본 차단은 유료 호출 없이 재고 이용 불가로 반환한다', async () => {
     mockFetch
@@ -481,7 +514,16 @@ describe('handleCuCheckInventory', () => {
       )
       .mockResolvedValueOnce(
         new Response(
-          JSON.stringify({ documents: [{ place_name: '안산 중앙역', address_name: '경기도 안산시 단원구 중앙대로 885', y: 37.3172, x: 126.8354 }] }),
+          JSON.stringify({
+            documents: [
+              {
+                place_name: '안산 중앙역',
+                address_name: '경기도 안산시 단원구 중앙대로 885',
+                y: 37.3172,
+                x: 126.8354,
+              },
+            ],
+          }),
         ),
       )
       .mockResolvedValueOnce(new Response(JSON.stringify({ totalCnt: 0, storeList: [] })));
@@ -526,7 +568,16 @@ describe('handleCuCheckInventory', () => {
       )
       .mockResolvedValueOnce(
         new Response(
-          JSON.stringify({ documents: [{ place_name: '안산 중앙역', address_name: '경기도 안산시 단원구 중앙대로 885', y: 37.3172, x: 126.8354 }] }),
+          JSON.stringify({
+            documents: [
+              {
+                place_name: '안산 중앙역',
+                address_name: '경기도 안산시 단원구 중앙대로 885',
+                y: 37.3172,
+                x: 126.8354,
+              },
+            ],
+          }),
         ),
       )
       .mockResolvedValueOnce(new Response(JSON.stringify({ totalCnt: 0, storeList: [] })));
