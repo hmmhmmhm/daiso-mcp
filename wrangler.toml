@@ -41,7 +41,7 @@ tag = "v2"
 new_sqlite_classes = ["UpstreamRouteHealth"]
 
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["*/5 * * * *", "17 * * * *"]
 
 [[durable_objects.bindings]]
 name = "GEOCODE_GATEWAY"

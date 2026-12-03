@@ -16,7 +16,9 @@ describe('개인정보 처리방침 페이지', () => {
 
     expect(text).toContain('# 개인정보 처리방침');
     expect(text).toContain('https://example.com');
-    expect(text).toContain('수집하지 않습니다');
+    expect(text).toContain('개발자 요청');
+    expect(text).toContain('90일 자동 삭제는 아직 운영에 적용되지 않았습니다');
+    expect(text).not.toContain('개인정보를 일체 수집');
   });
 
   it('HTML 버전을 생성한다', () => {
@@ -25,6 +27,8 @@ describe('개인정보 처리방침 페이지', () => {
     expect(html).toContain('<!DOCTYPE html>');
     expect(html).toContain('<h1>개인정보 처리방침</h1>');
     expect(html).toContain('https://example.com');
+    expect(html).toContain('90일 자동 삭제는 아직 운영에 적용되지 않았습니다');
+    expect(html).not.toContain('개인정보를 일체 수집');
   });
 
   it('HTML 응답을 생성한다', async () => {

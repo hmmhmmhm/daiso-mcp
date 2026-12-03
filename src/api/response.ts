@@ -40,6 +40,7 @@ export interface AppBindings {
   OPINET_API_KEY?: string;
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
+  FEEDBACK_RETENTION_ENABLED?: string;
   HEALTH_CHECK_SECRET?: string;
   HEALTH_CHECK_BASE_URL?: string;
   HEALTH_CHECK_TRANSPORT?: string;
