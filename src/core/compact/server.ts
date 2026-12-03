@@ -37,6 +37,11 @@ export function applyCompactTools(server: McpServer, registry: ServiceRegistry):
     name: tool.name,
     title: tool.metadata.title,
     description: tool.metadata.description,
+    annotations: {
+      readOnlyHint: tool.name !== 'submit_request',
+      destructiveHint: false,
+      openWorldHint: true,
+    },
     inputSchema: z.toJSONSchema(z.object(tool.metadata.inputSchema).strict(), {
       io: 'input',
       target: 'draft-7',
