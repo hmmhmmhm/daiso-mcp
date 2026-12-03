@@ -566,3 +566,17 @@ it.each([
   await lifecycle.close();
   expect(lifecycle.cleanupUncertain()).toBe(true);
 });
+
+it('accepts successful helper cleanup during close without marking cleanup uncertain', async () => {
+  const lifecycle = await ready();
+  const call = lifecycle.evaluate('script', {});
+  const rejection = expect(call).rejects.toThrow('safari-helper');
+  child.kill.mockImplementation(() => true);
+
+  const closing = lifecycle.close();
+  done(null, JSON.stringify({ status: 200, body: { status: 'SUCCESS', data: {} } }));
+
+  await rejection;
+  await closing;
+  expect(lifecycle.cleanupUncertain()).toBe(false);
+});
