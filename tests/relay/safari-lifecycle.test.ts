@@ -542,7 +542,8 @@ it.each([
   ['', true],
   ['Safari relay diagnostic stage=stop cleanup=failed\n', true],
   ['Safari relay diagnostic stage=navigate cleanup=success\n', false],
-  ['Safari relay diagnostic stage=preflight cleanup=not-attempted\n', false],
+  ['Safari relay diagnostic stage=preflight cleanup=not-attempted\n', true],
+  ['Safari relay diagnostic stage=start cleanup=not-attempted\n', true],
 ])('records whether an interrupted Safari request confirmed cleanup (%s)', async (stderr, uncertain) => {
   const lifecycle = await ready();
   const call = lifecycle.evaluate('script', {});
@@ -551,4 +552,17 @@ it.each([
   await rejection;
   await lifecycle.close();
   expect(lifecycle.cleanupUncertain()).toBe(uncertain);
+});
+
+it.each([
+  '',
+  'Safari relay diagnostic stage=preflight cleanup=not-attempted\n',
+])('keeps earlier Safari ownership unconfirmed when readiness fails (%s)', async (stderr) => {
+  const lifecycle = createSafariLifecycle('/state');
+  const start = lifecycle.start();
+  const rejection = expect(start).rejects.toThrow('safari-helper');
+  done(new Error('private readiness failure'), '', stderr);
+  await rejection;
+  await lifecycle.close();
+  expect(lifecycle.cleanupUncertain()).toBe(true);
 });

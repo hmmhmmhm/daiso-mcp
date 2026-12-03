@@ -72,8 +72,9 @@ export function createSafariLifecycle(
               report(`safari-stage-${stage}`);
               report(`safari-cleanup-${cleanup}`);
               if (diagnostic[3]) report(`safari-cleanup-detail-${diagnostic[3] as SafariCleanupDetail}`);
-              unconfirmedCleanup ||= cleanup === 'failed';
-            } else if (error && input) {
+              // A preflight error may leave a previously owned session in place.
+              unconfirmedCleanup ||= cleanup !== 'success';
+            } else if (error) {
               unconfirmedCleanup = true;
             }
             return reject(new BrowserRequestError('safari-helper'));
