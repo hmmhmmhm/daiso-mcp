@@ -42,6 +42,13 @@ describe('실제 MCP 프로토콜 10개 목록과 deprecated 호환', () => {
       expect(list.tools.map((t) => t.name)).toEqual([...PUBLIC_TOOL_NAMES]);
       expect(list.nextCursor).toBeUndefined();
       expect(list.tools.every((t) => t.inputSchema.type === 'object')).toBe(true);
+      for (const tool of list.tools) {
+        expect(tool.annotations).toMatchObject({
+          readOnlyHint: tool.name !== 'submit_request',
+          destructiveHint: false,
+          openWorldHint: true,
+        });
+      }
       const modern = await client.callTool({
         name: 'search_products',
         arguments: { service: 'daiso', query: '테ープ' },
