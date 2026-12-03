@@ -8,6 +8,79 @@ import { diagnosticHeaders } from './diagnostics.js';
 import { isValidDtryxRelayUrl } from '../services/dtryx/transport.js';
 import { createTimeoutController, parseRetryAfterDelayMs } from './http.js';
 import { parseRelayQuota } from './relayQuota.js';
+
+const CU_RELAY_ERROR_BODY_LIMIT = 4096;
+const CU_RELAY_ERROR_CHUNK_LIMIT = 128;
+
+/** CU 원본 상태 헤더를 신뢰하기 전에 고정된 중계 오류 응답인지 확인합니다. */
+async function isCuRelayErrorEnvelope(response: Response, signal: AbortSignal): Promise<boolean> {
+  const rejectBody = () => {
+    void response.body?.cancel().catch(() => undefined);
+    return false;
+  };
+  if (
+    response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() !==
+    'application/json'
+  )
+    return rejectBody();
+  const contentLength = response.headers.get('content-length');
+  if (
+    contentLength !== null &&
+    (!/^\d+$/.test(contentLength) || Number(contentLength) > CU_RELAY_ERROR_BODY_LIMIT)
+  )
+    return rejectBody();
+  if (!response.body || signal.aborted) return rejectBody();
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  let chunkCount = 0;
+  let abortListener: (() => void) | undefined;
+  const aborted = new Promise<'aborted'>((resolve) => {
+    abortListener = () => resolve('aborted');
+    signal.addEventListener('abort', abortListener, { once: true });
+  });
+  try {
+    while (true) {
+      const result = await Promise.race([reader.read(), aborted]);
+      if (result === 'aborted') return false;
+      if (result.done) break;
+      if (!result.value) return false;
+      chunkCount += 1;
+      if (chunkCount > CU_RELAY_ERROR_CHUNK_LIMIT) return false;
+      bytes += result.value.byteLength;
+      if (bytes > CU_RELAY_ERROR_BODY_LIMIT) return false;
+      chunks.push(result.value);
+    }
+  } catch {
+    return false;
+  } finally {
+    if (abortListener) signal.removeEventListener('abort', abortListener);
+    void reader.cancel().catch(() => undefined);
+  }
+
+  try {
+    const bodyBytes = new Uint8Array(bytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bodyBytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    const body = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bodyBytes);
+    const parsed: unknown = JSON.parse(body);
+    return (
+      !!parsed &&
+      typeof parsed === 'object' &&
+      !Array.isArray(parsed) &&
+      Object.keys(parsed).length === 1 &&
+      'error' in parsed &&
+      parsed.error === 'Relay request failed'
+    );
+  } catch {
+    return false;
+  }
+}
+
 export interface ConvenienceTransportOptions {
   bypassCache?: boolean;
   convenienceRelayUrl?: string;
@@ -136,6 +209,7 @@ async function requestConvenienceRelayRaw<T>(
         signal: controller.signal,
       });
       if (response.status !== 200) {
+        let cuRelayErrorEnvelope = false;
         if (operation === 'seven-stock' && response.status === 502) {
           const data: unknown = await response.json().catch(() => undefined);
           const failure = parseSevenStockFailure(
@@ -152,6 +226,19 @@ async function requestConvenienceRelayRaw<T>(
               failure.status,
               undefined,
               failure,
+            );
+        } else if (
+          operation.startsWith('cu-') &&
+          response.status === 502 &&
+          /^[1-5]\d{2}$/.test(response.headers.get('x-relay-upstream-status') ?? '')
+        ) {
+          cuRelayErrorEnvelope = await isCuRelayErrorEnvelope(response, controller.signal);
+          if (controller.signal.aborted)
+            throw new ServiceError(
+              'CONVENIENCE_RELAY_TIMEOUT',
+              '편의점 릴레이 요청 시간이 초과되었습니다.',
+              504,
+              true,
             );
         } else void response.body?.cancel().catch(() => undefined);
         const status = response.status;
@@ -171,7 +258,8 @@ async function requestConvenienceRelayRaw<T>(
           '편의점 릴레이 요청에 실패했습니다.',
           status === 429 || status === 503 || status === 504 ? status : 502,
           status === 429 || status >= 500,
-          /^[1-5]\d{2}$/.test(response.headers.get('x-relay-upstream-status') ?? '')
+          (!operation.startsWith('cu-') || (status === 502 && cuRelayErrorEnvelope)) &&
+            /^[1-5]\d{2}$/.test(response.headers.get('x-relay-upstream-status') ?? '')
             ? Number(response.headers.get('x-relay-upstream-status'))
             : operation.startsWith('cu-') || (operation.startsWith('seven-') && status === 502)
               ? undefined

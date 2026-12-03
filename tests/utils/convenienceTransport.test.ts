@@ -268,6 +268,26 @@ it('CU 자체 할당량은 원본 상태가 없어도 이유와 대기 시간을
     vi.unstubAllGlobals();
   }
 });
+it.each([403, 429, 503])(
+  'CU 비502 중계 응답 %s의 원본 상태 헤더를 신뢰하지 않는다',
+  async (status) => {
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response('', {
+          status,
+          headers: { 'x-relay-upstream-status': '403' },
+        }),
+    );
+    try {
+      await expect(requestConvenienceRelay('cu-prime', {}, options)).rejects.toMatchObject({
+        upstreamStatus: undefined,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
 it.each([
   ['403', 403],
   ['200', 200],
@@ -282,19 +302,13 @@ it.each([
   vi.stubGlobal(
     'fetch',
     async () =>
-      new Response('private upstream body', {
+      new Response(JSON.stringify({ error: 'Relay request failed' }), {
         status: 502,
-        headers: { 'x-relay-upstream-status': header },
+        headers: { 'content-type': 'application/json', 'x-relay-upstream-status': header },
       }),
   );
   try {
     await expect(requestConvenienceRelay('seven-goods', {}, options)).rejects.toMatchObject({
-      code: 'CONVENIENCE_RELAY_FAILED',
-      status: 502,
-      upstreamStatus: expected,
-      message: '편의점 릴레이 요청에 실패했습니다.',
-    });
-    await expect(requestConvenienceRelay('cu-prime', {}, options)).rejects.toMatchObject({
       code: 'CONVENIENCE_RELAY_FAILED',
       status: 502,
       upstreamStatus: expected,

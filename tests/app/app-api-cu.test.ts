@@ -65,7 +65,19 @@ describe('GET /api/cu/inventory', () => {
     '%s 상태를 공개 JSON 진단으로 직렬화하고 민감한 값을 제외한다',
     async (_label, status, headers, expected, quotaReason, apiStatus) => {
       mockFetch.mockImplementation(
-        async () => new Response('private upstream body', { status, headers }),
+        async () =>
+          new Response(
+            expected === undefined
+              ? 'private upstream body'
+              : JSON.stringify({ error: 'Relay request failed' }),
+            {
+              status,
+              headers:
+                expected === undefined
+                  ? headers
+                  : { 'content-type': 'application/json', ...headers },
+            },
+          ),
       );
       const res = await app.request('/api/cu/inventory?keyword=과자&storeCheck=false', undefined, {
         CONVENIENCE_RELAY_URL: 'https://relay.example',

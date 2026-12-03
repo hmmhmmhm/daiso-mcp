@@ -162,7 +162,17 @@ it.each([
   ['원본 상태 미확인', {}, undefined],
 ])('CU 재고 handler가 %s 진단을 전달한다', async (_label, headers, expected) => {
   mockFetch.mockImplementation(
-    async () => new Response('private-upstream-body', { status: 502, headers }),
+    async () =>
+      new Response(
+        expected === undefined
+          ? 'private-upstream-body'
+          : JSON.stringify({ error: 'Relay request failed' }),
+        {
+          status: 502,
+          headers:
+            expected === undefined ? headers : { 'content-type': 'application/json', ...headers },
+        },
+      ),
   );
   const ctx = createMockContextWithEnv(
     { keyword: '과자' },
