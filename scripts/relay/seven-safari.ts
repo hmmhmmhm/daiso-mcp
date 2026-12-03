@@ -66,6 +66,7 @@ export function createSevenSafariTransport(
     fetcher?: typeof fetch;
     takeQuota: HttpRelayOptions['takeQuota'];
     onEvent?: (outcome: SevenSafariOutcome) => void;
+    onCleanupUncertain?: () => void;
   },
 ) {
   const fetcher = options.fetcher ?? fetch;
@@ -174,6 +175,7 @@ export function createSevenSafariTransport(
         init?.signal?.removeEventListener('abort', abort);
         try {
           await lifecycle.close();
+          if (lifecycle.cleanupUncertain()) options.onCleanupUncertain?.();
         } finally {
           if (state === 'preparing') state = previousState;
         }

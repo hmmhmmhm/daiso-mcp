@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
+import { createRelayDrain } from '../../scripts/relay/dtryx-drain.js';
 import { createGs25SessionTransport } from '../../scripts/relay/gs25-session.js';
 const dirs: string[] = [];
 const time = 1800000000000;
@@ -45,17 +46,23 @@ it('5분 내 만료는 공유 준비로 한 번만 갱신하고 재고를 호출
       }),
   );
   const send = createGs25SessionTransport(await file(time + 120000), { fetcher, now: () => time });
-  const one = send.prepare();
-  const two = send.prepare();
+  const drain = createRelayDrain();
+  const one = drain.run(() => send.prepare());
+  const two = drain.run(() => send.prepare());
   await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
   expect(send.status().state).toBe('refreshing');
+  const done = vi.fn();
+  const stopped = drain.wait().then(done);
+  await Promise.resolve();
+  expect(done).not.toHaveBeenCalled();
   finish(
     Response.json({
       resultCode: '0000',
       data: { access: jwt(time + 7200000), refresh: jwt(time + 86400000) },
     }),
   );
-  await Promise.all([one, two]);
+  await Promise.all([one, two, stopped]);
+  expect(done).toHaveBeenCalledOnce();
   expect(send.status().state).toBe('ready');
   expect(String(fetcher.mock.calls[0]![0])).toContain('tokenReissue');
 });
