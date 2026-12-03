@@ -50,10 +50,45 @@ describe('GET /api/cu/stores', () => {
 });
 
 describe('GET /api/cu/inventory', () => {
+  it.each([
+    ['CU 원본 403', 502, { 'x-relay-upstream-status': '403' }, 403, undefined, 502],
+    ['릴레이 또는 Access 502', 502, {}, undefined, undefined, 502],
+    [
+      '자체 quota 429',
+      429,
+      { 'x-relay-quota-reason': 'minute', 'retry-after': '60' },
+      undefined,
+      'minute',
+      429,
+    ],
+  ])(
+    '%s 상태를 공개 JSON 진단으로 직렬화하고 민감한 값을 제외한다',
+    async (_label, status, headers, expected, quotaReason, apiStatus) => {
+      mockFetch.mockImplementation(
+        async () => new Response('private upstream body', { status, headers }),
+      );
+      const res = await app.request('/api/cu/inventory?keyword=과자&storeCheck=false', undefined, {
+        CONVENIENCE_RELAY_URL: 'https://relay.example',
+        CONVENIENCE_RELAY_TOKEN: 'private-relay-token',
+      });
+      expect(res.status).toBe(apiStatus);
+      const serialized = await res.text();
+      const body = JSON.parse(serialized);
+      expect(body.success).toBe(false);
+      if (expected === undefined) expect(body.diagnostics).not.toHaveProperty('upstreamStatus');
+      else expect(body.diagnostics.upstreamStatus).toBe(expected);
+      if (quotaReason === undefined) expect(body.diagnostics).not.toHaveProperty('quotaReason');
+      else expect(body.diagnostics.quotaReason).toBe(quotaReason);
+      expect(res.headers.get('retry-after')).toBe(quotaReason ? '60' : null);
+      expect(serialized).not.toContain('private upstream body');
+      expect(serialized).not.toContain('private-relay-token');
+    },
+  );
+
   it('HTML 응답은 재고 확인 불가 사유를 API 응답에 보존한다', async () => {
-    mockFetch.mockResolvedValueOnce(new Response('{}')).mockResolvedValueOnce(
-      new Response('<!DOCTYPE html><html>private upstream page</html>'),
-    );
+    mockFetch
+      .mockResolvedValueOnce(new Response('{}'))
+      .mockResolvedValueOnce(new Response('<!DOCTYPE html><html>private upstream page</html>'));
     const res = await app.request('/api/cu/inventory?keyword=과자&storeCheck=false');
     const body = await res.json();
     expect(body.data.inventory).toMatchObject({
@@ -102,7 +137,9 @@ describe('GET /api/cu/inventory', () => {
         new Response(
           JSON.stringify({
             totalCnt: 1,
-            storeList: [{ storeCd: '1', storeNm: '강남점', latVal: 37.5, longVal: 127.0, stock: '4' }],
+            storeList: [
+              { storeCd: '1', storeNm: '강남점', latVal: 37.5, longVal: 127.0, stock: '4' },
+            ],
           }),
         ),
       );
