@@ -22,8 +22,9 @@ import { createCgvRelay } from './cgv.js';
 import { createDtryxRelay } from './dtryx.js';
 import { createRelayDrain } from './dtryx-drain.js';
 
-// Leave launchd time to terminate the job if native work does not settle.
-const shutdownDeadlineMs = 17000;
+// Allow 15 seconds for an admitted request and 45 for its Safari helper, with callback margin.
+// The Dtryx LaunchAgent allows 80 seconds so unresolved work can be recorded before termination.
+const shutdownDeadlineMs = 65000;
 
 let logger: ReturnType<typeof createRelayLogger> | undefined;
 async function main() {
@@ -229,6 +230,8 @@ async function main() {
       if (!drained || sevenCleanupUncertain) {
         log.append({ stage: 'process', outcome: 'shutdown-uncertain' });
         process.exitCode = 1;
+      } else {
+        log.append({ stage: 'process', outcome: 'shutdown-drained' });
       }
     } catch {
       log.append({ stage: 'process', outcome: 'shutdown-uncertain' });

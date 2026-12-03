@@ -93,6 +93,7 @@ it('CGV, 디트릭스, 일본 상품 조회가 같은 원장을 쓰고 종료 �
   origin.resolve(Response.json({ RetCode: 'success', Recordset: [] }));
   expect((await admitted).status).toBe(200);
   await stopped;
+  expect(state.log).toHaveBeenCalledWith({ stage: 'process', outcome: 'shutdown-drained' });
   expect(state.closeAllConnections).not.toHaveBeenCalled();
 });
 
@@ -107,12 +108,14 @@ it('reports shutdown uncertainty when an operation exceeds the deadline', async 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const stopped = close?.();
     close = undefined;
-    await vi.advanceTimersByTimeAsync(16999);
+    await vi.advanceTimersByTimeAsync(64999);
+    expect(state.log).not.toHaveBeenCalledWith({ stage: 'process', outcome: 'shutdown-uncertain' });
     expect(state.closeAllConnections).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     await stopped;
     expect(process.exitCode).toBe(1);
     expect(state.log).toHaveBeenCalledWith({ stage: 'process', outcome: 'shutdown-uncertain' });
+    expect(state.log).not.toHaveBeenCalledWith({ stage: 'process', outcome: 'shutdown-drained' });
     expect(state.closeAllConnections).not.toHaveBeenCalled();
   } finally {
     origin.resolve(Response.json({ RetCode: 'success', Recordset: [] }));
