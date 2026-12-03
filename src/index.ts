@@ -5,6 +5,7 @@ import { COMPACT_CATALOG, PUBLIC_TOOL_NAMES } from './core/compact/catalog.js';
 import { apiResultHtml } from './pages/apiResult.js';
 import { withExternalRouting } from './utils/externalRouting.js';
 import { refreshRouteChecks } from './utils/routeProbes.js';
+import { purgeExpiredFeedback } from './services/feedback/retention.js';
 import { registerRouteHealthRoutes } from './api/routes/routeHealthRoutes.js';
 export { UpstreamRouteHealth } from './durableObjects/upstreamRouteHealth.js';
 export { GeocodeGateway } from './durableObjects/geocodeGateway.js';
@@ -430,7 +431,6 @@ app.get('/api/actions/query', async (c) => {
   }
 });
 
-// MCP 엔드포인트
 app.all('/mcp', handleMcpRequest);
 
 const worker = {
@@ -441,8 +441,8 @@ const worker = {
 
     return withExternalRouting(env, executionCtx, () => app.fetch(request, env, executionCtx));
   },
-  scheduled(_controller: ScheduledController, env: AppBindings, ctx: ExecutionContext) {
-    ctx.waitUntil(refreshRouteChecks(env));
+  scheduled(controller: ScheduledController, env: AppBindings, ctx: ExecutionContext) {
+    ctx.waitUntil(controller.cron === '17 * * * *' ? purgeExpiredFeedback(env) : refreshRouteChecks(env));
   },
   request: app.request.bind(app),
 };
