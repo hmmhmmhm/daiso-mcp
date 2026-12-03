@@ -22,9 +22,9 @@ import { createCgvRelay } from './cgv.js';
 import { createDtryxRelay } from './dtryx.js';
 import { createRelayDrain } from './dtryx-drain.js';
 
-// Allow 15 seconds for an admitted request and 45 for its Safari helper, with callback margin.
-// The Dtryx LaunchAgent allows 80 seconds so unresolved work can be recorded before termination.
-const shutdownDeadlineMs = 65000;
+// Keep the drain deadline below the observed 60-second Dtryx LaunchAgent timeout.
+// This is a bounded wait, not a guarantee that Safari has reclaimed its owned window.
+const shutdownDeadlineMs = 50000;
 
 let logger: ReturnType<typeof createRelayLogger> | undefined;
 async function main() {

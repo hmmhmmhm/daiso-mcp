@@ -166,7 +166,7 @@ launchctl kill SIGTERM gui/$(id -u)/page.aka.daiso-dtryx
 # 아래 설치·검증을 마칠 때까지 kickstart하지 않는다.
 ```
 
-[디트릭스 LaunchAgent 종료 유예](dtryx-relay.md#launchagent-종료-유예)를 적용한 버전에서는 해당 프로세스의 `shutdown-drained`와 종료를 확인한다. `shutdown-uncertain`, 완료 기록 누락 또는 강제 종료가 있으면 GS25 갱신과 세븐 창 정리 상태를 확인할 때까지 정상 종료로 기록하지 않는다. 비정상 종료 뒤 KeepAlive가 후속 프로세스를 띄울 수 있으므로 기존 PID의 종료만으로 세션 파일을 교체하지 않는다. 새 중계도 없는 상태를 확인한 뒤에만 다음 단계로 간다.
+[디트릭스 LaunchAgent 종료 유예](dtryx-relay.md#launchagent-종료-유예)를 적용한 버전에서는 loaded `ExitTimeOut`이 60초인지 확인하고 해당 프로세스의 `shutdown-drained`와 종료를 확인한다. 내부 drain은 최대 50초이며 Safari 창 회수를 보장하지 않는다. `shutdown-uncertain`, 완료 기록 누락 또는 강제 종료가 있으면 GS25 갱신과 세븐 창 정리 상태를 확인할 때까지 정상 종료로 기록하지 않는다. 비정상 종료 뒤 KeepAlive가 후속 프로세스를 띄울 수 있으므로 기존 PID의 종료만으로 세션 파일을 교체하지 않는다. 새 중계도 없는 상태를 확인한 뒤에만 다음 단계로 간다.
 
 3. 종료된 상태에서 비공개 백업 디렉터리(0700)에 변경할 runtime 파일·`dtryx.env`·기존 GS 세션을 백업한다. 환경/세션 백업도 0600으로 유지한다. `quota.json`과 상태 디렉터리를 삭제·교체하지 않는다.
 4. 세션을 목적 디렉터리의 **새 0600 임시 파일**로 쓴 뒤 `os.replace`/rename으로 `gs25-auth.json`에 교체한다. 내용은 세 필드만 저장한다. 그룹/다른 사용자 권한이 열린 파일은 중계가 거절한다.

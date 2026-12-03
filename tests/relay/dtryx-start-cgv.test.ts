@@ -108,7 +108,7 @@ it('reports shutdown uncertainty when an operation exceeds the deadline', async 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const stopped = close?.();
     close = undefined;
-    await vi.advanceTimersByTimeAsync(64999);
+    await vi.advanceTimersByTimeAsync(49999);
     expect(state.log).not.toHaveBeenCalledWith({ stage: 'process', outcome: 'shutdown-uncertain' });
     expect(state.closeAllConnections).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
