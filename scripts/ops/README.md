@@ -34,11 +34,11 @@ OY는 기존 단일 소유권 잠금, 페이지 1개 재사용, 팝업 회수, 1
 <!-- WORKERS_INVOCATIONS_CHART:START -->
 <div align="center">
 
-<h3>Cloudflare 요청 수 (2026-11-06 ~ 2026-12-05, 30일)</h3>
+<h3>Cloudflare 요청 수 (2026-11-07 ~ 2026-12-06, 30일)</h3>
 
-<img src="../../assets/analytics/workers-invocations.png?v=2026-12-05T22:20:20.203Z" alt="Cloudflare 요청 수 그래프 (2026-11-06 ~ 2026-12-05)" width="100%">
+<img src="../../assets/analytics/workers-invocations.png?v=2026-12-06T22:23:34.182Z" alt="Cloudflare 요청 수 그래프 (2026-11-07 ~ 2026-12-06)" width="100%">
 
-<sub>기준 워커: <code>daiso-mcp</code> · 마지막 갱신: 2026-12-06 07:20 KST</sub>
+<sub>기준 워커: <code>daiso-mcp</code> · 마지막 갱신: 2026-12-07 07:23 KST</sub>
 <br><sub>집계: Worker 실행 + 루트 GET 리디렉션 요청 · 사용자 수와 다릅니다.</sub>
 
 </div>
