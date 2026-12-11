@@ -157,15 +157,12 @@ describe('dtryx_get_remaining_seats', () => {
     expect(payload.searchedCinemaCount).toBe(3);
   });
 
-  it('극장 미지정이면 카탈로그 전체를 조회한다', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ Recordset: [] }));
+  it('극장 조건이 없으면 조회하지 않고 오류로 안내한다', async () => {
+    const response = await createGetRemainingSeatsTool().handler({ playDate: '20260820' });
 
-    const payload = parsePayload(
-      await createGetRemainingSeatsTool().handler({ playDate: '20260820' }),
-    );
-
-    expect(payload.searchedCinemaCount).toBeGreaterThan(1);
-    expect(mockFetch.mock.calls.length).toBe(payload.searchedCinemaCount);
+    expect(response.isError).toBe(true);
+    expect(response.content[0]?.text).toContain('region');
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it('일부 극장이 실패해도 나머지 결과를 반환한다', async () => {
@@ -174,7 +171,7 @@ describe('dtryx_get_remaining_seats', () => {
       .mockRejectedValue(new Error('upstream down'));
 
     const payload = parsePayload(
-      await createGetRemainingSeatsTool().handler({ playDate: '20260820' }),
+      await createGetRemainingSeatsTool().handler({ region: '서울', playDate: '20260820' }),
     );
 
     expect(payload.count).toBe(1);

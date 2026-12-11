@@ -7,7 +7,7 @@ import type { DtryxTransportOptions } from '../transport.js';
 import * as z from 'zod';
 import { DTRYX_INVALID_INPUT, hasInvalidDtryxOptions, dtryxTimeoutSchema } from '../validation.js';
 import type { McpToolResponse, ToolRegistration } from '../../../core/types.js';
-import { resolveDtryxCinemas } from '../location.js';
+import { pickDtryxCinema, resolveDtryxCinemas } from '../location.js';
 import { fetchDtryxNowShowing, fetchDtryxPlayDates } from '../client.js';
 
 interface ListNowShowingArgs {
@@ -26,9 +26,12 @@ async function listNowShowing(
     return { isError: true, content: [{ type: 'text', text: DTRYX_INVALID_INPUT }] };
   }
   const { includePlayDates = false, timeoutMs = 15000 } = args;
-  const cinema = args.cinemaCode || args.keyword ? resolveDtryxCinemas(args)[0] : undefined;
+  const picked =
+    args.cinemaCode || args.keyword
+      ? pickDtryxCinema(resolveDtryxCinemas(args), args.keyword)
+      : undefined;
 
-  if (!cinema) {
+  if (!picked) {
     return {
       content: [
         {
@@ -48,6 +51,7 @@ async function listNowShowing(
     };
   }
 
+  const { cinema, candidates } = picked;
   const request = {
     brandCode: cinema.brandCode,
     cinemaCode: cinema.cinemaCode,
@@ -65,6 +69,7 @@ async function listNowShowing(
         text: JSON.stringify(
           {
             cinema,
+            candidates,
             count: movies.length,
             movies,
             playDates: includePlayDates ? playDates : undefined,
@@ -86,7 +91,12 @@ export function createListNowShowingTool(options: DtryxTransportOptions = {}): T
         '디트릭스 독립·예술영화관의 현재 상영작을 조회합니다. 필요하면 예매 가능한 상영 날짜 목록도 함께 반환합니다.',
       inputSchema: {
         cinemaCode: z.string().optional().describe('극장 코드 (예: 000067)'),
-        keyword: z.string().optional().describe('극장명 키워드 (예: 모모, 라이카)'),
+        keyword: z
+          .string()
+          .optional()
+          .describe(
+            '극장명 키워드 (예: 모모, 라이카). 여러 곳이 걸리면 이름이 정확히 일치하는 극장을 먼저 고르고 나머지는 candidates 로 돌려줍니다.',
+          ),
         brandCode: z
           .string()
           .optional()

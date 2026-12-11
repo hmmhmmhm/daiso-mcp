@@ -22,3 +22,25 @@ export const DTRYX_INVALID_INPUT =
 export function hasInvalidDtryxOptions(options: unknown): boolean {
   return !optionsSchema.safeParse(options).success;
 }
+
+/**
+ * 회차 조회 한 번에 원본으로 보낼 수 있는 최대 극장 수입니다.
+ * 극장별 요청을 동시에 보내므로 중계 대기 상한(32)보다 작게, 지역별 최대 극장 수보다 크게 둡니다.
+ */
+export const DTRYX_MAX_SEAT_CINEMAS = 20;
+export const DTRYX_FILTER_REQUIRED =
+  '회차 조회에는 cinemaCode, keyword, region 중 하나가 필요합니다. 극장 목록에서 지역이나 극장명을 확인해 지정해 주세요.';
+
+/** 회차 조회 범위가 너무 넓으면 안내 문구를, 조회해도 되면 undefined 를 돌려줍니다. */
+export function getDtryxSeatScopeError(
+  filters: { cinemaCode?: string; keyword?: string; region?: string },
+  cinemaCount: number,
+): string | undefined {
+  if (![filters.cinemaCode, filters.keyword, filters.region].some((value) => value?.trim())) {
+    return DTRYX_FILTER_REQUIRED;
+  }
+  if (cinemaCount > DTRYX_MAX_SEAT_CINEMAS) {
+    return `조건에 맞는 극장이 ${cinemaCount}곳입니다. 한 번에 ${DTRYX_MAX_SEAT_CINEMAS}곳까지 조회할 수 있으니 region 이나 keyword 로 범위를 좁혀 주세요.`;
+  }
+  return undefined;
+}

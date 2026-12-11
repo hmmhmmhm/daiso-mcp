@@ -7,6 +7,7 @@ import type { DtryxTransportOptions } from '../transport.js';
 import * as z from 'zod';
 import {
   DTRYX_INVALID_INPUT,
+  getDtryxSeatScopeError,
   hasInvalidDtryxOptions,
   dtryxLimitSchema,
   dtryxTimeoutSchema,
@@ -46,6 +47,10 @@ async function getRemainingSeats(
   }
   const { playDate = toYyyymmdd(), movieName, limit = 50, timeoutMs = 15000 } = args;
   const cinemas = resolveDtryxCinemas(args);
+  const scopeError = getDtryxSeatScopeError(args, cinemas.length);
+  if (scopeError) {
+    return { isError: true, content: [{ type: 'text', text: scopeError }] };
+  }
 
   if (cinemas.length === 0) {
     return {
@@ -139,7 +144,7 @@ export function createGetRemainingSeatsTool(options: DtryxTransportOptions = {})
     metadata: {
       title: '디트릭스 상영시간표·잔여 좌석 조회',
       description:
-        '디트릭스 독립·예술영화관의 상영 회차와 잔여 좌석을 조회합니다. 극장을 지정하지 않으면 등록된 전체 극장을 조회하므로 특정 영화의 상영관을 찾을 때 movieName 을 함께 쓸 수 있습니다.',
+        '디트릭스 독립·예술영화관의 상영 회차와 잔여 좌석을 조회합니다. cinemaCode, keyword, region 중 하나가 필요하며, 특정 영화의 상영관을 찾을 때는 region 과 movieName 을 함께 쓸 수 있습니다.',
       inputSchema: {
         playDate: dtryxDateSchema
           .optional()

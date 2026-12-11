@@ -166,14 +166,14 @@ describe('핸들러 분기', () => {
     expect(result.data.data.searchedCinemaCount).toBe(3);
   });
 
-  it('조건이 없으면 전체 극장을 조회한다', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ Recordset: [] }));
-
+  it('조건이 없으면 조회하지 않고 400 으로 안내한다', async () => {
     const result = (await handleDtryxGetRemainingSeats(
       createMockContext({ playDate: '20260820' }),
-    )) as unknown as { data: { data: { searchedCinemaCount: number } } };
+    )) as unknown as { status: number; data: { error: { code: string } } };
 
-    expect(result.data.data.searchedCinemaCount).toBe(22);
+    expect(result.status).toBe(400);
+    expect(result.data.error.code).toBe('DTRYX_FILTER_REQUIRED');
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it('시작 시간이 같으면 극장명 순으로 정렬한다', async () => {
