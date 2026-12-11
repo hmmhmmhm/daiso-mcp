@@ -235,3 +235,20 @@ export function resolveDtryxCinemas(args: {
       (!args.brandCode || cinema.brandCode === args.brandCode),
   );
 }
+
+export interface DtryxCinemaPick {
+  cinema: DtryxCinema;
+  candidates: DtryxCinema[];
+}
+
+/** 극장명이 정확히 일치하는 곳을 먼저 고르고, 나머지 검색 결과는 후보로 돌려줍니다. */
+export function pickDtryxCinema(
+  cinemas: DtryxCinema[],
+  keyword?: string,
+): DtryxCinemaPick | undefined {
+  const normalize = (value: string) => value.replace(/\s+/g, '').toLowerCase();
+  const target = normalize(keyword ?? '');
+  const cinema =
+    (target && cinemas.find((item) => normalize(item.cinemaName) === target)) || cinemas[0];
+  return cinema ? { cinema, candidates: cinemas.filter((item) => item !== cinema) } : undefined;
+}

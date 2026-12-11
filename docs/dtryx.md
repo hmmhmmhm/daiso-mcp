@@ -12,8 +12,9 @@ npx daiso get /api/dtryx/movies --keyword 모모 --includePlayDates true
 npx daiso get /api/dtryx/seats --region 서울 --movieName 경멸 --limit 20
 ```
 
-- 상영작 조회에는 `cinemaCode` 또는 극장명 `keyword`가 필요합니다. 검색 결과가 여러 곳이면 첫 번째 극장을 선택하므로 정확한 조회에는 극장 코드를 쓰세요.
-- 회차 조회에 극장 조건이 없으면 카탈로그 전체를 조회합니다. `region`, `keyword`, `brandCode`를 함께 쓰면 모든 조건에 맞는 극장만 조회합니다.
+- 상영작 조회에는 `cinemaCode` 또는 극장명 `keyword`가 필요합니다. 검색 결과가 여러 곳이면 극장명이 정확히 일치하는 곳을 먼저 고르고, 없으면 첫 번째 극장을 고릅니다. 나머지 검색 결과는 `candidates`로 함께 반환합니다.
+- 회차 조회에는 `cinemaCode`, `keyword`, `region` 중 하나가 필요합니다. `region`, `keyword`, `brandCode`를 함께 쓰면 모든 조건에 맞는 극장만 조회합니다.
+- 회차 조회는 극장별 요청을 동시에 보냅니다. 중계 대기 한도를 넘지 않도록 조건이 없거나 조건에 맞는 극장이 20곳을 넘으면 API는 400(`DTRYX_FILTER_REQUIRED`), MCP는 오류로 범위를 좁히도록 안내합니다.
 - `playDate`는 `YYYYMMDD` 또는 `YYYY-MM-DD`를 받으며 생략하면 한국 날짜 기준 오늘입니다. 원본에는 하이픈 날짜로 전달합니다.
 - `limit`은 1~200, `timeoutMs`는 1~60000 정수이며 기본값은 각각 50, 15000입니다.
 - 일부 극장 조회가 실패하면 성공한 회차와 `failedCinemas`를 함께 반환합니다. 모든 극장 조회가 실패하면 API는 503, MCP는 오류를 반환합니다. 성공적으로 조회한 날에 편성이 없으면 빈 목록일 수 있습니다.

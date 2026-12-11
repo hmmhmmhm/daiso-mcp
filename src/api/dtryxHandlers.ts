@@ -5,8 +5,12 @@
 import { ServiceError } from '../core/errors.js';
 import { dtryxTransportFromBindings } from '../services/dtryx/transport.js';
 
-import { resolveDtryxCinemas } from '../services/dtryx/location.js';
-import { DTRYX_INVALID_INPUT, hasInvalidDtryxOptions } from '../services/dtryx/validation.js';
+import { pickDtryxCinema, resolveDtryxCinemas } from '../services/dtryx/location.js';
+import {
+  DTRYX_INVALID_INPUT,
+  getDtryxSeatScopeError,
+  hasInvalidDtryxOptions,
+} from '../services/dtryx/validation.js';
 import {
   fetchDtryxNowShowing,
   fetchDtryxPlayDates,
@@ -55,10 +59,12 @@ export async function handleDtryxListNowShowing(c: ApiContext) {
   if (hasInvalidDtryxOptions({ timeoutMs })) {
     return errorResponse(c, 'DTRYX_INVALID_INPUT', DTRYX_INVALID_INPUT, 400);
   }
-  const cinema =
-    cinemaCode || keyword ? resolveDtryxCinemas({ cinemaCode, keyword, brandCode })[0] : undefined;
+  const picked =
+    cinemaCode || keyword
+      ? pickDtryxCinema(resolveDtryxCinemas({ cinemaCode, keyword, brandCode }), keyword)
+      : undefined;
 
-  if (!cinema) {
+  if (!picked) {
     return errorResponse(
       c,
       'DTRYX_CINEMA_NOT_FOUND',
@@ -67,6 +73,7 @@ export async function handleDtryxListNowShowing(c: ApiContext) {
     );
   }
 
+  const { cinema, candidates } = picked;
   try {
     const request = {
       brandCode: cinema.brandCode,
@@ -84,6 +91,7 @@ export async function handleDtryxListNowShowing(c: ApiContext) {
       c,
       {
         cinema,
+        candidates,
         count: movies.length,
         movies,
         playDates: includePlayDates ? playDates : undefined,
@@ -110,6 +118,10 @@ export async function handleDtryxGetRemainingSeats(c: ApiContext) {
     return errorResponse(c, 'DTRYX_INVALID_INPUT', DTRYX_INVALID_INPUT, 400);
   }
   const cinemas = resolveDtryxCinemas({ cinemaCode, keyword, brandCode, region });
+  const scopeError = getDtryxSeatScopeError({ cinemaCode, keyword, region }, cinemas.length);
+  if (scopeError) {
+    return errorResponse(c, 'DTRYX_FILTER_REQUIRED', scopeError, 400);
+  }
 
   if (cinemas.length === 0) {
     return errorResponse(

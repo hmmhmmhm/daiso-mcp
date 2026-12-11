@@ -104,7 +104,7 @@ export const OPENAPI_PATHS_DTRYX = {
       operationId: 'dtryxListNowShowing',
       summary: '디트릭스 극장 상영작 조회',
       description:
-        'cinemaCode 또는 keyword가 필요합니다. 극장명 검색은 첫 번째 일치 극장을 선택합니다.',
+        'cinemaCode 또는 keyword가 필요합니다. 극장명 검색은 이름이 정확히 일치하는 극장을 먼저 고르고, 나머지 검색 결과는 candidates로 반환합니다.',
       parameters: [
         ...selector,
         query('includePlayDates', '상영 가능한 날짜 포함', { type: 'boolean', default: false }),
@@ -112,6 +112,7 @@ export const OPENAPI_PATHS_DTRYX = {
       ],
       responses: responses({
         cinema,
+        candidates: { type: 'array', items: cinema },
         count: integer,
         movies: { type: 'array', items: movie },
         playDates: {
@@ -129,7 +130,7 @@ export const OPENAPI_PATHS_DTRYX = {
       operationId: 'dtryxGetRemainingSeats',
       summary: '디트릭스 상영시간표와 잔여 좌석 조회',
       description:
-        '극장 조건이 없으면 카탈로그 전체를 조회합니다. 일부 실패는 failedCinemas에 표시하고 전체 실패는 503을 반환합니다.',
+        'cinemaCode, keyword, region 중 하나가 필요합니다. 조건이 없거나 조건에 맞는 극장이 20곳을 넘으면 400을 반환합니다. 일부 실패는 failedCinemas에 표시하고 전체 실패는 503을 반환합니다.',
       parameters: [
         ...selector,
         region,

@@ -9,7 +9,7 @@ export function buildPromptRetailCinemaText(baseUrl: string): string {
 - 상영작: ${baseUrl}/browse/dtryx/movies/keyword/모모/includePlayDates/true
 - 회차와 잔여 좌석: ${baseUrl}/browse/dtryx/seats/region/서울
 
-상영작 조회는 cinemaCode 또는 keyword가 필요합니다. 날짜 기본값은 한국 날짜 기준 오늘이며 YYYYMMDD 또는 YYYY-MM-DD를 받습니다. 지역·극장명·브랜드 필터는 함께 적용합니다. 카탈로그는 확인된 22곳이며 전체 제휴 극장이 아닙니다. 일부 실패는 failedCinemas로 표시하고 전체 조회 실패는 오류입니다.
+상영작 조회는 cinemaCode 또는 keyword가 필요하고, 회차 조회는 cinemaCode, keyword, region 중 하나가 필요합니다. 날짜 기본값은 한국 날짜 기준 오늘이며 YYYYMMDD 또는 YYYY-MM-DD를 받습니다. 지역·극장명·브랜드 필터는 함께 적용합니다. 카탈로그는 확인된 22곳이며 전체 제휴 극장이 아닙니다. 일부 실패는 failedCinemas로 표시하고 전체 조회 실패는 오류입니다.
 
 ### 6-0. 키 없는 통합 상품 가격 후보 비교
 
