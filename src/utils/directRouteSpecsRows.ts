@@ -101,6 +101,7 @@ export const gsProductRow = z
 export const dtMovieRow = z
   .object({ MovieCd: id, MovieNm: id, RunningTime: numeric.optional() })
   .passthrough();
+export const dtCinemaRow = z.object({ CinemaCd: id, BrandCd: id, CinemaNm: id }).passthrough();
 export const dtDateRow = z
   .object({
     PlaySDT: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),

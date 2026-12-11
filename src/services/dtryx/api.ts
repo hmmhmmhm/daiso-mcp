@@ -12,6 +12,11 @@ export const DTRYX_API = {
    */
   BASE_URL: 'https://api.dtryx.com',
   THIRDPARTY_PATH: '/dtryx/cms/thirdparty/movie',
+  /** 디트릭스 홈페이지 극장 찾기 화면이 사용하는 극장 목록 경로입니다. */
+  CINEMA_LIST_PATH: '/dtryx/cms/online/contents/theater-cinema-list',
+  /** 극장 목록 응답에 섞여 오는 플랫폼 자체 항목입니다. 홈페이지도 제외하고 표시합니다. */
+  PLATFORM_BRAND_CODE: 'dtryx',
+  PLATFORM_CINEMA_CODE: '000001',
   CHANNEL_CODE: 'homepage',
   ENDPOINTS: {
     TIMETABLE_LIST: 'third-party-type2-timetable-list',
@@ -26,5 +31,20 @@ export const DTRYX_API = {
     TIMETABLE_LIST: '37E0BA0F-DA5F-4376-9BA4-B5D27286AB87',
     PLAY_DATE_LIST: '324A2914-AB19-42A3-BDFE-58A08B2DC35D',
     MOVIE_NOW: '6D741A36-A973-4BC4-87B4-2475E6654114',
+    CINEMA_LIST: '324A2914-AB19-42A3-BDFE-58A08B2DC35D',
   },
 } as const;
+
+/** 극장 목록 조회 URL 입니다. 지역 구분 없이 전체 목록을 받습니다. */
+export function buildDtryxCinemaListUrl(): URL {
+  const url = new URL(DTRYX_API.CINEMA_LIST_PATH, DTRYX_API.BASE_URL);
+  url.search = new URLSearchParams({
+    BrandCd: DTRYX_API.PLATFORM_BRAND_CODE,
+    RegionCd: 'all',
+    ChannelCd: DTRYX_API.CHANNEL_CODE,
+    EngVerYn: 'N',
+    ImgSize: 'small',
+    WorkGuID: DTRYX_API.WORK_GUIDS.CINEMA_LIST,
+  }).toString();
+  return url;
+}

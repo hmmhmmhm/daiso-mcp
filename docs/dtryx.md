@@ -19,11 +19,24 @@ npx daiso get /api/dtryx/seats --region 서울 --movieName 경멸 --limit 20
 - `limit`은 1~200, `timeoutMs`는 1~60000 정수이며 기본값은 각각 50, 15000입니다.
 - 일부 극장 조회가 실패하면 성공한 회차와 `failedCinemas`를 함께 반환합니다. 모든 극장 조회가 실패하면 API는 503, MCP는 오류를 반환합니다. 성공적으로 조회한 날에 편성이 없으면 빈 목록일 수 있습니다.
 
-## 카탈로그 범위
+## 극장 목록
 
-현재 확인된 극장 22곳을 `src/services/dtryx/location.ts`에서 관리합니다. 전체 제휴 극장 목록을 보장하지 않습니다. 폐업·이전·신규 입점 여부를 정기적으로 확인해야 합니다. 좌표가 없어 거리순 조회는 제공하지 않습니다.
+CGV·메가박스·롯데시네마와 같이 원본 목록 API에서 극장을 가져옵니다. 디트릭스 홈페이지 극장 찾기 화면이 쓰는 목록이며, 운영에서는 다른 디트릭스 호출과 같이 중계를 거칩니다.
 
-카탈로그에 없는 극장도 공식 `cinemaCode`와 `brandCode`를 함께 알고 있으면 조회할 수 있습니다. 좌석은 조회 시점의 원본 정보로, 예매 과정에서 달라질 수 있습니다.
+```
+GET https://api.dtryx.com/dtryx/cms/online/contents/theater-cinema-list
+    ?BrandCd=dtryx&RegionCd=all&ChannelCd=homepage&EngVerYn=N&ImgSize=small
+    &WorkGuID=324A2914-AB19-42A3-BDFE-58A08B2DC35D
+```
+
+- 목록은 한 시간 재사용합니다. 홈페이지와 같이 `BrandCd=dtryx`, `CinemaCd=000001` 항목은 제외하고, 극장명 앞뒤 공백을 정리합니다.
+- 원본 `Region`(`KR-11` 등)은 광역명(서울 등)으로 바꿔 `region` 검색에 씁니다. 원본에는 주소와 좌표가 없어 거리순 조회는 제공하지 않습니다.
+- 목록 조회가 실패하거나 극장이 10곳 미만이면 `src/services/dtryx/location.ts`의 내장 목록 22곳으로 대신하고 5분 뒤 다시 조회합니다. 내장 목록의 극장은 원본 목록에서도 주소를 이어받습니다.
+- 극장 목록 응답의 `source`는 `live`(원본 목록) 또는 `builtin`(내장 목록)이고, `totalCount`는 `limit` 적용 전 개수입니다.
+- 목록에 있는 극장은 `cinemaCode`만으로 조회할 수 있습니다. 목록에 없는 극장도 공식 `cinemaCode`와 `brandCode`를 함께 알고 있으면 조회할 수 있습니다.
+- `경기인디시네마 기획전`(`etc/000158`)은 건물이 아니라 경기도 협력 상영관을 도는 상영 프로그램의 예매 창구입니다. 시간표 조회 방식은 다른 극장과 같습니다.
+
+좌석은 조회 시점의 원본 정보로, 예매 과정에서 달라질 수 있습니다.
 
 ## 메가박스 CLI
 

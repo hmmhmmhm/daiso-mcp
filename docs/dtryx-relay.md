@@ -59,6 +59,7 @@ test "$(plutil -extract ExitTimeOut raw -expect integer "$candidate_plist")" = 6
 ## 허용 계약과 상한
 - `POST /v1/dtryx/timetable`: `brandCode`, `cinemaCode`, 유효한 `playDate`(YYYYMMDD).
 - `POST /v1/dtryx/play-dates`, `POST /v1/dtryx/movies`: `brandCode`, `cinemaCode`.
+- `POST /v1/dtryx/cinemas`: 빈 본문(`{}`). 고정된 극장 목록 URL만 조회한다. 이 경로가 없는 이전 중계에서는 Worker가 내장 극장 목록으로 대신한다.
 - `GET /v1/dtryx/health`: 인증된 상태 조회.
 - 임의URL·헤더·추가필드·알 수 없는 경로는 거절한다.
 - 동시4개, 대기 포함32개, 전체15초 제한. 요청 본문16KiB, 원본 응답2MiB.
@@ -66,7 +67,7 @@ test "$(plutil -extract ExitTimeOut raw -expect integer "$candidate_plist")" = 6
 - 성공은 원본의 `RetCode=success` 및 유효한 `Recordset`을 확인한 뒤 반환한다. 실패나 미확인 좌석을 정상 데이터로 만들지 않는다.
 
 ## 점검과 복구
-먼저 로컬 인증 health와 세 API를 확인한 뒤 Access를 통한 같은 요청, 운영 REST/MCP를 확인한다. 올리브영의 health·실제 조회·탭 수를 함께 확인한다. 강제 종료 후 LaunchAgent 재시작 및 사용량 원장 보존을 확인한다.
+먼저 로컬 인증 health와 네 API를 확인한 뒤 Access를 통한 같은 요청, 운영 REST/MCP를 확인한다. 올리브영의 health·실제 조회·탭 수를 함께 확인한다. 강제 종료 후 LaunchAgent 재시작 및 사용량 원장 보존을 확인한다.
 
 중계를 중단할 때는 Worker의 디트릭스 설정을 제거하면 직접 요청으로 돌아가지만, 원본 연결 장애가 재현될 수 있다. 토큰을 Worker/GitHub/로컬에서 함께 교체한다. 올리브영 토큰이나 상태 파일을 덮어쓰지 않는다.
 

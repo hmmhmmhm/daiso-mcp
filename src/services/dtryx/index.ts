@@ -27,7 +27,7 @@ class DtryxService implements ServiceProvider {
 
   getTools(): ToolRegistration[] {
     return [
-      createListCinemasTool(),
+      createListCinemasTool(this.options),
       createListNowShowingTool(this.options),
       createGetRemainingSeatsTool(this.options),
     ];

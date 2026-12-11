@@ -15,6 +15,7 @@ import {
 } from '../validation.js';
 import type { McpToolResponse, ToolRegistration } from '../../../core/types.js';
 import { resolveDtryxCinemas } from '../location.js';
+import { DTRYX_CATALOG_TIMEOUT_MS, loadDtryxCatalog } from '../catalog.js';
 import { fetchDtryxTimetable, toYyyymmdd } from '../client.js';
 import type { DtryxShowtime } from '../types.js';
 
@@ -46,7 +47,8 @@ async function getRemainingSeats(
     return { isError: true, content: [{ type: 'text', text: DTRYX_INVALID_INPUT }] };
   }
   const { playDate = toYyyymmdd(), movieName, limit = 50, timeoutMs = 15000 } = args;
-  const cinemas = resolveDtryxCinemas(args);
+  const catalog = await loadDtryxCatalog(options, Math.min(timeoutMs, DTRYX_CATALOG_TIMEOUT_MS));
+  const cinemas = resolveDtryxCinemas(args, catalog.cinemas);
   const scopeError = getDtryxSeatScopeError(args, cinemas.length);
   if (scopeError) {
     return { isError: true, content: [{ type: 'text', text: scopeError }] };

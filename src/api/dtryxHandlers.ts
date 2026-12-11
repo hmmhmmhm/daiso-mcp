@@ -6,6 +6,7 @@ import { ServiceError } from '../core/errors.js';
 import { dtryxTransportFromBindings } from '../services/dtryx/transport.js';
 
 import { pickDtryxCinema, resolveDtryxCinemas } from '../services/dtryx/location.js';
+import { DTRYX_CATALOG_TIMEOUT_MS, loadDtryxCatalog } from '../services/dtryx/catalog.js';
 import {
   DTRYX_INVALID_INPUT,
   getDtryxSeatScopeError,
@@ -32,21 +33,25 @@ export async function handleDtryxListCinemas(c: ApiContext) {
   if (hasInvalidDtryxOptions({ limit })) {
     return errorResponse(c, 'DTRYX_INVALID_INPUT', DTRYX_INVALID_INPUT, 400);
   }
-  const cinemas = resolveDtryxCinemas({ keyword, region, brandCode }).slice(0, limit);
+  const catalog = await loadDtryxCatalog(dtryxTransportFromBindings(c.env));
+  const all = resolveDtryxCinemas({ keyword, region, brandCode }, catalog.cinemas);
+  const cinemas = all.slice(0, limit);
 
   return successResponse(
     c,
     {
+      source: catalog.source,
       filters: {
         keyword: keyword || null,
         region: region || null,
         brandCode: brandCode || null,
         limit,
       },
+      totalCount: all.length,
       count: cinemas.length,
       cinemas,
     },
-    { total: cinemas.length, pageSize: limit },
+    { total: all.length, pageSize: limit },
   );
 }
 
@@ -59,9 +64,16 @@ export async function handleDtryxListNowShowing(c: ApiContext) {
   if (hasInvalidDtryxOptions({ timeoutMs })) {
     return errorResponse(c, 'DTRYX_INVALID_INPUT', DTRYX_INVALID_INPUT, 400);
   }
+  const catalog = await loadDtryxCatalog(
+    dtryxTransportFromBindings(c.env),
+    Math.min(timeoutMs, DTRYX_CATALOG_TIMEOUT_MS),
+  );
   const picked =
     cinemaCode || keyword
-      ? pickDtryxCinema(resolveDtryxCinemas({ cinemaCode, keyword, brandCode }), keyword)
+      ? pickDtryxCinema(
+          resolveDtryxCinemas({ cinemaCode, keyword, brandCode }, catalog.cinemas),
+          keyword,
+        )
       : undefined;
 
   if (!picked) {
@@ -117,7 +129,11 @@ export async function handleDtryxGetRemainingSeats(c: ApiContext) {
   if (hasInvalidDtryxOptions({ limit, timeoutMs, playDate })) {
     return errorResponse(c, 'DTRYX_INVALID_INPUT', DTRYX_INVALID_INPUT, 400);
   }
-  const cinemas = resolveDtryxCinemas({ cinemaCode, keyword, brandCode, region });
+  const catalog = await loadDtryxCatalog(
+    dtryxTransportFromBindings(c.env),
+    Math.min(timeoutMs, DTRYX_CATALOG_TIMEOUT_MS),
+  );
+  const cinemas = resolveDtryxCinemas({ cinemaCode, keyword, brandCode, region }, catalog.cinemas);
   const scopeError = getDtryxSeatScopeError(
     { cinemaCode, keyword, region, brandCode },
     cinemas.length,

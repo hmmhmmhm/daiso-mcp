@@ -4,12 +4,8 @@
  * 다른 영화관 서비스의 `location.ts` 와 같은 자리이지만, 디트릭스 응답에는
  * 극장 좌표가 없어 좌표 기반 근접 검색 대신 극장명 매칭만 제공합니다.
  *
- * 디트릭스는 브랜드/극장 목록을 반환하는 공개 엔드포인트를 제공하지 않습니다.
- * 그래서 조회로 확인된 극장을 상수로 관리합니다.
- *
- * 아래 목록은 상영시간표 응답의 `CinemaNm` 으로 확인한 값만 담았습니다.
- * `indieart/000068`, `etc/000086` 두 코드는 상영 가능 날짜는 있으나
- * 아직 편성 회차가 없어 극장명을 확인하지 못해 제외했습니다.
+ * 극장 목록은 `catalog.ts` 가 원본 목록 API 에서 가져옵니다. 아래 상수는
+ * 목록 조회가 실패할 때 대신 쓰는 내장 목록이며, 원본 목록에 없는 주소를 함께 담습니다.
  *
  * `BrandCd` 는 조회 시 반드시 일치해야 하며, 값이 다르면 오류 없이 0건이 반환됩니다.
  */
@@ -174,44 +170,56 @@ export const DTRYX_CINEMAS: readonly DtryxCinema[] = [
 ];
 
 /** 극장명 부분 일치로 카탈로그를 검색합니다. */
-export function findCinemasByKeyword(keyword: string): DtryxCinema[] {
+export function findCinemasByKeyword(
+  keyword: string,
+  cinemas: readonly DtryxCinema[] = DTRYX_CINEMAS,
+): DtryxCinema[] {
   const normalized = keyword.replace(/\s+/g, '').toLowerCase();
 
   if (!normalized) {
-    return [...DTRYX_CINEMAS];
+    return [...cinemas];
   }
 
-  return DTRYX_CINEMAS.filter((cinema) =>
+  return cinemas.filter((cinema) =>
     cinema.cinemaName.replace(/\s+/g, '').toLowerCase().includes(normalized),
   );
 }
 
 /** 극장 코드로 카탈로그 항목을 찾습니다. */
-export function findCinemaByCode(cinemaCode: string): DtryxCinema | undefined {
-  return DTRYX_CINEMAS.find((cinema) => cinema.cinemaCode === cinemaCode);
+export function findCinemaByCode(
+  cinemaCode: string,
+  cinemas: readonly DtryxCinema[] = DTRYX_CINEMAS,
+): DtryxCinema | undefined {
+  return cinemas.find((cinema) => cinema.cinemaCode === cinemaCode);
 }
 
 /** 광역 지역명으로 극장을 찾습니다. 부분 일치를 허용합니다. */
-export function findCinemasByRegion(region: string): DtryxCinema[] {
+export function findCinemasByRegion(
+  region: string,
+  cinemas: readonly DtryxCinema[] = DTRYX_CINEMAS,
+): DtryxCinema[] {
   const normalized = region.replace(/\s+/g, '');
 
   if (!normalized) {
-    return [...DTRYX_CINEMAS];
+    return [...cinemas];
   }
 
-  return DTRYX_CINEMAS.filter((cinema) => cinema.region.includes(normalized));
+  return cinemas.filter((cinema) => cinema.region.includes(normalized));
 }
 
 /** 극장 코드와 검색 필터를 함께 적용하며, 미등록 코드는 브랜드와 함께 허용합니다. */
-export function resolveDtryxCinemas(args: {
-  cinemaCode?: string;
-  keyword?: string;
-  region?: string;
-  brandCode?: string;
-}): DtryxCinema[] {
-  let cinemas = [...DTRYX_CINEMAS];
+export function resolveDtryxCinemas(
+  args: {
+    cinemaCode?: string;
+    keyword?: string;
+    region?: string;
+    brandCode?: string;
+  },
+  catalog: readonly DtryxCinema[] = DTRYX_CINEMAS,
+): DtryxCinema[] {
+  let cinemas = [...catalog];
   if (args.cinemaCode) {
-    const known = findCinemaByCode(args.cinemaCode);
+    const known = findCinemaByCode(args.cinemaCode, catalog);
     cinemas = known
       ? [known]
       : args.brandCode
@@ -226,8 +234,8 @@ export function resolveDtryxCinemas(args: {
           ]
         : [];
   }
-  const keywordMatches = args.keyword ? findCinemasByKeyword(args.keyword) : undefined;
-  const regionMatches = args.region ? findCinemasByRegion(args.region) : undefined;
+  const keywordMatches = args.keyword ? findCinemasByKeyword(args.keyword, catalog) : undefined;
+  const regionMatches = args.region ? findCinemasByRegion(args.region, catalog) : undefined;
   return cinemas.filter(
     (cinema) =>
       (!keywordMatches || keywordMatches.includes(cinema)) &&

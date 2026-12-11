@@ -46,7 +46,7 @@ const query = (name: string, description: string, schema: object = text) => ({
 });
 const filters = [
   query('keyword', '극장명 부분 검색'),
-  query('brandCode', '브랜드 코드. 미등록 극장을 조회할 때 cinemaCode와 함께 지정합니다.'),
+  query('brandCode', '브랜드 코드. 극장 목록에 없는 극장을 조회할 때 cinemaCode와 함께 지정합니다.'),
 ];
 const selector = [query('cinemaCode', '극장 코드 (예: 000067)'), ...filters];
 const region = query('region', '광역 지역명. 극장명과 함께 지정하면 두 조건을 모두 적용합니다.');
@@ -90,10 +90,12 @@ export const OPENAPI_PATHS_DTRYX = {
       operationId: 'dtryxListCinemas',
       summary: '디트릭스 독립·예술영화관 목록',
       description:
-        '확인된 극장 카탈로그를 검색합니다. 전체 제휴 극장 목록이나 실시간 위치 정보는 아닙니다.',
+        '디트릭스 원본 극장 목록을 검색합니다. 목록은 한 시간 재사용하며, 조회에 실패하면 내장 목록으로 대신하고 source를 builtin으로 표시합니다. 좌표는 제공하지 않습니다.',
       parameters: [...filters, region, limit],
       responses: responses({
+        source: { type: 'string', enum: ['live', 'builtin'] },
         filters: { type: 'object' },
+        totalCount: integer,
         count: integer,
         cinemas: { type: 'array', items: cinema },
       }),

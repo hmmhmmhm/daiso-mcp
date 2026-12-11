@@ -80,6 +80,18 @@ describe('디트릭스 로컬 릴레이', () => {
     );
     expect((await handler(request(input, path))).status).toBe(400);
   });
+  it('극장 목록은 빈 본문만 받고 고정 목록 URL로 조회한다', async () => {
+    const { handler, fetcher } = setup();
+    expect((await handler(request({}, 'cinemas'))).status).toBe(200);
+    const [url, init] = fetcher.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(url.href).toBe(
+      'https://api.dtryx.com/dtryx/cms/online/contents/theater-cinema-list?BrandCd=dtryx&RegionCd=all&ChannelCd=homepage&EngVerYn=N&ImgSize=small&WorkGuID=324A2914-AB19-42A3-BDFE-58A08B2DC35D',
+    );
+    expect(init.redirect).toBe('manual');
+    for (const body of [input, { brandCode: 'art' }, { url: 'https://evil' }])
+      expect((await handler(request(body, 'cinemas'))).status).toBe(400);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
   it.each([301, 204, 500])('원본 HTTP %i를 거절한다', async (status) => {
     const { handler } = setup({ fetcher: async () => new Response(null, { status }) });
     expect((await handler(request())).status).toBe(502);

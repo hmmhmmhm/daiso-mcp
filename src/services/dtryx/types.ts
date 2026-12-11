@@ -87,6 +87,16 @@ export interface DtryxMovieItem {
   RunningTime?: string | number;
 }
 
+/** 극장 목록 API 의 원본 행입니다. 주소와 좌표는 제공하지 않습니다. */
+export interface DtryxCinemaListItem {
+  CinemaCd?: string;
+  BrandCd?: string;
+  CinemaNm?: string;
+  /** ISO 3166-2 지역 코드 (예: KR-11) */
+  Region?: string;
+}
+
 export type DtryxTimetableResponse = DtryxEnvelope<DtryxTimetableItem>;
+export type DtryxCinemaListResponse = DtryxEnvelope<DtryxCinemaListItem>;
 export type DtryxPlayDateResponse = DtryxEnvelope<DtryxPlayDateItem>;
 export type DtryxMovieResponse = DtryxEnvelope<DtryxMovieItem>;

@@ -8,6 +8,7 @@ import * as z from 'zod';
 import { DTRYX_INVALID_INPUT, hasInvalidDtryxOptions, dtryxTimeoutSchema } from '../validation.js';
 import type { McpToolResponse, ToolRegistration } from '../../../core/types.js';
 import { pickDtryxCinema, resolveDtryxCinemas } from '../location.js';
+import { DTRYX_CATALOG_TIMEOUT_MS, loadDtryxCatalog } from '../catalog.js';
 import { fetchDtryxNowShowing, fetchDtryxPlayDates } from '../client.js';
 
 interface ListNowShowingArgs {
@@ -26,9 +27,10 @@ async function listNowShowing(
     return { isError: true, content: [{ type: 'text', text: DTRYX_INVALID_INPUT }] };
   }
   const { includePlayDates = false, timeoutMs = 15000 } = args;
+  const catalog = await loadDtryxCatalog(options, Math.min(timeoutMs, DTRYX_CATALOG_TIMEOUT_MS));
   const picked =
     args.cinemaCode || args.keyword
-      ? pickDtryxCinema(resolveDtryxCinemas(args), args.keyword)
+      ? pickDtryxCinema(resolveDtryxCinemas(args, catalog.cinemas), args.keyword)
       : undefined;
 
   if (!picked) {

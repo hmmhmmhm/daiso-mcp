@@ -4,7 +4,7 @@ import * as z from 'zod';
 import { cgvDirectRouteSpecs } from '../services/cgv/directRoute.js';
 import type { RouteKey } from './routeHealth.js';
 import { OLIVEYOUNG_API as OY } from '../services/oliveyoung/api.js';
-import { DTRYX_API as DT } from '../services/dtryx/api.js';
+import { DTRYX_API as DT, buildDtryxCinemaListUrl } from '../services/dtryx/api.js';
 import {
   convenienceInputs,
   conveniencePaths,
@@ -22,6 +22,7 @@ import {
   oyStockRow,
   oyProductRow,
   dtMovieRow,
+  dtCinemaRow,
   dtDateRow,
   dtTimetableRow,
 } from './directRouteSpecsRows.js';
@@ -242,6 +243,19 @@ Object.entries(dtOperations).forEach(([key, operation]) => {
     },
   };
 });
+specs['dtryx-cinemas'] = {
+  probe: () => ({}),
+  response: z
+    .object({ RetCode: z.literal('success'), Recordset: z.array(dtCinemaRow) })
+    .passthrough(),
+  build(input) {
+    z.object({}).strict().parse(input);
+    return {
+      url: buildDtryxCinemaListUrl(),
+      init: { method: 'GET', headers: { Accept: 'application/json' } },
+    };
+  },
+};
 export const directRouteSpecs = { ...specs, ...cgvDirectRouteSpecs, ...emart24DirectRouteSpecs } as Record<
   RouteKey,
   DirectRouteSpec
