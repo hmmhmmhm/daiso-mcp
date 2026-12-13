@@ -321,7 +321,7 @@ describe('repository maintenance configuration', () => {
     const fastStart = readme.slice(fastStartIndex + fastStartHeading.length).split('\n## ')[0];
     expect(fastStart).toContain('https://mcp.aka.page');
     expect(fastStart).toContain('Streamable HTTP');
-    expect(fastStart).toContain('설치·API 키 없이');
+    expect(fastStart).toContain('종료된 서비스의 연결 정보');
     expect(fastStart).toMatch(/\| 인증\s*\| 없음\s*\|/);
     expect(readme).toContain('로컬 설치·빌드·API 키 준비 없이');
     expect(fastStart).toContain('docs/service-reference.md?guide=2026-11-02.4#설치-없이-첫-조회');

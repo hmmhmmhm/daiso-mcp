@@ -17,7 +17,7 @@ it('로컬 전환 안내를 먼저 표시하고 기존 원격 버전 안내를 �
   const notice = readme.split('<div')[0];
   expect(notice).toMatch(/^# DAISO MCP\n\n> \[!IMPORTANT\]/);
   expect(notice).toContain('공개 원격 MCP 서비스');
-  expect(notice).toContain('서비스 종료 예정');
+  expect(notice).toContain('서비스 운영 종료');
   expect(notice).toContain('docs/local-cli-migration.md');
   expect(notice).toContain('#로컬에서-시작하기');
   expect(readme.indexOf('node dist/bin.js mcp --stdio')).toBeLessThan(readme.indexOf('<details>'));

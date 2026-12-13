@@ -1,9 +1,9 @@
 # DAISO MCP
 
 > [!IMPORTANT]
-> **공개 원격 MCP 서비스 종료 예정**
+> **공개 원격 MCP 서비스 운영 종료**
 >
-> `https://mcp.aka.page`는 현재 운영 중이며, 서비스 종료 후에는 기존 URL로 연결할 수 없습니다.
+> `https://mcp.aka.page`의 공개 서비스 운영을 종료하여 기존 URL로 연결할 수 없습니다.
 > 계속 사용하려면 [로컬 CLI 또는 MCP로 전환하세요](docs/local-cli-migration.md).
 >
 > npm 최신 버전은 `1.3.2`입니다. 로컬 실행을 지원하는 `2.0.0`은 아직 npm에 게시되지 않았으므로 [GitHub의 `main` 브랜치에서 직접 빌드하세요](#로컬에서-시작하기).
@@ -116,12 +116,12 @@ AI 앱에서 사용하려면 기존 원격 URL 대신 `node dist/bin.js mcp --st
 
 ## 기존 원격 MCP 연결 정보
 
-공개 서버 운영이 종료되면 아래 URL로 연결할 수 없습니다. [로컬 MCP 설정](docs/local-cli-migration.md#로컬-mcp-연결)을 참고하세요.
+공개 서버 운영이 종료되어 아래 URL로 연결할 수 없습니다. [로컬 MCP 설정](docs/local-cli-migration.md#로컬-mcp-연결)을 참고하세요.
 
 <details>
 <summary>기존 원격 연결 방법 보기</summary>
 
-원격 MCP를 지원하는 AI 앱에서 서버를 추가하면 설치·API 키 없이 사용할 수 있습니다.
+아래는 종료된 서비스의 연결 정보입니다.
 
 | 연결 항목 | 값                       |
 | :-------- | :----------------------- |
@@ -155,10 +155,7 @@ AI 앱에서 사용하려면 기존 원격 URL 대신 `node dist/bin.js mcp --st
 
 ## 웹으로 조회하기
 
-아래 웹 조회는 기존 공개 서버 전용입니다. MCP 연결 없이 웹 읽기와 GET 요청을 지원하는 에이전트는 [REST 사용법](https://mcp.aka.page/prompt)을 읽고 조회할 수 있습니다.
-**상품·매장·재고와 모든 후속 조회는 `/browse/` 경로를 사용하세요.** 자동 HTML이며 쿼리 문자열은 필요 없습니다.
-
-[상품·매장·재고 조회 시작](https://mcp.aka.page/browse/quick)
+기존 공개 서버의 웹 조회도 종료되었습니다. [로컬 CLI와 MCP 사용 안내](docs/local-cli-migration.md)를 참고하세요.
 
 <p align="center">
   <img src="./assets/readme-banners/web.webp" alt="브라우저 검색 결과에서 매장을 찾아가는 햄스터" width="100%">
