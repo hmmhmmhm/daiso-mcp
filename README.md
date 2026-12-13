@@ -1,21 +1,18 @@
-> [!IMPORTANT]
-> **로컬 CLI와 MCP:** CLI와 선택형 MCP를 사용자 컴퓨터에서 직접 실행합니다. 서비스마다 원본 접근·사용자 인증·키 요구 조건이 다릅니다. 아래의 기존 공개 서버 안내는 이전 버전에 관한 내용입니다. 자세한 사용법은 [로컬 사용 안내](docs/local-cli-migration.md)를 확인하세요.
->
-> 로컬 실행 예시: `npm ci`, `npm run build`, `node dist/bin.js products 수납함 --json`, `node dist/bin.js mcp --stdio`. 원본 사이트 접근은 필요하며 일본 다이소 매장별 재고는 지원하지 않습니다.
-> 직접 조회는 제공자의 접근 제한이나 인증 조건에 따라 실패할 수 있습니다. 사용자가 설정한 GS25·오피넷·네이버·카카오 키는 해당 서비스에 전송됩니다. 개발자 요청 제출은 로컬 MCP에서 지원하지 않습니다.
-> 패키지에 포함되지 않은 이전 운영 문서 링크는 GitHub의 `main`을 가리키며 인터넷 연결이 필요합니다. 로컬 실행 가이드와 GS25 로그인 도우미는 패키지에 포함됩니다.
+# DAISO MCP
 
-[![MCP Toplist](https://mcptoplist.com/badge/glama%2Fhmmhmmhm%2Fdaiso-mcp.svg)](https://mcptoplist.com/server/glama%2Fhmmhmmhm%2Fdaiso-mcp)
+> [!IMPORTANT]
+> **공개 원격 MCP 서비스 종료 예정**
+>
+> `https://mcp.aka.page`는 현재 운영 중이며, 서비스 종료 후에는 기존 URL로 연결할 수 없습니다.
+> 계속 사용하려면 [로컬 CLI 또는 MCP로 전환하세요](docs/local-cli-migration.md).
+>
+> npm 최신 버전은 `1.3.2`입니다. 로컬 실행을 지원하는 `2.0.0`은 아직 npm에 게시되지 않았으므로 [GitHub의 `main` 브랜치에서 직접 빌드하세요](#로컬에서-시작하기).
 
 <div align="center">
 
-# DAISO MCP
+내 컴퓨터에서 다이소·편의점 재고, 영화 시간표, 주변 주유소 가격을 조회하세요.
 
-다이소·편의점 재고와 생활 정보를 AI에서 바로 조회하세요.
-
-사용자 컴퓨터에서 실행하는 CLI와 선택형 로컬 MCP
-
-**[로컬 CLI·MCP 시작](docs/local-cli-migration.md)** · [CLI 실행](#cli와-skill) · [이전 원격 MCP 안내](#원격-mcp로-바로-시작하기) · [사용 예시](#이렇게-물어보세요)
+**[로컬 CLI·MCP 시작](docs/local-cli-migration.md)** · [사용 예시](#이렇게-물어보세요) · [이용 제한](#이용-안내) · [기존 원격 MCP 안내](#원격-mcp로-바로-시작하기)
 
 <img src="./assets/daiso-mcp-services.png" alt="햄스터와 함께 둘러보는 DAISO MCP 지원 서비스: 한국·일본 다이소, 올리브영, GS25, CU, 세븐일레븐, 이마트24, CGV, 메가박스, 롯데시네마, 디트릭스, 네이버 장소 검색, 오피넷" width="100%">
 
@@ -23,9 +20,11 @@
 
 ## 로컬에서 시작하기
 
-Node.js 22 이상에서 저장소를 설치하고 빌드합니다.
+Node.js 22 이상을 설치한 뒤 터미널에서 다음 명령을 실행하세요.
 
 ```bash
+git clone https://github.com/hmmhmmhm/daiso-mcp.git
+cd daiso-mcp
 npm ci
 npm run build
 node dist/bin.js products 수납박스 --json
@@ -33,9 +32,11 @@ node dist/bin.js stores 강남역 --limit 5 --json
 node dist/bin.js inventory 1034604 --keyword 강남역 --json
 ```
 
-재고 조회의 상품 ID는 먼저 검색한 결과에서 선택하세요. 선택형 MCP는 `node dist/bin.js mcp --stdio`로 실행하며, Codex와 Claude Code 등록 명령은 각각 `node dist/bin.js codex`, `node dist/bin.js claude`로 확인할 수 있습니다. 자세한 설정과 원격 연결에서 이전할 때의 차이는 [로컬 전환 안내](docs/local-cli-migration.md)를 참고하세요.
+재고를 조회할 때는 예시의 `1034604`를 상품 검색 결과에서 선택한 ID로 바꾸세요.
 
-아래 서비스 목록은 기존 구현의 범위입니다. 로컬 원본 접근은 서비스와 환경마다 다릅니다. 올리브영 상품과 CU·세븐일레븐 재고의 직접 조회는 원본 접근 조건에 따라 실패할 수 있습니다. GS25 재고에는 별도 인증이 필요하며 자동 갱신은 지원하지 않습니다.
+AI 앱에서 사용하려면 기존 원격 URL 대신 `node dist/bin.js mcp --stdio`를 실행하도록 [로컬 MCP를 설정하세요](docs/local-cli-migration.md#로컬-mcp-연결).
+
+로컬에서도 인터넷 연결이 필요합니다. 각 서비스에 직접 접속하므로 접근 제한에 따라 올리브영 상품이나 CU·세븐일레븐 재고를 조회하지 못할 수 있습니다. GS25 재고는 별도 인증이 필요하며 세션은 자동으로 갱신되지 않습니다.
 
 <div align="center">
 
@@ -80,6 +81,7 @@ node dist/bin.js inventory 1034604 --keyword 강남역 --json
 
 <br>
 
+[![MCP Toplist](https://mcptoplist.com/badge/glama%2Fhmmhmmhm%2Fdaiso-mcp.svg)](https://mcptoplist.com/server/glama%2Fhmmhmmhm%2Fdaiso-mcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020.svg)](https://workers.cloudflare.com/)
 [![MCP](https://img.shields.io/badge/MCP-Protocol-8B5CF6.svg)](https://modelcontextprotocol.io/)
@@ -110,9 +112,14 @@ node dist/bin.js inventory 1034604 --keyword 강남역 --json
 
 ---
 
-## 원격 MCP로 바로 시작하기
+<a id="원격-mcp로-바로-시작하기"></a>
 
-이 절은 기존 공개 서버의 이전 사용 안내입니다. 현재 로컬 전환 작업본은 이 서버를 기본 연결로 사용하지 않습니다.
+## 기존 원격 MCP 연결 정보
+
+공개 서버 운영이 종료되면 아래 URL로 연결할 수 없습니다. [로컬 MCP 설정](docs/local-cli-migration.md#로컬-mcp-연결)을 참고하세요.
+
+<details>
+<summary>기존 원격 연결 방법 보기</summary>
 
 원격 MCP를 지원하는 AI 앱에서 서버를 추가하면 설치·API 키 없이 사용할 수 있습니다.
 
@@ -128,6 +135,8 @@ node dist/bin.js inventory 1034604 --keyword 강남역 --json
 
 [앱별 연결 방법](https://github.com/hmmhmmhm/daiso-mcp/blob/main/docs/client-guide.md#원격-mcp-연결) · [WebFetch로 첫 조회](https://github.com/hmmhmmhm/daiso-mcp/blob/main/docs/service-reference.md?guide=2026-11-02.4#설치-없이-첫-조회)
 
+</details>
+
 <p align="center">
   <img src="./assets/readme-banners/connect.webp" alt="스마트폰과 노트북을 클라우드로 연결하는 두 햄스터" width="100%">
 </p>
@@ -136,15 +145,7 @@ node dist/bin.js inventory 1034604 --keyword 강남역 --json
 
 ## CLI와 Skill
 
-Node.js 22 이상에서 이 작업본을 빌드한 뒤 로컬 CLI로 조회할 수 있습니다.
-
-```bash
-npm ci
-npm run build
-node dist/bin.js products 수납박스 --json
-```
-
-로컬 MCP 연결과 서비스별 인증 조건은 [로컬 사용 안내](docs/local-cli-migration.md)를 확인하세요. 에이전트용 안내는 [로컬 CLI 스킬](skills/daiso-cli/SKILL.md)을 사용하세요.
+[로컬 빌드](#로컬에서-시작하기) 후 `node dist/bin.js codex` 또는 `node dist/bin.js claude`를 실행하면 Codex 또는 Claude Code에 로컬 MCP를 등록하는 명령을 확인할 수 있습니다. 에이전트가 CLI를 직접 사용할 때는 [로컬 CLI 스킬](skills/daiso-cli/SKILL.md)을 참고하세요.
 
 <p align="center">
   <img src="./assets/readme-banners/cli-skill.webp" alt="터미널과 작업 카드를 이용해 조회하는 햄스터" width="100%">
@@ -154,7 +155,7 @@ node dist/bin.js products 수납박스 --json
 
 ## 웹으로 조회하기
 
-이 절은 기존 공개 서버의 이전 안내입니다. 로컬 작업본에는 적용되지 않습니다. MCP 연결 없이 웹 읽기와 GET 요청을 지원하는 에이전트는 [REST 사용법](https://mcp.aka.page/prompt)을 읽고 조회할 수 있습니다.
+아래 웹 조회는 기존 공개 서버 전용입니다. MCP 연결 없이 웹 읽기와 GET 요청을 지원하는 에이전트는 [REST 사용법](https://mcp.aka.page/prompt)을 읽고 조회할 수 있습니다.
 **상품·매장·재고와 모든 후속 조회는 `/browse/` 경로를 사용하세요.** 자동 HTML이며 쿼리 문자열은 필요 없습니다.
 
 [상품·매장·재고 조회 시작](https://mcp.aka.page/browse/quick)
@@ -187,6 +188,8 @@ node dist/bin.js products 수납박스 --json
 
 - 재고와 잔여 좌석은 조회 후 달라질 수 있습니다. 미확인 결과는 품절이나 재고 0과 구분합니다.
 - 일본 다이소는 온라인 상품·가격·매장 검색을 지원하며, **일본 매장 재고는 미지원**입니다.
+- [인증 및 API 키 설정](docs/local-cli-migration.md#인증과-사용자별-설정)에 입력한 GS25·오피넷·네이버·카카오 인증 정보는 해당 서비스에 전송됩니다.
+- 로컬 MCP에서는 개발자 요청 제출을 지원하지 않습니다.
 - 로컬 조회가 실패하면 원본 접근 조건과 사용자 인증을 확인하세요. [기존 공개 서버 상태](https://aka-page.betteruptime.com/)는 로컬 조회의 상태가 아닙니다. 롯데마트는 지원이 종료되었습니다.
 
 <p align="center">

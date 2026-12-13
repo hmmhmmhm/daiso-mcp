@@ -315,7 +315,7 @@ describe('repository maintenance configuration', () => {
     expect(readme).toContain('docs/local-cli-migration.md');
     expect(readText('docs/client-guide.md')).toContain('../skills/daiso-cli/SKILL.md');
     expect(readme).toContain('node dist/bin.js products 수납박스 --json');
-    const fastStartHeading = '## 원격 MCP로 바로 시작하기\n';
+    const fastStartHeading = '## 기존 원격 MCP 연결 정보\n';
     const fastStartIndex = readme.indexOf(fastStartHeading);
     expect(fastStartIndex).toBeGreaterThanOrEqual(0);
     const fastStart = readme.slice(fastStartIndex + fastStartHeading.length).split('\n## ')[0];
