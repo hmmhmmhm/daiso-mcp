@@ -36,6 +36,7 @@ interface FindNearbyStoresArgs extends ConvenienceTransportOptions {
   naverClientSecret?: string;
   zyteApiKey?: string;
   apiKey?: string;
+  gs25StockFetch?: typeof fetch;
 }
 
 async function findNearbyStores(args: FindNearbyStoresArgs): Promise<McpToolResponse> {
@@ -175,7 +176,7 @@ export function createFindNearbyStoresTool(
   googleMapsApiKey?: string,
   zyteApiKey?: string,
   apiKey?: string,
-  geocodeOptions: GeocodeOptions & ConvenienceTransportOptions = {},
+  geocodeOptions: GeocodeOptions & ConvenienceTransportOptions & { gs25StockFetch?: typeof fetch } = {},
 ): ToolRegistration {
   return {
     name: 'gs25_find_nearby_stores',

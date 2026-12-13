@@ -26,6 +26,15 @@ describe('repository maintenance configuration', () => {
     expect(pkg.engines?.node).toBe('>=22');
   });
 
+  it('직접 사용하는 런타임 모듈은 프로덕션 의존성으로 명시한다', () => {
+    const pkg = JSON.parse(readText('package.json')) as { dependencies: Record<string, string> };
+    const lock = JSON.parse(readText('package-lock.json')) as { packages: Record<string, { dependencies?: Record<string, string> }> };
+    for (const name of ['@modelcontextprotocol/sdk', 'hono', 'proj4', 'zod']) {
+      expect(pkg.dependencies[name]).toBeTruthy();
+      expect(lock.packages[''].dependencies?.[name]).toBe(pkg.dependencies[name]);
+    }
+  });
+
   it('.nvmrc는 현재 LTS를 사용한다', () => {
     expect(readText('.nvmrc').trim()).toBe('24');
   });
@@ -299,13 +308,13 @@ describe('repository maintenance configuration', () => {
     expect(reference).toContain('standard.theaters');
   });
 
-  it('README는 프로젝트를 MCP 및 Skill로 설명한다', () => {
+  it('README는 로컬 실행을 우선 안내하고 기존 원격 연결 안내를 구분한다', () => {
     const readme = readText('README.md');
 
     expect(readme).toContain('# DAISO MCP\n');
-    expect(readme).toContain('docs/client-guide.md#codex-skill');
+    expect(readme).toContain('docs/local-cli-migration.md');
     expect(readText('docs/client-guide.md')).toContain('../skills/daiso-cli/SKILL.md');
-    expect(readme).toContain('npx daiso');
+    expect(readme).toContain('node dist/bin.js products 수납박스 --json');
     const fastStartHeading = '## 원격 MCP로 바로 시작하기\n';
     const fastStartIndex = readme.indexOf(fastStartHeading);
     expect(fastStartIndex).toBeGreaterThanOrEqual(0);
@@ -420,41 +429,27 @@ describe('repository maintenance configuration', () => {
     expect(serviceReferenceOperations).toContain('이전 429는 소급 집계하지 않습니다');
   });
 
-  it('daiso CLI 스킬은 에이전트가 CLI와 MCP를 함께 사용할 수 있게 안내한다', () => {
+  it('daiso CLI 스킬은 로컬 CLI와 stdio MCP만 선택하고 이전 서버로 자동 전환하지 않는다', () => {
     const skill = readText('skills/daiso-cli/SKILL.md');
     const commandMap = readText('skills/daiso-cli/references/cli-command-map.md');
-
+    const pkg = JSON.parse(readText('package.json')) as { files: string[] };
     expect(skill).toContain('name: daiso-cli');
     expect(skill).toContain('description:');
-    expect(skill).toContain('version: 1.0.9');
-    expect(skill).toContain('metadata:');
-    expect(skill).toContain('openclaw:');
-    expect(skill).toContain('requires:');
-    expect(skill).toContain('bins:');
-    expect(skill).toContain('- npx');
-    expect(skill).toContain('install:');
-    expect(skill).toContain('package: daiso');
-    expect(skill).toContain('homepage: https://github.com/hmmhmmhm/daiso-mcp');
-    expect(skill).toContain('npx daiso');
-    expect(skill).toContain('--json');
-    expect(skill).toContain('https://mcp.aka.page');
     expect(skill).toContain('CLI를 우선 사용');
-    expect(skill).toContain('다이소');
-    expect(skill).toContain('편의점');
-    expect(skill).toContain('올리브영');
+    expect(skill).toContain('mcp --stdio');
+    expect(skill).toContain('자동 전환하지 않는다');
+    expect(skill).toContain('수량 미확인');
+    expect(skill).toContain('DAISO 2.0 이상');
+    expect(skill).toContain('개발자 요청 제출');
     expect(skill).toContain('references/cli-command-map.md');
-    expect(skill).toContain('Multi-step Korean request patterns');
-    expect(skill).toContain('위치가 없으면');
-    expect(skill).toContain('today in KST');
-    expect(skill).toContain('npx 또는 Node.js를 사용할 수 없으면');
-    expect(commandMap).toContain('gs25-products');
-    expect(commandMap).toContain('seveneleven-products');
-    expect(commandMap).toContain('cgv-movies');
-    expect(commandMap).toContain('<YYYYMMDD>');
-    expect(commandMap).toContain('quoted Korean strings');
-    expect(commandMap).toContain('theaterId');
-    expect(commandMap).toContain('movieId');
-    expect(commandMap).not.toContain('/api/megabox/seats --theaterCode');
-    expect(commandMap).not.toContain('/api/lottecinema/seats --theaterCode');
+    expect(skill).not.toContain('https://mcp.aka.page');
+    expect(skill).not.toContain('/api/feedback/requests');
+    expect(commandMap).not.toContain('npx daiso');
+    expect(commandMap).not.toContain('/api/feedback/requests');
+    expect(commandMap).not.toContain('daiso get /api/dtryx/seats --region');
+    for (const command of ['gs25-products', 'seveneleven-products', 'cgv-movies', 'dtryx-seats', 'opinet-around']) {
+      expect(commandMap).toContain(command);
+    }
+    expect(pkg.files).toContain('skills/daiso-cli');
   });
 });

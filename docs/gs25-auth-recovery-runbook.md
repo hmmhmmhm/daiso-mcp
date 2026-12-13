@@ -2,6 +2,8 @@
 
 전체 로그인 검증일: 2026-10-05 KST. 공개 로그인 번들 재확인: 2026-10-06 KST. 이 문서는 정상 네이버 로그인으로 발급받은 **GS 세션**을 Mac HTTP 중계에서 사용한 복구 절차다. 다음 에이전트는 이 문서부터 읽는다. 2026-03의 무인증 리플레이·Frida 문서는 당시 조사 기록이며 현재 운영 복구 절차가 아니다.
 
+일부 기존 운영 문서와 중계 소스 링크는 npm 패키지에 포함되지 않아 GitHub의 `main`을 가리킨다. 해당 링크는 인터넷 연결이 필요하며 현재 설치본과 버전이 다를 수 있다.
+
 개인 사이트에서 처음 재현하거나 네이버 로그인 뒤 ‘닫기’ 화면에 멈췄다면 [단계별 로그인 가이드](gs25-auth-login-guide.md)를 먼저 읽으세요. 이 문서는 기존 Mac 중계의 세션 교체·운영 검증을 다룹니다. Windows 전체 검증 기록은 없습니다.
 
 ## 완료된 구조와 근거
@@ -26,7 +28,7 @@ REST / MCP / CLI → Worker → Access/Tunnel → Mac 편의점 중계
 
 ## 1. 먼저 장애 종류를 구분한다
 
-운영 요청 전에 저장소 `AGENTS.md`, [편의점 중계](convenience-relay.md), [관측 가이드](relay-observability.md)를 읽는다. 현재 main/배포 SHA, 작업트리 변경, 중계 health 및 비밀값을 제외한 로그를 확인한다. 공개 `/health`의 설정 여부만으로 실재고 성공을 판단하지 않는다.
+운영 요청 전에 저장소 `AGENTS.md`, [편의점 중계](https://github.com/hmmhmmhm/daiso-mcp/blob/main/docs/convenience-relay.md), [관측 가이드](https://github.com/hmmhmmhm/daiso-mcp/blob/main/docs/relay-observability.md)를 읽는다. 현재 main/배포 SHA, 작업트리 변경, 중계 health 및 비밀값을 제외한 로그를 확인한다. 공개 `/health`의 설정 여부만으로 실재고 성공을 판단하지 않는다.
 
 | 관측                               | 다음 확인                                                                                                               |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -80,7 +82,7 @@ JWT의 `exp`만 로컬에서 검사하고 토큰 자체·URL query·JWT 전체 c
 
 세션 전송기는 파일을 메모리에 읽고, access 만료 1분 전 또는 stock 401/403에 정상 갱신·재시도를 수행한다. 동시 갱신은 한 번 공유한다. 갱신한 두 토큰을 같은 디렉터리의 0600 임시 파일에 쓴 뒤 원자 교체한다. 갱신 자체 10초 기한은 응답 파싱과 저장까지 포함한다. refresh 만료·철회·저장 실패·재시도 인증 거절 시 실패를 유지한다. **파일만 바꿔도 기존 프로세스의 메모리 세션이 바뀌지는 않는다. 정상 재로그인 후 파일 교체와 중계 재기동이 둘 다 필요하다.**
 
-구현: [gs25-session.ts](../scripts/relay/gs25-session.ts), [dtryx-start.ts](../scripts/relay/dtryx-start.ts), [convenience.ts](../scripts/relay/convenience.ts). 세션이 설정되면 `GS25_API_KEY`로 자동 폴백하지 않는다. 키만 바꾸는 것은 이번 복구 방법이 아니다.
+구현: [gs25-session.ts](https://github.com/hmmhmmhm/daiso-mcp/blob/main/scripts/relay/gs25-session.ts), [dtryx-start.ts](https://github.com/hmmhmmhm/daiso-mcp/blob/main/scripts/relay/dtryx-start.ts), [convenience.ts](https://github.com/hmmhmmhm/daiso-mcp/blob/main/scripts/relay/convenience.ts). 세션이 설정되면 `GS25_API_KEY`로 자동 폴백하지 않는다. 키만 바꾸는 것은 이번 복구 방법이 아니다.
 
 ### 만료된 access와 살아 있는 refresh를 구분한다
 
@@ -111,10 +113,10 @@ await document
 
 4. 네이버 공식 화면에 **‘우리동네GS 로그인 중’**이 표시되는지 확인한다. GS SHOP이라면 진행하지 말고 초기 bridge부터 새 티켓으로 다시 시작한다.
 
-브라우저 CLI 예시(실제 시작 주소는 코드 출력 사용):
+브라우저 CLI 예시(실제 시작 주소 전체를 코드 출력에서 비공개로 `GS25_START_URL`에 지정):
 
 ```bash
-agent-browser --session gs25-native-auth --profile /absolute/private/profile --headed open http://127.0.0.1:PORT/start
+agent-browser --session gs25-native-auth --profile /absolute/private/profile --headed open "$GS25_START_URL"
 ```
 
 CLI 결과에 GS 티켓 URL이 포함될 수 있으므로 stdout/stderr를 비공개로 캡처해 URL query를 출력하지 않는다. 사용자 화면을 확인할 때도 callback URL·회원정보가 도구 로그에 노출되지 않게 한다.
@@ -166,7 +168,7 @@ launchctl kill SIGTERM gui/$(id -u)/page.aka.daiso-dtryx
 # 아래 설치·검증을 마칠 때까지 kickstart하지 않는다.
 ```
 
-[디트릭스 LaunchAgent 종료 유예](dtryx-relay.md#launchagent-종료-유예)를 적용한 버전에서는 loaded `ExitTimeOut`이 60초인지 확인하고 해당 프로세스의 `shutdown-drained`와 종료를 확인한다. 내부 drain은 최대 50초이며 Safari 창 회수를 보장하지 않는다. `shutdown-uncertain`, 완료 기록 누락 또는 강제 종료가 있으면 GS25 갱신과 세븐 창 정리 상태를 확인할 때까지 정상 종료로 기록하지 않는다. 비정상 종료 뒤 KeepAlive가 후속 프로세스를 띄울 수 있으므로 기존 PID의 종료만으로 세션 파일을 교체하지 않는다. 새 중계도 없는 상태를 확인한 뒤에만 다음 단계로 간다.
+[디트릭스 LaunchAgent 종료 유예](https://github.com/hmmhmmhm/daiso-mcp/blob/main/docs/dtryx-relay.md#launchagent-종료-유예)를 적용한 버전에서는 loaded `ExitTimeOut`이 60초인지 확인하고 해당 프로세스의 `shutdown-drained`와 종료를 확인한다. 내부 drain은 최대 50초이며 Safari 창 회수를 보장하지 않는다. `shutdown-uncertain`, 완료 기록 누락 또는 강제 종료가 있으면 GS25 갱신과 세븐 창 정리 상태를 확인할 때까지 정상 종료로 기록하지 않는다. 비정상 종료 뒤 KeepAlive가 후속 프로세스를 띄울 수 있으므로 기존 PID의 종료만으로 세션 파일을 교체하지 않는다. 새 중계도 없는 상태를 확인한 뒤에만 다음 단계로 간다.
 
 3. 종료된 상태에서 비공개 백업 디렉터리(0700)에 변경할 runtime 파일·`dtryx.env`·기존 GS 세션을 백업한다. 환경/세션 백업도 0600으로 유지한다. `quota.json`과 상태 디렉터리를 삭제·교체하지 않는다.
 4. 세션을 목적 디렉터리의 **새 0600 임시 파일**로 쓴 뒤 `os.replace`/rename으로 `gs25-auth.json`에 교체한다. 내용은 세 필드만 저장한다. 그룹/다른 사용자 권한이 열린 파일은 중계가 거절한다.
@@ -201,7 +203,7 @@ daiso get /api/gs25/inventory --itemCode 8801094017200 --storeKeyword 강남 --l
 6. 자신이 시작한 로그인 브라우저와 가상기기만 종료한다. 당시 emulator-5560의 세션 전용 서비스 `page.aka.daiso-gs25-poc`를 bootout하고 `adb devices`에서 없어졌음을 확인했다. AVD·사용자 로그인 데이터를 삭제하지 않는다. 다른 기기·올리브영 브라우저를 종료하지 않는다. **종료 후 REST/MCP/CLI를 다시 성공시켜야** 가상기기 없는 조회로 완료 판정한다.
 7. 함께 사용하는 CU·Seven·Dtryx 및 OY를 소량 smoke한다. Seven `stockAvailable: false`, 수량 -1은 미확인이지 재고 0이 아니다. 당시 CU 200/available true, Seven 200/수량 미확인, Dtryx movies 200, OY 실제 재고 200을 확인했다.
 
-올리브영은 별도 서비스/브라우저다. 이번 점검에서 GS 브라우저 종료 **이전**부터 존재하던 OY 종료 실패·stale owner marker를 발견했다. 소유 guard PID, browser PID/PGID, 전용 crashpad 프로세스가 **모두 없다는 확인 후** marker를 백업하고 별도 OY 중계를 재기동해 복구했다. 추측으로 marker를 지우거나 다른 Chrome을 종료하지 않는다. [OY 운영 절차](oliveyoung-free-relay.md)와 소유권 코드를 먼저 확인한다.
+올리브영은 별도 서비스/브라우저다. 이번 점검에서 GS 브라우저 종료 **이전**부터 존재하던 OY 종료 실패·stale owner marker를 발견했다. 소유 guard PID, browser PID/PGID, 전용 crashpad 프로세스가 **모두 없다는 확인 후** marker를 백업하고 별도 OY 중계를 재기동해 복구했다. 추측으로 marker를 지우거나 다른 Chrome을 종료하지 않는다. [OY 운영 절차](https://github.com/hmmhmmhm/daiso-mcp/blob/main/docs/oliveyoung-free-relay.md)와 소유권 코드를 먼저 확인한다.
 
 ## 6. 다음 에이전트에게 남길 기록
 

@@ -10,6 +10,7 @@ import type { McpToolResponse, ToolRegistration } from '../../../core/types.js';
 import type { Product, ProductSearchResponse } from '../types.js';
 import { DAISOMALL_API, getImageUrl } from '../api.js';
 import { fetchDaisoJson } from '../client.js';
+import { requireProductSearchResult } from '../productSearchResponse.js';
 
 /** 도구 입력 인터페이스 */
 interface SearchProductsArgs {
@@ -26,7 +27,7 @@ export async function fetchProducts(
   query: string,
   page: number = 1,
   pageSize: number = 30,
-): Promise<{ products: Product[]; totalCount: number }> {
+): Promise<{ products: Product[]; totalCount: number | null }> {
   validatePagination(page, pageSize);
   const url = new URL(DAISOMALL_API.SEARCH_PRODUCTS);
   url.searchParams.set('searchTerm', query);
@@ -35,13 +36,9 @@ export async function fetchProducts(
 
   const data = await fetchDaisoJson<ProductSearchResponse>(url.toString());
 
-  // 결과가 없는 경우
-  if (!data.resultSet?.result?.[0]?.resultDocuments) {
-    return { products: [], totalCount: 0 };
-  }
-
-  const result = data.resultSet.result[0];
-  const totalCount = result.totalSize || 0;
+  const result = requireProductSearchResult(data);
+  const totalCount = Number.isSafeInteger(result.totalSize) && result.totalSize >= result.resultDocuments.length
+    ? result.totalSize : null;
 
   const products: Product[] = result.resultDocuments.map((doc) => ({
     id: doc.PD_NO,
@@ -77,6 +74,7 @@ async function searchProducts(args: SearchProductsArgs): Promise<McpToolResponse
     totalCount,
     count: products.length,
     products,
+    ...(totalCount === null ? { totalCountNote: '전체 검색 건수는 원본에서 확인하지 못했습니다.' } : {}),
     ...(!includeSoldOut
       ? {
           note: '현재 페이지에서 품절 상품을 제외했습니다. totalCount는 필터 전 전체 검색 건수입니다.',

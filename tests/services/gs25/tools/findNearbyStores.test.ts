@@ -47,7 +47,7 @@ describe('createFindNearbyStoresTool', () => {
 
   it('일반 전송 오류는 공개 검색으로 숨기지 않는다', async () => {
     mockFetch.mockRejectedValue(new Error('network failed'));
-    await expect(createFindNearbyStoresTool().handler({ keyword: '강남' })).rejects.toThrow('network failed');
+    await expect(createFindNearbyStoresTool().handler({ keyword: '강남' })).rejects.toThrow('GS25 원본 요청 또는 응답 처리에 실패했습니다.');
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 

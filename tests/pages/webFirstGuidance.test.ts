@@ -15,7 +15,6 @@ describe('무설치 경로 선택 회귀', () => {
       assets['discovery.html'],
       read('README.md'),
       read('docs/ai-instruction.md'),
-      read('skills/daiso-cli/SKILL.md'),
     ]) {
       const mcp = text.indexOf('1. 연결된 MCP 도구');
       const browser = text.indexOf('2. 실제 브라우저');

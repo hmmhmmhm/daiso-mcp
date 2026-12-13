@@ -3,7 +3,7 @@
 /**
  * daiso CLI 엔트리
  *
- * npx daiso 명령으로 원격 MCP 서버 정보를 확인하고 상태를 점검합니다.
+ * 로컬 CLI 명령과 선택형 stdio MCP 서버를 실행합니다.
  */
 
 import path from 'node:path';
@@ -41,6 +41,9 @@ import {
   handleSevenElevenCatalog,
 } from './cli/commands/convenience.js';
 import {
+  handleDtryxCinemas,
+  handleDtryxMovies,
+  handleDtryxSeats,
   handleCgvTheaters,
   handleCgvMovies,
   handleCgvTimetable,
@@ -52,8 +55,15 @@ import {
   handleMegaboxSeats,
 } from './cli/commands/cinema.js';
 
+import { handleOpinetAverage, handleOpinetLowest, handleOpinetAround, handleOpinetStation } from './cli/commands/opinet.js';
+
 export type { CliDeps } from './cli/types.js';
 export type { InteractiveCliDeps } from './cliInteractive.js';
+
+/** Quote a command argument for POSIX shells without interpreting its contents. */
+function quotePosixArgument(value: string): string {
+  return /^[A-Za-z0-9_./:-]+$/.test(value) ? value : `'${value.replace(/'/g, "'\\''")}'`;
+}
 
 function rejectTopLevelUnknownOptions(
   options: string[],
@@ -73,6 +83,23 @@ export async function runCli(argv: string[], deps?: Partial<CliDeps>): Promise<n
   const nonInteractive = argv.includes('--non-interactive');
   const normalizedArgv = argv.filter((arg) => arg !== '--non-interactive');
   const [command, ...options] = normalizedArgv;
+
+  if (command === 'mcp') {
+    if (options.length === 1 && options[0] === '--help') {
+      return printCommandHelp('mcp', resolvedDeps.writeOut, resolvedDeps.writeErr);
+    }
+    if (options.length > 0 && (options.length !== 1 || options[0] !== '--stdio')) {
+      resolvedDeps.writeErr('사용법: daiso mcp [--stdio]');
+      return 1;
+    }
+    try {
+      await resolvedDeps.startMcp();
+      return 0;
+    } catch {
+      resolvedDeps.writeErr('로컬 MCP 서버를 시작하지 못했습니다.');
+      return 1;
+    }
+  }
 
   if (!command) {
     if (!nonInteractive && resolvedDeps.isInteractiveTerminal()) {
@@ -109,7 +136,7 @@ export async function runCli(argv: string[], deps?: Partial<CliDeps>): Promise<n
     if (rejectTopLevelUnknownOptions(options, 'url', resolvedDeps)) {
       return 1;
     }
-    resolvedDeps.writeOut(DEFAULT_MCP_URL);
+    resolvedDeps.writeOut('로컬 MCP: daiso mcp --stdio (서버 URL 없음)');
     return 0;
   }
 
@@ -124,12 +151,14 @@ export async function runCli(argv: string[], deps?: Partial<CliDeps>): Promise<n
         return 1;
       }
 
-      const payload = (await response.json()) as { status?: string };
+      const payload = (await response.json()) as { status?: string; mode?: string; upstreamChecked?: boolean };
       resolvedDeps.writeOut(
         JSON.stringify(
           {
             status: payload.status ?? 'unknown',
-            endpoint: DEFAULT_MCP_URL,
+            ...(payload.mode === 'local'
+              ? { mode: 'local', upstreamChecked: false }
+              : { endpoint: DEFAULT_MCP_URL }),
             checkedAt: resolvedDeps.nowIso(),
           },
           null,
@@ -144,23 +173,23 @@ export async function runCli(argv: string[], deps?: Partial<CliDeps>): Promise<n
     }
   }
 
-  if (command === 'claude') {
-    if (rejectTopLevelUnknownOptions(options, 'claude', resolvedDeps)) {
+  if (command === 'claude' || command === 'codex') {
+    if (rejectTopLevelUnknownOptions(options, command, resolvedDeps)) {
       return 1;
     }
-    const cliArgs = ['mcp', 'add', 'daiso', DEFAULT_BASE_URL, '--transport', 'sse'];
+    const cliArgs = ['mcp', 'add', ...(command === 'claude' ? ['--transport', 'stdio'] : []), 'daiso-local', '--', resolvedDeps.mcpExecutable.node, resolvedDeps.mcpExecutable.entrypoint, 'mcp', '--stdio'];
 
     if (options.includes('--exec')) {
       try {
-        return await resolvedDeps.runCommand('claude', cliArgs);
+        return await resolvedDeps.runCommand(command, cliArgs);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        resolvedDeps.writeErr(`Claude CLI 실행 실패: ${message}`);
+        resolvedDeps.writeErr(`${command === 'claude' ? 'Claude' : 'Codex'} CLI 실행 실패: ${message}`);
         return 1;
       }
     }
 
-    resolvedDeps.writeOut(`claude ${cliArgs.join(' ')}`);
+    resolvedDeps.writeOut([command, ...cliArgs].map(quotePosixArgument).join(' '));
     return 0;
   }
 
@@ -178,9 +207,16 @@ export async function runCli(argv: string[], deps?: Partial<CliDeps>): Promise<n
   if (command === 'inventory') return await handleInventory(options, resolvedDeps);
   if (command === 'display-location') return await handleDisplayLocation(options, resolvedDeps);
   if (command === 'compare') return await handleCompareProducts(options, resolvedDeps);
+  if (command === 'opinet-average') return await handleOpinetAverage(options, resolvedDeps);
+  if (command === 'opinet-lowest') return await handleOpinetLowest(options, resolvedDeps);
+  if (command === 'opinet-around') return await handleOpinetAround(options, resolvedDeps);
+  if (command === 'opinet-station') return await handleOpinetStation(options, resolvedDeps);
   if (command === 'places') return await handlePlaces(options, resolvedDeps);
   if (command === 'cu-stores') return await handleCuStores(options, resolvedDeps);
   if (command === 'cu-inventory') return await handleCuInventory(options, resolvedDeps);
+  if (command === 'dtryx-cinemas') return await handleDtryxCinemas(options, resolvedDeps);
+  if (command === 'dtryx-movies') return await handleDtryxMovies(options, resolvedDeps);
+  if (command === 'dtryx-seats') return await handleDtryxSeats(options, resolvedDeps);
   if (command === 'cgv-theaters') return await handleCgvTheaters(options, resolvedDeps);
   if (command === 'cgv-movies') return await handleCgvMovies(options, resolvedDeps);
   if (command === 'cgv-timetable') return await handleCgvTimetable(options, resolvedDeps);

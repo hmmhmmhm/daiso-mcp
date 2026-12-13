@@ -9,6 +9,8 @@ export type FetchLike = typeof fetch;
 export type WriteFn = (message: string) => void;
 
 export interface CliDeps {
+  startMcp: () => Promise<void>;
+  mcpExecutable: { node: string; entrypoint: string };
   fetchImpl: FetchLike;
   writeOut: WriteFn;
   writeErr: WriteFn;

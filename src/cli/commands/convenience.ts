@@ -337,13 +337,13 @@ export async function handleGs25Inventory(options: string[], deps: CliDeps): Pro
   }
 
   const keyword = parsed.positionals[0];
-  if (!keyword) {
-    deps.writeErr('gs25-inventory 명령은 검색어가 필요합니다. 예: daiso gs25-inventory 오감자');
+  if (!keyword && !parsed.options.itemCode?.trim()) {
+    deps.writeErr('gs25-inventory 명령은 검색어 또는 --itemCode가 필요합니다. 예: daiso gs25-inventory 오감자');
     return 1;
   }
 
   const targetUrl = toUrl('/api/gs25/inventory');
-  targetUrl.searchParams.set('keyword', keyword);
+  if (keyword) targetUrl.searchParams.set('keyword', keyword);
   applyOptionsToQuery(targetUrl, toQueryOptions(parsed.options));
   return await requestAndPrintResponse(
     deps.fetchImpl,

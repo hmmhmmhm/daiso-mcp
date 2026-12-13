@@ -16,7 +16,8 @@ import { fetchDisplayLocation } from '../services/daiso/tools/getDisplayLocation
 import { fetchProductById } from '../services/daiso/tools/getPriceInfo.js';
 import { fetchStores } from '../services/daiso/tools/findStores.js';
 import { fetchProducts } from '../services/daiso/tools/searchProducts.js';
-import { type ApiContext, errorResponse, successResponse } from './response.js';
+import { ServiceError } from '../core/errors.js';
+import { type ApiContext, errorResponse, serviceErrorResponse, successResponse } from './response.js';
 
 export async function handleSearchProducts(c: ApiContext) {
   const query = c.req.query('q');
@@ -31,10 +32,14 @@ export async function handleSearchProducts(c: ApiContext) {
     validatePagination(page, pageSize);
     const { products, totalCount } = await fetchProducts(query, page, pageSize);
 
-    return successResponse(c, { products }, { total: totalCount, page, pageSize });
+    return successResponse(c, {
+      products,
+      ...(totalCount === null ? { totalCount: null, note: '전체 검색 건수는 원본에서 확인하지 못했습니다.' } : {}),
+    }, { ...(totalCount === null ? {} : { total: totalCount }), page, pageSize });
   } catch (error) {
     if (error instanceof DaisoValidationError)
       return errorResponse(c, 'INVALID_PARAMS', error.message);
+    if (error instanceof ServiceError) return serviceErrorResponse(c, error, 'search_products');
     const message = error instanceof Error ? error.message : '알 수 없는 오류가 발생했습니다.';
     return errorResponse(c, 'SEARCH_FAILED', message, 500);
   }
@@ -51,7 +56,7 @@ export async function handleGetProduct(c: ApiContext) {
     const product = await fetchProductById(productId);
 
     if (!product) {
-      return errorResponse(c, 'NOT_FOUND', '제품을 찾을 수 없습니다.', 404);
+      return errorResponse(c, 'NOT_FOUND', '검색 결과에서 요청한 제품 ID와 일치하는 상품을 찾지 못했습니다.', 404);
     }
 
     const result = {
@@ -67,6 +72,7 @@ export async function handleGetProduct(c: ApiContext) {
 
     return successResponse(c, result);
   } catch (error) {
+    if (error instanceof ServiceError) return serviceErrorResponse(c, error, 'get_product');
     const message = error instanceof Error ? error.message : '알 수 없는 오류가 발생했습니다.';
     return errorResponse(c, 'FETCH_FAILED', message, 500);
   }
@@ -160,6 +166,7 @@ export async function handleGetDisplayLocation(c: ApiContext) {
 
     return successResponse(c, result);
   } catch (error) {
+    if (error instanceof ServiceError) return serviceErrorResponse(c, error, 'display_location');
     const message = error instanceof Error ? error.message : '알 수 없는 오류가 발생했습니다.';
     return errorResponse(c, 'DISPLAY_LOCATION_FAILED', message, 500);
   }

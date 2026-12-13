@@ -38,6 +38,7 @@ interface CheckInventoryArgs extends ConvenienceTransportOptions {
   naverClientSecret?: string;
   zyteApiKey?: string;
   apiKey?: string;
+  gs25StockFetch?: typeof fetch;
 }
 
 async function checkInventory(args: CheckInventoryArgs): Promise<McpToolResponse> {
@@ -241,6 +242,7 @@ async function checkInventory(args: CheckInventoryArgs): Promise<McpToolResponse
             storeKeyword,
             geocodeUsed,
             filterRelaxed: selectedByStoreKeyword.filterRelaxed,
+            ...(unknownStockStoreCount > 0 ? { note: `수량 미확인 매장 ${unknownStockStoreCount}곳은 재고 합계에 포함되지 않습니다. 수량이 null이면 isSoldOut=false여도 재고 유무를 알 수 없습니다.` } : {}),
             location: {
               latitude: resolvedLatitude,
               longitude: resolvedLongitude,
@@ -273,7 +275,7 @@ export function createCheckInventoryTool(
   googleMapsApiKey?: string,
   zyteApiKey?: string,
   apiKey?: string,
-  geocodeOptions: GeocodeOptions & ConvenienceTransportOptions = {},
+  geocodeOptions: GeocodeOptions & ConvenienceTransportOptions & { gs25StockFetch?: typeof fetch } = {},
 ): ToolRegistration {
   return {
     name: 'gs25_check_inventory',

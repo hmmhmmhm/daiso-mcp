@@ -1,6 +1,7 @@
-import { fetchJson } from './http.js';
+import { fetchJson, HttpError } from './http.js';
 import { createGeocodeFetch } from './geocodeFetch.js';
 import { searchNaverLocalPlaces } from '../services/places/client.js';
+import { redactSecrets } from './redactSecrets.js';
 
 export interface GeocodeOptions {
   kakaoRestApiKey?: string;
@@ -158,11 +159,20 @@ export async function searchKakaoPlaces(
     endpoint.searchParams.set('radius', '20000');
     endpoint.searchParams.set('sort', 'distance');
   }
-  const body = await fetchJson<{ documents?: KakaoDocument[] }>(endpoint.toString(), {
-    fetchImpl: createGeocodeFetch(options.fetchImpl, options.timeout ?? options.timeoutMs ?? 10000),
-    headers: { Authorization: `KakaoAK ${key}` },
-    timeout: options.timeout ?? options.timeoutMs ?? 10000,
-  });
+  let body: { documents?: KakaoDocument[] };
+  try {
+    body = await fetchJson<{ documents?: KakaoDocument[] }>(endpoint.toString(), {
+      fetchImpl: createGeocodeFetch(options.fetchImpl, options.timeout ?? options.timeoutMs ?? 10000),
+      headers: { Authorization: `KakaoAK ${key}` },
+      timeout: options.timeout ?? options.timeoutMs ?? 10000,
+    });
+  } catch (error) {
+    if (error instanceof HttpError)
+      throw new HttpError(error.status, redactSecrets(error.statusText, [key]), redactSecrets(error.bodyText, [key]));
+    if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError'))
+      throw new DOMException(redactSecrets(error.message, [key]), error.name);
+    throw new Error(redactSecrets(error instanceof Error ? error.message : String(error), [key]));
+  }
   return Array.isArray(body.documents) ? body.documents.filter(validKakaoDocument) : [];
 }
 export async function geocodeLocation(

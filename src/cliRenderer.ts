@@ -51,12 +51,14 @@ function detectName(item: Record<string, unknown>): string {
   const keys = [
     'name',
     'productName',
+    'productCode',
     'goodsNm',
     'goodsName',
     'itemName',
     'searchItemName',
     'storeName',
     'theaterName',
+    'cinemaName',
     'movieName',
   ];
   for (const key of keys) {
@@ -91,9 +93,11 @@ function formatCollection(title: string, items: unknown): string[] {
       entry.pluCd ??
       entry.goodsNumber ??
       entry.productNo ??
+      entry.stationId ??
       entry.storeCode ??
       entry.bizNo ??
       entry.theaterId ??
+      entry.cinemaCode ??
       entry.movieId ??
       entry.link;
     const price =
@@ -108,19 +112,26 @@ function formatCollection(title: string, items: unknown): string[] {
     if (id !== undefined) {
       detail += ` [${toText(id)}]`;
     }
-    if (price !== undefined) {
+    if (entry.price === null && (title === '유가 목록' || title === '주유소 목록' || title === '주유소')) {
+      detail += ' / 가격 확인 불가';
+    } else if (price !== undefined) {
       detail += ` / ${toText(price)}${entry.currency === 'JPY' ? ' JPY' : '원'}`;
     }
 
     const detailParts = [
+      entry.startTime !== undefined ? `시작 ${toText(entry.startTime)}` : undefined,
+      entry.remainingSeats === null ? '잔여 좌석 확인 불가' : entry.remainingSeats !== undefined ? `잔여 좌석 ${toText(entry.remainingSeats)}` : undefined,
       entry.brand,
       entry.hours,
       entry.address ?? entry.storeAddress,
       entry.distance !== undefined ? `${toText(entry.distance)}km` : undefined,
       entry.distanceKm !== undefined ? `${toText(entry.distanceKm)}km` : undefined,
+      entry.distanceMeters !== undefined && entry.distanceMeters !== null ? `${toText(entry.distanceMeters)}m` : undefined,
+      entry.tradeDate ? `기준일 ${toText(entry.tradeDate)}` : undefined,
       entry.distanceM !== undefined ? `${toText(entry.distanceM)}m` : undefined,
       entry.quantity !== undefined ? `수량 ${inventoryText(entry.quantity)}` : undefined,
       entry.stock !== undefined ? `수량 ${inventoryText(entry.stock)}` : undefined,
+      entry.stockQuantity !== undefined ? `수량 ${inventoryText(entry.stockQuantity)}` : undefined,
       entry.realStockQuantity !== undefined ? `수량 ${inventoryText(entry.realStockQuantity)}` : undefined,
       entry.bizQty !== undefined ? `수량 ${inventoryText(entry.bizQty)}` : undefined,
       entry.remainQuantity !== undefined ? `수량 ${inventoryText(entry.remainQuantity)}` : undefined,
@@ -167,7 +178,8 @@ function formatNestedInventory(data: Record<string, unknown>): string[] {
 }
 
 function formatDisplayLocation(data: Record<string, unknown>): string[] {
-  const lines = [`진열 위치: ${data.hasLocation === true ? '있음' : '없음'}`];
+  const state = data.hasLocation === true ? '있음' : data.hasLocation === false ? '없음' : '확인 불가';
+  const lines = [`진열 위치: ${state}`];
   if (!Array.isArray(data.locations) || data.locations.length === 0) {
     return lines;
   }
@@ -218,7 +230,9 @@ function formatInventory(data: Record<string, unknown>): string[] {
   if (isRecord(storeInventory)) {
     const total = storeInventory.totalStores;
     const inStock = storeInventory.inStockCount;
-    lines.push(`매장 재고: 재고보유 ${toText(inStock)} / 전체 ${toText(total)}`);
+    const shown = Array.isArray(storeInventory.stores) ? storeInventory.stores.length : undefined;
+    lines.push(`검색 매장: ${toText(total)}곳`);
+    lines.push(`현재 페이지: 조회 ${toText(shown)}곳 / 재고보유 ${toText(inStock)}곳 / 수량 미확인 ${toText(storeInventory.unknownStockCount)}곳`);
     lines.push(...formatCollection('매장 목록', storeInventory.stores));
   }
 
@@ -259,8 +273,13 @@ export function renderApiEnvelope(command: string, url: URL, payload: unknown): 
 
   const partialCompare = command === 'compare' && isRecord(envelope.data) &&
     Array.isArray(envelope.data.errors) && envelope.data.errors.length > 0;
+  const sevenData = command === 'seveneleven-inventory' && isRecord(envelope.data) ? envelope.data : undefined;
+  const sevenStores = sevenData && isRecord(sevenData.inventory) ? sevenData.inventory.stores : undefined;
+  const partialSeven = sevenData && (sevenData.stockAvailable === false || isRecord(sevenData.stockError) ||
+    (Array.isArray(sevenStores) && sevenStores.some((store) => isRecord(store) &&
+      (store.stockQuantity === null || (typeof store.stockQuantity === 'number' && store.stockQuantity < 0)))));
   const lines: string[] = [
-    `${partialCompare ? '일부 서비스 조회 실패' : '요청 성공'}: ${url.pathname}`,
+    `${partialCompare ? '일부 서비스 조회 실패' : partialSeven ? '재고 일부 또는 전체 미확인' : '요청 성공'}: ${url.pathname}`,
   ];
   lines.push(...formatMeta(envelope.meta));
 
@@ -294,15 +313,34 @@ export function renderApiEnvelope(command: string, url: URL, payload: unknown): 
     );
   } else if (command.endsWith('-inventory')) {
     lines.push(...formatNestedInventory(data));
+    if (command === 'gs25-inventory' && typeof data.note === 'string') lines.push(`안내: ${data.note}`);
+    if (command === 'seveneleven-inventory') {
+      if (typeof data.note === 'string') lines.push(`안내: ${data.note}`);
+      if (isRecord(data.stockError) && typeof data.stockError.message === 'string')
+        lines.push(`재고 조회 오류: ${data.stockError.message}`);
+    }
   } else {
+    if (command === 'products' && data.totalCount === null && typeof data.note === 'string') lines.push(`안내: ${data.note}`);
+    lines.push(...formatCollection('유가 목록', data.prices));
+    lines.push(...formatCollection('주유소 목록', data.stations));
+    if (isRecord(data.station)) {
+      lines.push(...formatCollection('주유소', [data.station]));
+      lines.push(...formatCollection('유가 목록', data.station.prices));
+    } else if (command === 'opinet-station' && data.station === null) {
+      lines.push('해당 주유소 정보를 찾지 못했습니다.');
+    }
     lines.push(...formatCollection('제품 목록', data.products));
     lines.push(...formatCollection('매장 목록', data.stores));
     lines.push(...formatCollection('극장 목록', data.theaters));
+    lines.push(...formatCollection('극장 목록', data.cinemas));
     lines.push(...formatCollection('장소 목록', data.places));
     lines.push(...formatCollection('영화 목록', data.movies));
     lines.push(...formatCollection('시간표', data.timetable));
     lines.push(...formatCollection('좌석 목록', data.seats));
     lines.push(...formatCollection('상영 목록', data.showtimes));
+    if (Array.isArray(data.failedCinemas) && data.failedCinemas.length > 0) {
+      lines.push(`일부 극장 조회 실패: ${data.failedCinemas.map(toText).join(', ')}`);
+    }
 
     if (lines.length <= 2) {
       const summaryEntries = Object.entries(data)

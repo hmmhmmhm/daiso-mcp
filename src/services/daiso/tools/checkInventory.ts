@@ -91,8 +91,9 @@ export async function fetchStoreInventory(
       }),
     });
 
-    if (storeSearch.success === false) throw new Error('다이소 매장 검색에 실패했습니다.');
-    const allStores = storeSearch.data || [];
+    if (!storeSearch || storeSearch.success === false) throw new Error('다이소 매장 검색에 실패했습니다.');
+    if (!Array.isArray(storeSearch.data)) throw new Error('다이소 매장 검색 결과를 확인하지 못했습니다.');
+    const allStores = storeSearch.data;
     if (allStores.length === 0) {
       if (searchKeyword === searchKeywords[searchKeywords.length - 1]) {
         return { stores: [], totalCount: 0 };

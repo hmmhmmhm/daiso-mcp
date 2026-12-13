@@ -66,7 +66,7 @@ describe('fetchProducts', () => {
 
   it('결과가 없는 경우 빈 배열을 반환한다', async () => {
     mockFetch.mockResolvedValue(
-      new Response(JSON.stringify({ resultSet: { result: [{}] } }))
+      new Response(JSON.stringify({ resultSet: { result: [{ totalSize: 0, resultDocuments: [] }] } }))
     );
 
     const result = await fetchProducts('없는상품');
@@ -126,7 +126,7 @@ describe('fetchProducts', () => {
     expect(result.products[0].brand).toBeUndefined();
   });
 
-  it('totalSize가 없는 경우 0을 사용한다', async () => {
+  it('totalSize가 없는 경우 전체 건수를 미확인으로 표시한다', async () => {
     mockFetch.mockResolvedValue(
       new Response(JSON.stringify({
         resultSet: {
@@ -139,7 +139,7 @@ describe('fetchProducts', () => {
 
     const result = await fetchProducts('테스트');
 
-    expect(result.totalCount).toBe(0);
+    expect(result.totalCount).toBeNull();
   });
 
   it('PDNM과 EXH_PD_NM 모두 없으면 빈 문자열을 사용한다', async () => {

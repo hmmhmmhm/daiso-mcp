@@ -36,6 +36,7 @@ interface RequestOptions extends ConvenienceTransportOptions {
   naverClientSecret?: string;
   zyteApiKey?: string;
   apiKey?: string;
+  gs25StockFetch?: typeof fetch;
 }
 
 interface FetchGs25StoresParams {
@@ -108,19 +109,6 @@ function normalizeGs25WebStore(raw: Gs25WebLocationStore): Gs25Store {
   };
 }
 
-function buildCacheKey(
-  params: Required<Pick<FetchGs25StoresParams, 'serviceCode' | 'keyword' | 'storeCode'>> &
-    Pick<FetchGs25StoresParams, 'latitude' | 'longitude' | 'itemCode'>,
-): string {
-  return [
-    params.serviceCode,
-    params.itemCode?.trim() || params.keyword,
-    params.storeCode,
-    typeof params.latitude === 'number' ? params.latitude : '',
-    typeof params.longitude === 'number' ? params.longitude : '',
-  ].join(':');
-}
-
 export async function geocodeGs25Address(address: string, options: RequestOptions = {}) {
   const location = await geocodeLocation(address, options);
   return location ? { latitude: location.latitude, longitude: location.longitude } : null;
@@ -168,26 +156,6 @@ export async function fetchGs25Stores(
   } = params;
   const { timeout = 20000 } = options;
 
-  const cacheKey = buildCacheKey({
-    serviceCode,
-    keyword: itemCode.trim() || keyword.trim(),
-    storeCode: storeCode.trim(),
-    itemCode: itemCode.trim(),
-    latitude,
-    longitude,
-  });
-
-  if (useCache && !options.bypassCache && !hasConvenienceRelay(options)) {
-    const cached = gs25StoresCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
-      return {
-        totalCount: cached.stores.length,
-        stores: cached.stores,
-        cacheHit: true,
-      };
-    }
-  }
-
   const endpoint = new URL(GS25_API.STORE_STOCK_PATH, GS25_API.BFF_BASE_URL);
   endpoint.searchParams.set('serviceCode', serviceCode);
   endpoint.searchParams.set('realTimeStockYn', realTimeStockYn);
@@ -226,6 +194,17 @@ export async function fetchGs25Stores(
     endpoint.searchParams.set('isGs25DlvyStoreSelected', 'N');
   }
 
+  // Authenticated results must not outlive a session or cross credentials.
+  const canUseCache = useCache && !options.bypassCache && !hasConvenienceRelay(options) &&
+    !options.gs25StockFetch && !options.apiKey?.trim();
+  const cacheKey = endpoint.toString();
+  if (canUseCache) {
+    const cached = gs25StoresCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return { totalCount: cached.stores.length, stores: cached.stores, cacheHit: true };
+    }
+  }
+
   const body = await fetchGs25StoreStockResponse(
     endpoint.toString(),
     {
@@ -241,7 +220,7 @@ export async function fetchGs25Stores(
     .map(normalizeStore)
     .filter((store) => store.storeCode.length > 0);
 
-  if (useCache && !options.bypassCache && !hasConvenienceRelay(options)) {
+  if (canUseCache) {
     gs25StoresCache.set(cacheKey, {
       stores,
       expiresAt: Date.now() + GS25_STORES_CACHE_TTL_MS,

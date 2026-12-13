@@ -29,6 +29,7 @@ function createDeps() {
       },
       getVersion: () => '9.9.9',
       nowIso: () => '2026-03-07T00:00:00.000Z',
+      mcpExecutable: { node: '/opt/node 24/bin/node', entrypoint: "/tmp/user's project/dist/bin.js" },
       runCommand: vi.fn<(command: string, args: string[]) => Promise<number>>(),
       isInteractiveTerminal: () => false,
       runInteractive: vi.fn<(deps: { fetchImpl: typeof fetch }) => Promise<number>>(),
@@ -86,8 +87,8 @@ describe('CLI', () => {
     expect(text).toContain('정보가 부족할 때');
     expect(text).toContain('제품명을 먼저 검색해 productId를 확인');
     expect(text).toContain('매장을 먼저 검색해 storeName 또는 storeCode를 확인');
-    expect(text).toContain('npx daiso products');
-    expect(text).toContain('npx daiso inventory');
+    expect(text).toContain('daiso products');
+    expect(text).toContain('daiso inventory');
   });
 
   it('help <command>는 상세 도움말을 출력한다', async () => {
@@ -124,7 +125,7 @@ describe('CLI', () => {
     const exitCode = await runCli(['url'], deps);
 
     expect(exitCode).toBe(0);
-    expect(output).toEqual(['https://mcp.aka.page/mcp']);
+    expect(output).toEqual(['로컬 MCP: daiso mcp --stdio (서버 URL 없음)']);
   });
 
   it('get 명령은 임의 API를 호출한다', async () => {
@@ -141,7 +142,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/daiso/products?q=%EC%88%98%EB%82%A9%EB%B0%95%EC%8A%A4',
+      'https://daiso.local.invalid/api/daiso/products?q=%EC%88%98%EB%82%A9%EB%B0%95%EC%8A%A4',
     );
     expect(output.join('\n')).toContain('요청 성공');
     expect(output.join('\n')).toContain('원본 JSON은 --json 옵션으로 확인하세요.');
@@ -162,7 +163,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/daiso/products?q=%EC%88%98%EB%82%A9%EB%B0%95%EC%8A%A4',
+      'https://daiso.local.invalid/api/daiso/products?q=%EC%88%98%EB%82%A9%EB%B0%95%EC%8A%A4',
     );
     expect(output[0]).toContain('"success": true');
   });
@@ -247,7 +248,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/daiso/products?q=%EC%88%98%EB%82%A9%EB%B0%95%EC%8A%A4&page=2&pageSize=10',
+      'https://daiso.local.invalid/api/daiso/products?q=%EC%88%98%EB%82%A9%EB%B0%95%EC%8A%A4&page=2&pageSize=10',
     );
     expect(output.join('\n')).toContain('제품 목록: 1건');
   });
@@ -267,7 +268,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/daiso/products?q=%EC%88%98%EB%82%A9%EB%B0%95%EC%8A%A4&page=1',
+      'https://daiso.local.invalid/api/daiso/products?q=%EC%88%98%EB%82%A9%EB%B0%95%EC%8A%A4&page=1',
     );
   });
 
@@ -282,7 +283,7 @@ describe('CLI', () => {
     const exitCode = await runCli(['product', '1034604'], deps);
 
     expect(exitCode).toBe(0);
-    expect(fetchImpl).toHaveBeenCalledWith('https://mcp.aka.page/api/daiso/products/1034604');
+    expect(fetchImpl).toHaveBeenCalledWith('https://daiso.local.invalid/api/daiso/products/1034604');
   });
 
   it('stores 명령은 keyword 없이도 sido로 호출할 수 있다', async () => {
@@ -297,7 +298,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/daiso/stores?sido=%EC%84%9C%EC%9A%B8&gugun=%EA%B0%95%EB%82%A8%EA%B5%AC',
+      'https://daiso.local.invalid/api/daiso/stores?sido=%EC%84%9C%EC%9A%B8&gugun=%EA%B0%95%EB%82%A8%EA%B5%AC',
     );
   });
 
@@ -332,11 +333,11 @@ describe('CLI', () => {
     expect(exitCode).toBe(0);
     expect(deps.fetchImpl).toHaveBeenNthCalledWith(
       1,
-      'https://mcp.aka.page/api/daiso/stores?keyword=%EC%95%88%EC%82%B0+%EC%A4%91%EC%95%99%EC%97%AD',
+      'https://daiso.local.invalid/api/daiso/stores?keyword=%EC%95%88%EC%82%B0+%EC%A4%91%EC%95%99%EC%97%AD',
     );
     expect(deps.fetchImpl).toHaveBeenNthCalledWith(
       2,
-      'https://mcp.aka.page/api/daiso/stores?keyword=%EC%95%88%EC%82%B0%EC%A4%91%EC%95%99%EC%97%AD',
+      'https://daiso.local.invalid/api/daiso/stores?keyword=%EC%95%88%EC%82%B0%EC%A4%91%EC%95%99%EC%97%AD',
     );
     expect(output.join('\n')).toContain(
       '입력 키워드 "안산 중앙역" 대신 "안산중앙역"로 매장을 찾았습니다.',
@@ -378,7 +379,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/daiso/inventory?productId=1034604&keyword=%EA%B0%95%EB%82%A8%EC%97%AD',
+      'https://daiso.local.invalid/api/daiso/inventory?productId=1034604&keyword=%EA%B0%95%EB%82%A8%EC%97%AD',
     );
   });
 
@@ -394,7 +395,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/daiso/display-location?productId=1034604&storeCode=04515',
+      'https://daiso.local.invalid/api/daiso/display-location?productId=1034604&storeCode=04515',
     );
   });
 
@@ -481,7 +482,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/cu/stores?limit=5&keyword=%EA%B0%95%EB%82%A8',
+      'https://daiso.local.invalid/api/cu/stores?limit=5&keyword=%EA%B0%95%EB%82%A8',
     );
   });
 
@@ -497,7 +498,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/cu/inventory?keyword=%EA%B3%BC%EC%9E%90&storeKeyword=%EA%B0%95%EB%82%A8',
+      'https://daiso.local.invalid/api/cu/inventory?keyword=%EA%B3%BC%EC%9E%90&storeKeyword=%EA%B0%95%EB%82%A8',
     );
   });
 
@@ -522,7 +523,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/places/search?location=%EA%B0%95%EB%82%A8%EC%97%AD&category=cafe&limit=5',
+      'https://daiso.local.invalid/api/places/search?location=%EA%B0%95%EB%82%A8%EC%97%AD&category=cafe&limit=5',
     );
   });
 
@@ -547,7 +548,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/compare/products?keyword=%EC%BD%9C%EB%9D%BC&limit=3',
+      'https://daiso.local.invalid/api/compare/products?keyword=%EC%BD%9C%EB%9D%BC&limit=3',
     );
   });
 
@@ -572,7 +573,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/cgv/theaters?limit=5&keyword=%EA%B0%95%EB%82%A8',
+      'https://daiso.local.invalid/api/cgv/theaters?limit=5&keyword=%EA%B0%95%EB%82%A8',
     );
   });
 
@@ -591,7 +592,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/cgv/movies?playDate=20260307&theaterCode=0056',
+      'https://daiso.local.invalid/api/cgv/movies?playDate=20260307&theaterCode=0056',
     );
   });
 
@@ -610,7 +611,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/cgv/timetable?playDate=20260307&movieCode=200001&keyword=%EA%B0%95%EB%82%A8',
+      'https://daiso.local.invalid/api/cgv/timetable?playDate=20260307&movieCode=200001&keyword=%EA%B0%95%EB%82%A8',
     );
   });
 
@@ -631,7 +632,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/lottecinema/theaters?lat=37.3154&lng=126.8388&limit=5',
+      'https://daiso.local.invalid/api/lottecinema/theaters?lat=37.3154&lng=126.8388&limit=5',
     );
   });
 
@@ -649,7 +650,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/lottecinema/theaters?limit=5&keyword=%EC%9E%A0%EC%8B%A4',
+      'https://daiso.local.invalid/api/lottecinema/theaters?limit=5&keyword=%EC%9E%A0%EC%8B%A4',
     );
   });
 
@@ -670,7 +671,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/megabox/theaters?lat=37.5125&lng=127.0589&limit=5',
+      'https://daiso.local.invalid/api/megabox/theaters?lat=37.5125&lng=127.0589&limit=5',
     );
   });
 
@@ -688,7 +689,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/megabox/theaters?limit=5&keyword=%EA%B0%95%EB%82%A8',
+      'https://daiso.local.invalid/api/megabox/theaters?limit=5&keyword=%EA%B0%95%EB%82%A8',
     );
   });
 
@@ -709,7 +710,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/megabox/movies?playDate=20260310&theaterId=1372',
+      'https://daiso.local.invalid/api/megabox/movies?playDate=20260310&theaterId=1372',
     );
   });
 
@@ -730,7 +731,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/megabox/seats?playDate=20260310&theaterId=1372&movieId=23816',
+      'https://daiso.local.invalid/api/megabox/seats?playDate=20260310&theaterId=1372&movieId=23816',
     );
   });
 
@@ -753,7 +754,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/lottecinema/movies?playDate=20260310&theaterId=3012',
+      'https://daiso.local.invalid/api/lottecinema/movies?playDate=20260310&theaterId=3012',
     );
   });
 
@@ -773,7 +774,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/lottecinema/movies?playDate=20260310&keyword=%EC%9E%A0%EC%8B%A4',
+      'https://daiso.local.invalid/api/lottecinema/movies?playDate=20260310&keyword=%EC%9E%A0%EC%8B%A4',
     );
   });
 
@@ -802,7 +803,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/lottecinema/seats?playDate=20260310&theaterId=3012&movieId=23816&limit=10',
+      'https://daiso.local.invalid/api/lottecinema/seats?playDate=20260310&theaterId=3012&movieId=23816&limit=10',
     );
   });
 
@@ -821,7 +822,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/lottecinema/seats?movieId=23816&limit=10&keyword=%EC%9E%A0%EC%8B%A4',
+      'https://daiso.local.invalid/api/lottecinema/seats?movieId=23816&limit=10&keyword=%EC%9E%A0%EC%8B%A4',
     );
   });
 
@@ -840,7 +841,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/emart24/stores?service24h=true&limit=5&keyword=%EA%B0%95%EB%82%A8',
+      'https://daiso.local.invalid/api/emart24/stores?service24h=true&limit=5&keyword=%EA%B0%95%EB%82%A8',
     );
   });
 
@@ -859,7 +860,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/emart24/products?keyword=%EB%91%90%EB%B0%94%EC%9D%B4&page=2&pageSize=20',
+      'https://daiso.local.invalid/api/emart24/products?keyword=%EB%91%90%EB%B0%94%EC%9D%B4&page=2&pageSize=20',
     );
   });
 
@@ -887,7 +888,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/emart24/inventory?pluCd=8800244010504&bizNoArr=28339%2C05015',
+      'https://daiso.local.invalid/api/emart24/inventory?pluCd=8800244010504&bizNoArr=28339%2C05015',
     );
   });
 
@@ -930,7 +931,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/gs25/stores?limit=5&keyword=%EA%B0%95%EB%82%A8',
+      'https://daiso.local.invalid/api/gs25/stores?limit=5&keyword=%EA%B0%95%EB%82%A8',
     );
   });
 
@@ -946,7 +947,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/gs25/products?keyword=%EC%98%A4%EA%B0%90%EC%9E%90&limit=10',
+      'https://daiso.local.invalid/api/gs25/products?keyword=%EC%98%A4%EA%B0%90%EC%9E%90&limit=10',
     );
   });
 
@@ -962,7 +963,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/gs25/inventory?keyword=%EC%98%A4%EA%B0%90%EC%9E%90&storeKeyword=%EA%B0%95%EB%82%A8',
+      'https://daiso.local.invalid/api/gs25/inventory?keyword=%EC%98%A4%EA%B0%90%EC%9E%90&storeKeyword=%EA%B0%95%EB%82%A8',
     );
   });
 
@@ -1009,7 +1010,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/seveneleven/products?size=20&query=%EC%82%BC%EA%B0%81%EA%B9%80%EB%B0%A5',
+      'https://daiso.local.invalid/api/seveneleven/products?size=20&query=%EC%82%BC%EA%B0%81%EA%B9%80%EB%B0%A5',
     );
   });
 
@@ -1025,7 +1026,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/seveneleven/products?query=%EC%82%BC%EA%B0%81%EA%B9%80%EB%B0%A5',
+      'https://daiso.local.invalid/api/seveneleven/products?query=%EC%82%BC%EA%B0%81%EA%B9%80%EB%B0%A5',
     );
   });
 
@@ -1041,7 +1042,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/seveneleven/stores?limit=10&keyword=%EC%95%88%EC%82%B0+%EC%A4%91%EC%95%99%EC%97%AD',
+      'https://daiso.local.invalid/api/seveneleven/stores?limit=10&keyword=%EC%95%88%EC%82%B0+%EC%A4%91%EC%95%99%EC%97%AD',
     );
   });
 
@@ -1057,7 +1058,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/seveneleven/stores?keyword=%EC%95%88%EC%82%B0+%EC%A4%91%EC%95%99%EC%97%AD',
+      'https://daiso.local.invalid/api/seveneleven/stores?keyword=%EC%95%88%EC%82%B0+%EC%A4%91%EC%95%99%EC%97%AD',
     );
   });
 
@@ -1076,7 +1077,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/seveneleven/inventory?storeKeyword=%EC%95%88%EC%82%B0+%EC%A4%91%EC%95%99%EC%97%AD&storeLimit=10&keyword=%ED%95%AB%EC%8B%9D%EC%8A%A4',
+      'https://daiso.local.invalid/api/seveneleven/inventory?storeKeyword=%EC%95%88%EC%82%B0+%EC%A4%91%EC%95%99%EC%97%AD&storeLimit=10&keyword=%ED%95%AB%EC%8B%9D%EC%8A%A4',
     );
   });
 
@@ -1092,7 +1093,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/seveneleven/popwords?label=home',
+      'https://daiso.local.invalid/api/seveneleven/popwords?label=home',
     );
   });
 
@@ -1119,7 +1120,7 @@ describe('CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(fetchImpl).toHaveBeenCalledWith(
-      'https://mcp.aka.page/api/seveneleven/catalog?includeIssues=true&includeExhibition=true&limit=10',
+      'https://daiso.local.invalid/api/seveneleven/catalog?includeIssues=true&includeExhibition=true&limit=10',
     );
   });
 
@@ -1274,7 +1275,7 @@ describe('CLI', () => {
     const exitCode = await runCli(['claude'], deps);
 
     expect(exitCode).toBe(0);
-    expect(output).toEqual(['claude mcp add daiso https://mcp.aka.page --transport sse']);
+    expect(output).toEqual(["claude mcp add --transport stdio daiso-local -- '/opt/node 24/bin/node' '/tmp/user'\\''s project/dist/bin.js' mcp --stdio"]);
   });
 
   it('claude --exec 명령은 실제 실행 함수를 호출한다', async () => {
@@ -1288,10 +1289,14 @@ describe('CLI', () => {
     expect(deps.runCommand).toHaveBeenCalledWith('claude', [
       'mcp',
       'add',
-      'daiso',
-      'https://mcp.aka.page',
       '--transport',
-      'sse',
+      'stdio',
+      'daiso-local',
+      '--',
+      '/opt/node 24/bin/node',
+      "/tmp/user's project/dist/bin.js",
+      'mcp',
+      '--stdio',
     ]);
   });
 

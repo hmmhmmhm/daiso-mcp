@@ -4,15 +4,14 @@
 
 import { buildDaisoStoreKeywordVariants, parseStores } from '../utils/cliInteractiveHelpers.js';
 import type { FetchLike, InteractiveStore } from './interactiveTypes.js';
-
-const BASE_URL = 'https://mcp.aka.page';
+import { DEFAULT_BASE_URL } from './constants.js';
 
 export async function fetchEnvelope(
   fetchImpl: FetchLike,
   path: string,
   query: Record<string, string> = {},
 ): Promise<unknown> {
-  const url = new URL(path, BASE_URL);
+  const url = new URL(path, DEFAULT_BASE_URL);
   for (const [key, value] of Object.entries(query)) {
     url.searchParams.set(key, value);
   }

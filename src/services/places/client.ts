@@ -1,3 +1,4 @@
+import { readTextSafely, redactSecrets } from '../../utils/redactSecrets.js';
 import type { PlaceCategory, PlacesSearchResult, NearbyPlace } from './types.js';
 
 interface NaverLocalItem {
@@ -165,29 +166,36 @@ export async function searchNaverLocalPlaces(
   url.searchParams.set('sort', args.sort ?? 'random');
 
   const fetchImpl = args.fetchImpl ?? fetch;
-  const response = await fetchImpl(url.toString(), {
-    headers: {
-      'X-Naver-Client-Id': naverClientId,
-      'X-Naver-Client-Secret': naverClientSecret,
-    },
-    signal: AbortSignal.timeout(args.timeoutMs ?? 10000),
-  });
+  let response: Response;
+  try {
+    response = await fetchImpl(url.toString(), {
+      headers: {
+        'X-Naver-Client-Id': naverClientId,
+        'X-Naver-Client-Secret': naverClientSecret,
+      },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(args.timeoutMs ?? 10000),
+    });
+  } catch (error) {
+    throw new Error(redactSecrets(error instanceof Error ? error.message : String(error), [naverClientId, naverClientSecret]));
+  }
 
-  const bodyText = await response.text();
+  const bodyText = await readTextSafely(response, [naverClientId, naverClientSecret]);
+  const safeError = (message: string) => redactSecrets(message, [naverClientId, naverClientSecret]);
   let parsed: NaverLocalResponse;
   try {
     parsed = JSON.parse(bodyText) as NaverLocalResponse;
   } catch {
     if (!response.ok)
       throw new Error(
-        `places API 호출 실패: HTTP ${response.status} ${bodyText || `HTTP ${response.status}`}`,
+        `places API 호출 실패: HTTP ${response.status} ${safeError(bodyText) || `HTTP ${response.status}`}`,
       );
     throw new Error('places API 응답이 올바른 JSON이 아닙니다.');
   }
 
   if (!response.ok) {
     const message = parsed?.errorMessage || bodyText;
-    throw new Error(`네이버 지역 검색 실패: ${message}`);
+    throw new Error(`네이버 지역 검색 실패: ${safeError(message)}`);
   }
 
   if (!parsed || parsed.errorMessage || !Array.isArray(parsed.items))

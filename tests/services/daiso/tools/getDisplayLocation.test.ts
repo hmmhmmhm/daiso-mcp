@@ -50,19 +50,9 @@ describe('fetchDisplayLocation', () => {
     });
   });
 
-  it('success가 false인 경우 hasLocation:false 및 빈 locations 배열 반환', async () => {
-    const mockResponse = {
-      success: false,
-      message: '조회 실패',
-    };
-
-    mockDisplayLocationResponse(mockResponse);
-
-    const result = await fetchDisplayLocation('12345', '04515');
-
-    expect(result.hasLocation).toBe(false);
-    expect(result.locations).toEqual([]);
-    expect(result.message).toBe('조회 실패');
+  it('success:false는 위치 없음이 아니라 미확인 오류를 반환한다', async () => {
+    mockDisplayLocationResponse({ success: false, message: '조회 실패' });
+    await expect(fetchDisplayLocation('12345', '04515')).rejects.toMatchObject({ code: 'DAISO_DISPLAY_LOCATION_UNCONFIRMED', status: 502 });
   });
 
   it('data가 빈 배열인 경우 hasLocation:false 및 빈 locations 배열 반환', async () => {
@@ -158,13 +148,9 @@ describe('fetchDisplayLocation', () => {
     expect(result.locations[2].zoneNo).toBe('45');
   });
 
-  it('success:false 응답에서 message가 없으면 null을 반환', async () => {
+  it('success:false에 message가 없어도 미확인 오류를 반환한다', async () => {
     mockDisplayLocationResponse({ success: false });
-
-    const result = await fetchDisplayLocation('12345', '04515');
-
-    expect(result.hasLocation).toBe(false);
-    expect(result.message).toBeNull();
+    await expect(fetchDisplayLocation('12345', '04515')).rejects.toMatchObject({ code: 'DAISO_DISPLAY_LOCATION_UNCONFIRMED' });
   });
 
   it('data 항목에 zoneNo가 없으면 빈 문자열로 처리', async () => {
@@ -189,16 +175,9 @@ describe('fetchDisplayLocation', () => {
     expect(result.locations[0].stairNo).toBe('');
   });
 
-  it('data가 배열이 아닌 경우 빈 locations 배열 반환', async () => {
-    mockDisplayLocationResponse({
-      success: true,
-      data: null,
-    });
-
-    const result = await fetchDisplayLocation('12345', '04515');
-
-    expect(result.hasLocation).toBe(false);
-    expect(result.locations).toEqual([]);
+  it('data가 배열이 아니면 위치를 미확인으로 처리한다', async () => {
+    mockDisplayLocationResponse({ success: true, data: null });
+    await expect(fetchDisplayLocation('12345', '04515')).rejects.toMatchObject({ code: 'DAISO_DISPLAY_LOCATION_UNCONFIRMED' });
   });
 });
 

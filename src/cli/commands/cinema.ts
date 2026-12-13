@@ -102,3 +102,19 @@ export async function handleCgvTimetable(options: string[], deps: CliDeps): Prom
     configure: applyKeywordPositional,
   });
 }
+
+export async function handleDtryxCinemas(options: string[], deps: CliDeps): Promise<number> {
+  return await runApiCommand({ command: 'dtryx-cinemas', options, deps, path: '/api/dtryx/cinemas', configure: applyKeywordPositional });
+}
+
+export async function handleDtryxMovies(options: string[], deps: CliDeps): Promise<number> {
+  return await runApiCommand({ command: 'dtryx-movies', options, deps, path: '/api/dtryx/movies', configure: (parsed) => {
+    applyKeywordPositional(parsed);
+    return parsed.options.cinemaCode || parsed.options.keyword ? null : '극장명 또는 --cinemaCode를 입력하세요.';
+  } });
+}
+
+export async function handleDtryxSeats(options: string[], deps: CliDeps): Promise<number> {
+  return await runApiCommand({ command: 'dtryx-seats', options, deps, path: '/api/dtryx/seats', configure: (parsed) =>
+    parsed.options.cinemaCode?.trim() && parsed.positionals.length === 0 ? null : '한 극장의 --cinemaCode를 입력하세요.' });
+}

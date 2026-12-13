@@ -74,11 +74,11 @@ describe('runInteractiveCli', () => {
     expect(output.join('\n')).toContain('[선택한 매장 정보]');
     expect(output.join('\n')).toContain('재고 수량: 7');
     expect(fetchImpl).toHaveBeenCalledTimes(3);
-    expect(fetchImpl).toHaveBeenNthCalledWith(1, 'https://mcp.aka.page/api/daiso/stores?keyword=%EA%B0%95%EB%82%A8&limit=10');
-    expect(fetchImpl).toHaveBeenNthCalledWith(2, 'https://mcp.aka.page/api/daiso/products?q=%EC%88%98%EB%82%A9&pageSize=10');
+    expect(fetchImpl).toHaveBeenNthCalledWith(1, 'https://daiso.local.invalid/api/daiso/stores?keyword=%EA%B0%95%EB%82%A8&limit=10');
+    expect(fetchImpl).toHaveBeenNthCalledWith(2, 'https://daiso.local.invalid/api/daiso/products?q=%EC%88%98%EB%82%A9&pageSize=10');
     expect(fetchImpl).toHaveBeenNthCalledWith(
       3,
-      'https://mcp.aka.page/api/daiso/inventory?productId=P1&keyword=%EB%8B%A4%EC%9D%B4%EC%86%8C+%EA%B0%95%EB%82%A8%EC%A0%90&pageSize=50',
+      'https://daiso.local.invalid/api/daiso/inventory?productId=P1&keyword=%EB%8B%A4%EC%9D%B4%EC%86%8C+%EA%B0%95%EB%82%A8%EC%A0%90&pageSize=50',
     );
   });
 
@@ -131,8 +131,8 @@ describe('runInteractiveCli', () => {
     expect(output.join('\n')).toContain('상품 키워드: 수납박스');
     expect(output.join('\n')).toContain('위치 키워드: 강남역');
     expect(output.join('\n')).toContain('재고 수량: 5');
-    expect(fetchImpl).toHaveBeenNthCalledWith(1, 'https://mcp.aka.page/api/daiso/stores?keyword=%EA%B0%95%EB%82%A8%EC%97%AD&limit=10');
-    expect(fetchImpl).toHaveBeenNthCalledWith(2, 'https://mcp.aka.page/api/daiso/products?q=%EC%88%98%EB%82%A9%EB%B0%95%EC%8A%A4&pageSize=10');
+    expect(fetchImpl).toHaveBeenNthCalledWith(1, 'https://daiso.local.invalid/api/daiso/stores?keyword=%EA%B0%95%EB%82%A8%EC%97%AD&limit=10');
+    expect(fetchImpl).toHaveBeenNthCalledWith(2, 'https://daiso.local.invalid/api/daiso/products?q=%EC%88%98%EB%82%A9%EB%B0%95%EC%8A%A4&pageSize=10');
   });
 
   it('매장 검색 결과가 없고 재시도 거부 시 종료한다', async () => {
@@ -374,10 +374,10 @@ describe('runInteractiveCli', () => {
     expect(output.join('\n')).toContain('- 상품: 감자칩');
     expect(output.join('\n')).toContain('- 재고 수량: 확인 불가');
     expect(output.join('\n')).toContain('- 픽업 가능: 확인 불가');
-    expect(fetchImpl).toHaveBeenNthCalledWith(1, 'https://mcp.aka.page/api/cu/stores?keyword=%EA%B0%95%EB%82%A8&limit=10');
+    expect(fetchImpl).toHaveBeenNthCalledWith(1, 'https://daiso.local.invalid/api/cu/stores?keyword=%EA%B0%95%EB%82%A8&limit=10');
     expect(fetchImpl).toHaveBeenNthCalledWith(
       2,
-      'https://mcp.aka.page/api/cu/inventory?keyword=%EA%B3%BC%EC%9E%90&storeKeyword=CU+%EA%B0%95%EB%82%A8%EC%A0%90&size=10&storeLimit=10',
+      'https://daiso.local.invalid/api/cu/inventory?keyword=%EA%B3%BC%EC%9E%90&storeKeyword=CU+%EA%B0%95%EB%82%A8%EC%A0%90&size=10&storeLimit=10',
     );
   });
 
@@ -450,11 +450,11 @@ describe('runInteractiveCli', () => {
     expect(output.join('\n')).toContain('10:20 | 왕과 사는 남자 | 3관 | 92/92');
     expect(fetchImpl).toHaveBeenNthCalledWith(
       1,
-      'https://mcp.aka.page/api/lottecinema/theaters?keyword=%EC%84%BC%ED%8A%B8%EB%9F%B4&limit=10',
+      'https://daiso.local.invalid/api/lottecinema/theaters?keyword=%EC%84%BC%ED%8A%B8%EB%9F%B4&limit=10',
     );
     expect(fetchImpl).toHaveBeenNthCalledWith(
       2,
-      'https://mcp.aka.page/api/lottecinema/movies?playDate=20260310&theaterId=3012',
+      'https://daiso.local.invalid/api/lottecinema/movies?playDate=20260310&theaterId=3012',
     );
   });
 

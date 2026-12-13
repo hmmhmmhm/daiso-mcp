@@ -9,6 +9,7 @@ import type { McpToolResponse, ToolRegistration } from '../../../core/types.js';
 import type { ProductSearchResponse, ProductDoc } from '../types.js';
 import { DAISOMALL_API, getImageUrl } from '../api.js';
 import { fetchDaisoJson } from '../client.js';
+import { requireProductSearchResult } from '../productSearchResponse.js';
 
 /** 도구 입력 인터페이스 */
 interface GetPriceInfoArgs {
@@ -27,19 +28,9 @@ export async function fetchProductById(productId: string): Promise<ProductDoc | 
 
   const data = await fetchDaisoJson<ProductSearchResponse>(url.toString());
 
-  if (!data.resultSet?.result?.[0]?.resultDocuments) {
-    return null;
-  }
-
-  const docs = data.resultSet.result[0].resultDocuments as unknown as ProductDoc[];
-  // 정확한 ID 매칭 시도
-  const exactMatch = docs.find((doc) => doc.PD_NO === productId);
-
-  if (exactMatch) {
-    return exactMatch;
-  }
-
-  return docs.length > 0 ? docs[0] : null;
+  const docs = requireProductSearchResult(data).resultDocuments as unknown as ProductDoc[];
+  // 검색 결과가 있더라도 요청한 ID와 다른 상품을 대체하지 않습니다.
+  return docs.find((doc) => doc.PD_NO === productId) ?? null;
 }
 
 /**
@@ -53,11 +44,8 @@ async function fetchProductByName(productName: string): Promise<ProductDoc | nul
 
   const data = await fetchDaisoJson<ProductSearchResponse>(url.toString());
 
-  if (!data.resultSet?.result?.[0]?.resultDocuments?.length) {
-    return null;
-  }
-
-  return data.resultSet.result[0].resultDocuments[0] as unknown as ProductDoc;
+  const docs = requireProductSearchResult(data).resultDocuments;
+  return (docs[0] as unknown as ProductDoc | undefined) ?? null;
 }
 
 /**
@@ -79,7 +67,7 @@ async function getPriceInfo(args: GetPriceInfoArgs): Promise<McpToolResponse> {
     : await fetchProductByName(productName!);
 
   if (!product) {
-    throw new Error(`상품을 찾을 수 없습니다: ${productId || productName}`);
+    throw new Error(`검색 결과에서 상품을 찾지 못했습니다: ${productId || productName}`);
   }
 
   const price = parseInt(product.PD_PRC) || 0;

@@ -14,7 +14,6 @@ it('모든 진입 안내는 MCP 다음 실제 브라우저를 선택하고 웹 �
     'docs/client-guide.md',
     'docs/service-reference.md',
     'docs/web-discovery.md',
-    'skills/daiso-cli/SKILL.md',
   ].map((p) => readFileSync(p, 'utf8'));
   for (const text of [
     ...docs,

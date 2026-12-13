@@ -6,6 +6,7 @@
 
 import * as z from 'zod';
 import type { McpToolResponse, ToolRegistration } from '../../../core/types.js';
+import { ServiceError } from '../../../core/errors.js';
 import type { DisplayLocation, DisplayLocationResponse } from '../types.js';
 import { DAISOMALL_API } from '../api.js';
 import { fetchDaisoJsonWithAuth } from '../client.js';
@@ -38,23 +39,20 @@ export async function fetchDisplayLocation(
     body: JSON.stringify({ pdNo: productId, strCd: storeCode }),
   });
 
-  if (!data.success) {
-    return {
-      productId,
-      storeCode,
-      hasLocation: false,
-      locations: [],
-      message: data.message ?? null,
-    };
+  if (!data || data.success !== true || !Array.isArray(data.data)) {
+    throw new ServiceError(
+      'DAISO_DISPLAY_LOCATION_UNCONFIRMED',
+      '다이소 원본에서 진열 위치를 확인하지 못했습니다.',
+      502,
+      true,
+    );
   }
 
-  const locations: DisplayLocation[] = Array.isArray(data.data)
-    ? data.data.map((item) => ({
-        zoneNo: String(item.zoneNo ?? ''),
-        stairNo: String(item.stairNo ?? ''),
-        storeErp: String(item.storeErp ?? storeCode),
-      }))
-    : [];
+  const locations: DisplayLocation[] = data.data.map((item) => ({
+    zoneNo: String(item.zoneNo ?? ''),
+    stairNo: String(item.stairNo ?? ''),
+    storeErp: String(item.storeErp ?? storeCode),
+  }));
 
   return {
     productId,

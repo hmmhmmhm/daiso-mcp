@@ -48,7 +48,7 @@ describe('fetchProductById', () => {
     expect(product?.PDNM).toBe('정확한상품');
   });
 
-  it('정확한 매칭이 없으면 첫 번째 상품을 반환한다', async () => {
+  it('정확한 매칭이 없으면 다른 상품을 반환하지 않는다', async () => {
     const products = [
       { PD_NO: '11111', PDNM: '첫번째상품', PD_PRC: '2000' },
       { PD_NO: '22222', PDNM: '두번째상품', PD_PRC: '3000' },
@@ -60,12 +60,12 @@ describe('fetchProductById', () => {
 
     const product = await fetchProductById('99999');
 
-    expect(product?.PDNM).toBe('첫번째상품');
+    expect(product).toBeNull();
   });
 
   it('결과가 없으면 null을 반환한다', async () => {
     mockFetch.mockResolvedValue(
-      new Response(JSON.stringify({ resultSet: { result: [{}] } }))
+      new Response(JSON.stringify({ resultSet: { result: [{ totalSize: 0, resultDocuments: [] }] } }))
     );
 
     const product = await fetchProductById('12345');
@@ -196,25 +196,25 @@ describe('createGetPriceInfoTool', () => {
 
   it('상품을 찾지 못하면 에러를 던진다', async () => {
     mockFetch.mockResolvedValue(
-      new Response(JSON.stringify({ resultSet: { result: [{}] } }))
+      new Response(JSON.stringify({ resultSet: { result: [{ totalSize: 0, resultDocuments: [] }] } }))
     );
 
     const tool = createGetPriceInfoTool();
 
     await expect(tool.handler({ productId: 'notfound' })).rejects.toThrow(
-      '상품을 찾을 수 없습니다: notfound'
+      '검색 결과에서 상품을 찾지 못했습니다: notfound'
     );
   });
 
   it('productName으로 찾지 못할 때 에러 메시지에 productName을 포함한다', async () => {
     mockFetch.mockResolvedValue(
-      new Response(JSON.stringify({ resultSet: { result: [{}] } }))
+      new Response(JSON.stringify({ resultSet: { result: [{ totalSize: 0, resultDocuments: [] }] } }))
     );
 
     const tool = createGetPriceInfoTool();
 
     await expect(tool.handler({ productName: '없는상품' })).rejects.toThrow(
-      '상품을 찾을 수 없습니다: 없는상품'
+      '검색 결과에서 상품을 찾지 못했습니다: 없는상품'
     );
   });
 

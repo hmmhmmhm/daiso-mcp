@@ -23,6 +23,7 @@ interface Gs25ServiceOptions extends ConvenienceTransportOptions {
   naverClientSecret?: string;
   zyteApiKey?: string;
   apiKey?: string;
+  gs25StockFetch?: typeof fetch;
 }
 
 class Gs25Service implements ServiceProvider {

@@ -33,14 +33,14 @@ it('npm 및 직접 실행 CLI는 실제 응답의 큰 JSON을 파이프에서 �
   const directory = await mkdtemp(join(tmpdir(), 'daiso-cli-response-'));
   try {
     const preload = join(directory, 'fetch.mjs');
-    await writeFile(preload, `globalThis.fetch = async () => Response.json({success:true,data:{value:'x'.repeat(256 * 1024)}});`);
+    await writeFile(preload, `globalThis.fetch = async () => Response.json({resultSet:{result:[{totalSize:1,resultDocuments:[{PD_NO:'1',PDNM:'x'.repeat(256 * 1024),PD_PRC:'1000'}]}]}});`);
     for (const entry of ['bin.ts', 'cli.ts']) {
       const { stdout } = await promisify(execFile)(process.execPath, [
         '--import', 'tsx', '--import', preload,
         new URL('../../src/' + entry, import.meta.url).pathname,
-        'get', '/api/opinet/average', '--json',
+        'get', '/api/daiso/products', '--q', 'test', '--json',
       ], { maxBuffer: 1024 * 1024 });
-      expect(JSON.parse(stdout).data.value).toHaveLength(256 * 1024);
+      expect(JSON.parse(stdout).data.products[0].name).toHaveLength(256 * 1024);
     }
   } finally {
     await rm(directory, { recursive: true, force: true });

@@ -8,9 +8,11 @@ export type CommandName =
   | 'jp-stores'
   | 'help'
   | 'version'
+  | 'mcp'
   | 'url'
   | 'health'
   | 'claude'
+  | 'codex'
   | 'get'
   | 'products'
   | 'product'
@@ -21,6 +23,13 @@ export type CommandName =
   | 'places'
   | 'cu-stores'
   | 'cu-inventory'
+  | 'opinet-average'
+  | 'opinet-lowest'
+  | 'opinet-around'
+  | 'opinet-station'
+  | 'dtryx-cinemas'
+  | 'dtryx-movies'
+  | 'dtryx-seats'
   | 'cgv-theaters'
   | 'cgv-movies'
   | 'cgv-timetable'
@@ -50,9 +59,11 @@ export const COMMAND_LIST: CommandName[] = [
   'jp-stores',
   'help',
   'version',
+  'mcp',
   'url',
   'health',
   'claude',
+  'codex',
   'get',
   'products',
   'product',
@@ -63,6 +74,13 @@ export const COMMAND_LIST: CommandName[] = [
   'places',
   'cu-stores',
   'cu-inventory',
+  'opinet-average',
+  'opinet-lowest',
+  'opinet-around',
+  'opinet-station',
+  'dtryx-cinemas',
+  'dtryx-movies',
+  'dtryx-seats',
   'cgv-theaters',
   'cgv-movies',
   'cgv-timetable',
@@ -91,9 +109,11 @@ export const COMMAND_SUMMARY: Record<CommandName, string> = {
   'jp-stores': '일본 다이소 매장 검색 (재고 미지원)',
   help: '도움말 출력',
   version: 'CLI 버전 출력',
-  url: 'MCP 엔드포인트 URL 출력',
-  health: '원격 서버 상태 확인',
+  mcp: '로컬 MCP 서버 실행',
+  url: '로컬 MCP 실행 방법 출력',
+  health: '로컬 실행 준비 상태 확인',
   claude: 'Claude Code MCP 등록 명령 출력/실행',
+  codex: 'Codex MCP 등록 명령 출력/실행',
   get: '임의 API 경로 GET 호출',
   products: '다이소 제품 검색',
   product: '다이소 제품 상세 조회',
@@ -104,6 +124,13 @@ export const COMMAND_SUMMARY: Record<CommandName, string> = {
   places: '음식점/카페 등 주변 장소 검색',
   'cu-stores': 'CU 매장 검색',
   'cu-inventory': 'CU 재고 조회',
+  'opinet-average': '오피넷 전국 평균 유가',
+  'opinet-lowest': '오피넷 최저가 주유소',
+  'opinet-around': '오피넷 주변 주유소',
+  'opinet-station': '오피넷 주유소 상세',
+  'dtryx-cinemas': '디트릭스 극장 검색',
+  'dtryx-movies': '디트릭스 상영 영화 조회',
+  'dtryx-seats': '디트릭스 잔여 좌석 조회',
   'cgv-theaters': 'CGV 극장 검색',
   'cgv-movies': 'CGV 영화 검색',
   'cgv-timetable': 'CGV 시간표 조회',
@@ -129,6 +156,19 @@ export const COMMAND_SUMMARY: Record<CommandName, string> = {
 };
 
 export const COMMAND_DETAIL: Record<CommandName, string[]> = {
+  codex: ['사용법: daiso codex [--exec] (daiso-local 등록 명령 출력 또는 실행)'],
+  'opinet-average': ['사용법: daiso opinet-average [--json]'],
+  'opinet-lowest': ['사용법: daiso opinet-lowest [--fuelCode 코드] [--areaCode 코드] [--count N] [--json]'],
+  'opinet-around': ['사용법: daiso opinet-around <위치명> | --lat 위도 --lng 경도 | --x X --y Y [--radiusMeters N] [--fuelCode 코드] [--sort price|distance] [--json]'],
+  'opinet-station': ['사용법: daiso opinet-station <주유소ID> [--json]'],
+  'dtryx-cinemas': ['사용법: daiso dtryx-cinemas [keyword] [--region 값] [--brandCode 값] [--limit N] [--json]'],
+  'dtryx-movies': ['사용법: daiso dtryx-movies [keyword] [--cinemaCode 코드] [--brandCode 값] [--includePlayDates 값] [--timeoutMs N] [--json]'],
+  'dtryx-seats': ['사용법: daiso dtryx-seats --cinemaCode 코드 [--playDate YYYYMMDD] [--movieName 이름] [--limit N] [--timeoutMs N] [--json]'],
+  mcp: [
+    '명령: mcp',
+    '설명: 로컬 MCP 서버를 표준 입출력으로 실행합니다.',
+    '사용법: daiso mcp [--stdio]',
+  ],
   help: [
     '명령: help',
     '설명: 전체 도움말 또는 특정 명령 상세 도움말을 출력합니다.',
@@ -138,21 +178,22 @@ export const COMMAND_DETAIL: Record<CommandName, string[]> = {
   version: ['명령: version', '설명: 설치된 daiso CLI 버전을 출력합니다.', '사용법: daiso version'],
   url: [
     '명령: url',
-    '설명: MCP 엔드포인트 URL을 출력합니다.',
+    '설명: 로컬 MCP 실행 방법을 출력합니다.',
     '사용법: daiso url',
-    '출력 예시: https://mcp.aka.page/mcp',
+    '출력 예시: daiso mcp --stdio',
   ],
   health: [
     '명령: health',
-    '설명: 서버 /health API를 호출해 상태를 확인합니다.',
+    '설명: 로컬 실행 준비 상태를 확인합니다. 원본 서비스 연결은 확인하지 않습니다.',
     '사용법: daiso health',
-    '출력: status, endpoint, checkedAt(JSON)',
+    '출력: status, mode, upstreamChecked, checkedAt(JSON)',
   ],
   claude: [
     '명령: claude',
-    '설명: Claude Code MCP 등록 명령을 출력하거나 실행합니다.',
+    '설명: 현재 Node와 이 작업본 경로를 사용하는 Claude Code MCP 등록 명령을 출력하거나 실행합니다.',
     '사용법: daiso claude [--exec]',
     '옵션: --exec 실제 claude 명령 실행',
+    '출력 명령은 POSIX 셸 기준이며 --exec는 셸을 거치지 않습니다.',
     '예시: daiso claude --exec',
   ],
   get: [
@@ -360,9 +401,9 @@ export const COMMAND_DETAIL: Record<CommandName, string[]> = {
   'gs25-inventory': [
     '명령: gs25-inventory',
     '설명: GS25 재고 검색 API를 호출합니다.',
-    '사용법: daiso gs25-inventory <keyword> [--storeKeyword 값] [--lat 값] [--lng 값] [--storeLimit N] [--json]',
-    '필수: <keyword>',
-    '옵션: --storeKeyword, --lat, --lng, --serviceCode, --storeLimit, --json',
+    '사용법: daiso gs25-inventory [keyword] [--itemCode 값] [--storeKeyword 값] [--lat 값] [--lng 값] [--storeLimit N] [--json]',
+    '필수: <keyword> 또는 --itemCode',
+    '옵션: --itemCode, --storeKeyword, --lat, --lng, --serviceCode, --storeLimit, --json',
     '예시: daiso gs25-inventory 오감자 --storeKeyword 강남',
   ],
   'seveneleven-products': [

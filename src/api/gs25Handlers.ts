@@ -77,6 +77,7 @@ export async function handleGs25FindStores(c: ApiContext) {
         bypassCache: await isFreshOperationalRequest(c),
         zyteApiKey: c.env?.ZYTE_API_KEY,
         apiKey: c.env?.GS25_API_KEY,
+        gs25StockFetch: c.env?.GS25_LOCAL_STOCK_FETCH,
       },
     ).catch(async (error: unknown) => {
       if (!isGs25UpstreamUnavailableError(error) || keyword.trim().length === 0) throw error;
@@ -107,6 +108,7 @@ export async function handleGs25FindStores(c: ApiContext) {
             bypassCache: await isFreshOperationalRequest(c),
             zyteApiKey: c.env?.ZYTE_API_KEY,
             apiKey: c.env?.GS25_API_KEY,
+            gs25StockFetch: c.env?.GS25_LOCAL_STOCK_FETCH,
           },
         );
 
@@ -259,6 +261,7 @@ export async function handleGs25CheckInventory(c: ApiContext) {
             bypassCache: await isFreshOperationalRequest(c),
             zyteApiKey: c.env?.ZYTE_API_KEY,
             apiKey: c.env?.GS25_API_KEY,
+            gs25StockFetch: c.env?.GS25_LOCAL_STOCK_FETCH,
           },
         );
 
@@ -310,6 +313,7 @@ export async function handleGs25CheckInventory(c: ApiContext) {
           bypassCache: await isFreshOperationalRequest(c),
           zyteApiKey: c.env?.ZYTE_API_KEY,
           apiKey: c.env?.GS25_API_KEY,
+          gs25StockFetch: c.env?.GS25_LOCAL_STOCK_FETCH,
         },
       );
     } else {
@@ -340,6 +344,7 @@ export async function handleGs25CheckInventory(c: ApiContext) {
             bypassCache: await isFreshOperationalRequest(c),
             zyteApiKey: c.env?.ZYTE_API_KEY,
             apiKey: c.env?.GS25_API_KEY,
+            gs25StockFetch: c.env?.GS25_LOCAL_STOCK_FETCH,
           },
         );
       } else {
@@ -358,6 +363,7 @@ export async function handleGs25CheckInventory(c: ApiContext) {
             bypassCache: await isFreshOperationalRequest(c),
             zyteApiKey: c.env?.ZYTE_API_KEY,
             apiKey: c.env?.GS25_API_KEY,
+            gs25StockFetch: c.env?.GS25_LOCAL_STOCK_FETCH,
           },
         );
       }
@@ -397,6 +403,7 @@ export async function handleGs25CheckInventory(c: ApiContext) {
       storeKeyword,
       geocodeUsed,
       filterRelaxed: selected.filterRelaxed,
+      ...(unknownStockStoreCount > 0 ? { note: `수량 미확인 매장 ${unknownStockStoreCount}곳은 재고 합계에 포함되지 않습니다. 수량이 null이면 isSoldOut=false여도 재고 유무를 알 수 없습니다.` } : {}),
       location:
         typeof latitude === 'number' && typeof longitude === 'number'
           ? { latitude, longitude }

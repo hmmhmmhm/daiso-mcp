@@ -165,7 +165,7 @@ it('Daiso store search explicit failure is not empty inventory', async () => {
   await expect(fetchStoreInventory('P',37,127)).rejects.toThrow('매장 검색');
 });
 
-it('Daiso empty successful store search stays empty', async () => {
-  globalThis.fetch = async () => json({success:true});
+it('Daiso explicitly empty successful store search stays empty', async () => {
+  globalThis.fetch = async () => json({success:true,data:[]});
   expect(await fetchStoreInventory('P',37,127)).toEqual({stores:[],totalCount:0});
 });

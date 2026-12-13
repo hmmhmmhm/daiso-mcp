@@ -73,8 +73,16 @@ function mergedInputs(group: CompactGroup, legacy: Map<string, ToolRegistration>
 }
 export function createCompactTools(legacyTools: ToolRegistration[]): ToolRegistration[] {
   assertCompactCoverage(legacyTools);
+  return createCompactToolsForGroups(legacyTools, COMPACT_CATALOG);
+}
+
+/** Builds a catalog subset for environments that explicitly support fewer services. */
+export function createCompactToolsForGroups(
+  legacyTools: ToolRegistration[],
+  groups: CompactGroup[],
+): ToolRegistration[] {
   const legacy = new Map(legacyTools.map((tool) => [tool.name, tool]));
-  return COMPACT_CATALOG.map((group) => {
+  return groups.map((group) => {
     const single = legacy.get(group.routes[0].legacy)!;
     const inputSchema: ToolInputSchema =
       group.name === 'submit_request'

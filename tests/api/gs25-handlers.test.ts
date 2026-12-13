@@ -160,7 +160,7 @@ describe('handleGs25FindStores', () => {
     expect(ctx.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: false,
-        error: { code: 'GS25_STORE_SEARCH_FAILED', message: 'store fail' },
+        error: { code: 'GS25_STORE_SEARCH_FAILED', message: 'GS25 원본 요청 또는 응답 처리에 실패했습니다.' },
       }),
       500,
     );
@@ -175,7 +175,7 @@ describe('handleGs25FindStores', () => {
     expect(ctx.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: false,
-        error: { code: 'GS25_STORE_SEARCH_FAILED', message: '알 수 없는 오류가 발생했습니다.' },
+        error: { code: 'GS25_STORE_SEARCH_FAILED', message: 'GS25 원본 요청 또는 응답 처리에 실패했습니다.' },
       }),
       500,
     );
@@ -290,7 +290,7 @@ describe('handleGs25CheckInventory', () => {
         error: {
           code: 'GS25_UPSTREAM_UNAVAILABLE',
           message:
-            'GS25 재고 서비스 인증을 사용할 수 없습니다. 운영자는 GS25_AUTH_SESSION_FILE의 인증 갱신 상태를 확인하세요. API 키 방식은 GS25_API_KEY 설정을 확인하세요.',
+            'GS25 재고 서비스 인증을 사용할 수 없습니다. 운영자는 GS25_AUTH_SESSION_FILE의 인증 갱신 상태를 확인하세요. API 키 방식은 GS25_API_KEY 설정을 확인하세요. 로컬 CLI/MCP는 운영 중계의 GS25_AUTH_SESSION_FILE을 자동으로 사용하지 않습니다.',
         },
       }),
       503,

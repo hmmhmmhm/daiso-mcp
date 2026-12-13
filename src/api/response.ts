@@ -33,6 +33,7 @@ export interface AppBindings {
   CONVENIENCE_ACCESS_CLIENT_ID?: string;
   CONVENIENCE_ACCESS_CLIENT_SECRET?: string;
   GS25_API_KEY?: string;
+  GS25_LOCAL_STOCK_FETCH?: typeof fetch;
   GOOGLE_MAPS_API_KEY?: string;
   KAKAO_REST_API_KEY?: string;
   NAVER_CLIENT_ID?: string;

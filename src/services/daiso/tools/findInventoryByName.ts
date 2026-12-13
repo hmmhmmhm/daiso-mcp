@@ -14,6 +14,7 @@ import {
   resolveCoordinates,
 } from '../validation.js';
 import type { McpToolResponse, ToolRegistration } from '../../../core/types.js';
+import { ServiceError } from '../../../core/errors.js';
 import type { Product, ProductSummary } from '../types.js';
 import { fetchProducts } from './searchProducts.js';
 import { fetchOnlineStock, fetchStoreInventory } from './checkInventory.js';
@@ -80,6 +81,7 @@ async function resolveInventoryLocation(args: {
         storeAddress: firstStore.address,
       };
     }
+    throw new ServiceError('DAISO_LOCATION_UNRESOLVED', '요청한 위치의 매장을 확인하지 못했습니다. 매장명이나 좌표를 다시 지정해주세요.', 503, false);
   }
 
   return {
@@ -96,13 +98,15 @@ function buildInventorySummary(args: {
   onlineStock: number | null;
   inStockCount: number;
   totalStores: number;
+  returnedStores: number;
+  unknownStockCount: number;
 }): Record<string, string> {
   const storeScope = args.storeQuery || '기본 위치 주변';
   return {
     headline: `"${args.query}" 조회 결과, "${args.selectedProductName}" 상품을 기준으로 재고를 확인했습니다.`,
     selectedProduct: args.selectedProductName,
     storeQuery: args.storeQuery || '미지정',
-    inventorySummary: `${storeScope} 매장 ${args.totalStores}곳 중 ${args.inStockCount}곳에서 재고가 확인되었습니다. 온라인 재고는 ${args.onlineStock === null ? '확인 불가' : `${args.onlineStock}개`}입니다.`,
+    inventorySummary: `${storeScope} 검색 매장 ${args.totalStores}곳, 현재 페이지 ${args.returnedStores}곳 중 재고 보유 ${args.inStockCount}곳, 수량 미확인 ${args.unknownStockCount}곳입니다. 온라인 재고는 ${args.onlineStock === null ? '확인 불가' : `${args.onlineStock}개`}입니다.`,
     displayLocationHint:
       '진열 위치가 필요하면 storeInventory.stores[].storeCode로 daiso_get_display_location을 호출하세요.',
   };
@@ -176,15 +180,8 @@ async function findInventoryByName(args: FindInventoryByNameArgs): Promise<McpTo
       summary: buildEmptySummary(query, storeQuery),
       productCandidates: [],
       selectedProduct: null,
-      onlineStock: 0,
-      storeInventory: {
-        totalStores: 0,
-        inStockCount: 0,
-        outOfStockCount: 0,
-        page,
-        pageSize,
-        stores: [],
-      },
+      onlineStock: null,
+      storeInventory: null,
       nextSteps: {
         productSearchTool: 'daiso_search_products',
         inventoryTool: 'daiso_check_inventory',
@@ -224,6 +221,8 @@ async function findInventoryByName(args: FindInventoryByNameArgs): Promise<McpTo
       onlineStock,
       inStockCount,
       totalStores: storeResult.totalCount,
+      returnedStores: stores.length,
+      unknownStockCount: stores.filter((store) => store.quantity === null).length,
     }),
     productCandidates,
     selectedProduct,
@@ -283,7 +282,8 @@ const inventoryByNameOutputSchema = {
       pageSize: positiveIntegerSchema,
       stores: z.array(z.unknown()),
     })
-    .describe('매장별 재고 조회 결과'),
+    .nullable()
+    .describe('매장별 재고 조회 결과. 상품 후보가 없어 조회하지 않았다면 null'),
   nextSteps: z.record(z.string(), z.unknown()).describe('후속 도구 호출 안내'),
 };
 

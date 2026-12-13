@@ -196,7 +196,8 @@ describe('createFindInventoryByNameTool', () => {
     expect(parsed.productCandidates).toEqual([]);
     expect(parsed.summary.headline).toContain('상품 후보를 찾지 못했습니다');
     expect(parsed.selectedProduct).toBeNull();
-    expect(parsed.storeInventory.stores).toEqual([]);
+    expect(parsed.onlineStock).toBeNull();
+    expect(parsed.storeInventory).toBeNull();
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
@@ -269,40 +270,16 @@ describe('createFindInventoryByNameTool', () => {
     });
   });
 
-  it('storeQuery로 매장을 찾지 못하면 기본 위치를 사용한다', async () => {
+  it('storeQuery로 매장을 찾지 못하면 다른 위치로 재고를 조회하지 않는다', async () => {
     mockFetch
       .mockResolvedValueOnce(new Response(JSON.stringify(createMockProductResponse([
         { PD_NO: '1049516', PDNM: '수납박스', PD_PRC: '1000' },
       ], 1))))
-      .mockResolvedValueOnce(new Response('<html></html>'))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true, data: { pdNo: '1049516', stck: 1 } })))
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        data: [
-          {
-            strCd: '11199',
-            strNm: '강남역점',
-            strAddr: '서울 강남구',
-            strTno: '02',
-            opngTime: '0900',
-            clsngTime: '2200',
-            strLttd: 37.5,
-            strLitd: 127,
-            km: '0.2km',
-          },
-        ],
-      })))
-      .mockResolvedValueOnce(new Response('sample-token', { headers: { 'X-DM-UID': 'dm-uid-123' } }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true, data: [] })));
+      .mockResolvedValueOnce(new Response('<html></html>'));
 
     const tool = createFindInventoryByNameTool();
-    const result = await tool.handler({ query: '수납박스', storeQuery: '없는매장', pageSize: 1 });
-
-    const parsed = JSON.parse(result.content[0].text);
-    expect(parsed.location).toMatchObject({
-      latitude: 37.5665,
-      longitude: 126.978,
-      source: 'default',
-    });
+    await expect(tool.handler({ query: '수납박스', storeQuery: '없는매장', pageSize: 1 })).rejects.toMatchObject({ code: 'DAISO_LOCATION_UNRESOLVED' });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
   it('상품명이 비어 있으면 에러를 던진다', async () => {

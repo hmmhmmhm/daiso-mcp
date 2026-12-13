@@ -126,9 +126,9 @@ describe('다이소 유효 경계와 upstream 응답', () => {
     const result = await createFindInventoryByNameTool().handler({ query: '컵' });
     expect(JSON.parse(result.content[0].text as string).location).toEqual({ latitude: 37.5665, longitude: 126.978, source: 'default' });
   });
-  it('누락된 매장 데이터는 빈 결과', async () => {
+  it('누락된 매장 데이터는 빈 결과가 아닌 미확인 오류다', async () => {
     json.mockResolvedValue({ success: true });
-    expect(await fetchStoreInventory('1', 37, 127)).toEqual({ stores: [], totalCount: 0 });
+    await expect(fetchStoreInventory('1', 37, 127)).rejects.toThrow('매장 검색 결과를 확인하지 못했습니다');
   });
   it('명시적 매장 검색 실패를 성공으로 바꾸지 않는다', async () => {
     json.mockResolvedValue({ success: false });

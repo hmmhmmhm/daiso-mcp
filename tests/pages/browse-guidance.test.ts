@@ -11,7 +11,6 @@ it('모든 진입 문서의 웹 조회 링크는 browse이며 포맷 선택을 �
     'docs/client-guide.md',
     'docs/web-discovery.md',
     'docs/ai-instruction.md',
-    'skills/daiso-cli/SKILL.md',
   ].map((p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8'));
   for (const text of [
     ...docs,

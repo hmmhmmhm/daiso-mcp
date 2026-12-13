@@ -2,6 +2,8 @@
 
 개인 계정으로 GS25 재고 조회를 구성하는 개발자를 위한 안내입니다. 네이버 로그인 후 **‘닫기’ 화면에 멈춘 경우에는 4단계**를 먼저 확인하세요. 이 가이드는 GS 공식 웹의 정상 로그인 흐름을 사용합니다.
 
+> 로컬 CLI 패키지에는 [start.py](../auth/gs25/start.py)와 [capture.py](../auth/gs25/capture.py)가 포함됩니다. 두 스크립트는 사용자만 접근할 수 있는 별도의 POSIX 작업 폴더를 현재 디렉터리로 실행해야 하며, 결과를 그 폴더에만 저장합니다. **Windows에서는 이 스크립트가 실행을 거부합니다.** 아래 Windows 예시는 향후 이식 참고용이며, ACL 설정만으로 현재 패키지에서 실행할 수는 없습니다. 로컬 CLI는 이 세션을 읽을 수 있지만 자동 갱신하지 않습니다.
+
 ## 확인된 범위
 
 | 항목                       | 확인 내용                                                                             |
@@ -31,9 +33,9 @@
 
 ## 1. 비공개 작업 폴더를 만들고 시작 코드를 준비합니다
 
-[참조 코드](gs25-auth-recovery-reference.md)의 `start.py`와 `capture.py`를 **저장소 밖의 새 작업 폴더**에 저장하세요. Python 3.9 이상을 기준으로 합니다. 브라우저는 화면이 보이는 Chrome을 사용하며 계정 입력·추가 인증은 직접 완료합니다.
+[참조 코드](gs25-auth-recovery-reference.md)를 확인하고 **저장소 밖의 새 작업 폴더**를 만드세요. 패키지에 포함된 스크립트는 복사하지 않고 절대 경로로 실행할 수 있습니다. Python 3.9 이상을 기준으로 합니다. 브라우저는 화면이 보이는 Chrome을 사용하며 계정 입력·추가 인증은 직접 완료합니다.
 
-macOS에서는 폴더를 0700으로 만듭니다. Windows의 `os.open(..., 0o600)`은 NTFS 접근 권한을 설정하는 대체물이 아닙니다. PowerShell에서는 현재 사용자 전용 ACL을 먼저 설정합니다. 사용자 이름과 폴더 경로는 자신의 환경에서 확인하세요.
+macOS에서는 폴더를 0700으로 만듭니다. Windows의 `os.open(..., 0o600)`은 NTFS 접근 권한을 설정하는 대체물이 아닙니다. 다음 PowerShell 예시는 향후 Windows 이식을 위한 작업 폴더 권한 설정 참고용입니다. 현재 스크립트는 이 ACL을 설정해도 Windows에서 실행되지 않습니다.
 
 ```powershell
 $work = Join-Path $env:LOCALAPPDATA ('Gs25Auth-' + [guid]::NewGuid())
@@ -42,22 +44,21 @@ $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 icacls $work /inheritance:r /grant:r "$($me):(OI)(CI)F"
 if ($LASTEXITCODE -ne 0) { throw '작업 폴더 권한 설정 실패' }
 Set-Location $work
-# 이 폴더에 start.py와 capture.py를 저장한 다음 실행합니다.
-python start.py
+# Windows용 스크립트는 제공하지 않습니다.
 ```
 
-`start.py`는 새 티켓을 발급하고 `http://127.0.0.1:PORT/start`를 출력합니다. 서버를 실행한 터미널은 열어두세요. 같은 작업 폴더로 두 번 발급하려고 하면 실패합니다. 만료된 티켓은 새 작업 폴더에서 다시 시작합니다.
+패키지 스크립트는 비공개 작업 폴더에서 `python3 /패키지의/절대/경로/auth/gs25/start.py` 형태로 실행합니다. `start.py`는 루프백 시작 주소를 출력하고, 그 주소를 열 때 새 티켓을 발급합니다. 서버를 실행한 터미널은 열어두세요. 요청 전 작업 기록을 먼저 예약하므로 재로드해도 같은 폴더에서 티켓을 다시 요청하지 않습니다. 응답이 실패하거나 불명확해도 기록은 남으며, 다시 시작하려면 새 비공개 폴더가 필요합니다.
 
 ## 2. GS 초기 bridge를 열고 같은 탭에서 이동합니다
 
 처음부터 `/bizmgt/signin/bridge/naver` 주소를 직접 열지 마세요. 시작 코드가 출력한 **루프백 주소**를 먼저 열어 GS bridge가 티켓과 우리동네GS 채널을 초기화하도록 합니다.
 
-agent-browser를 사용한다면 첫 실행은 다음 형태입니다. 프로필 경로에는 새 작업 폴더 아래의 절대 경로를 사용하세요. 이후 명령도 같은 `--session gs25-native-auth`를 지정합니다. 출력에는 티켓 URL이 포함될 수 있어 비공개 파일로만 저장합니다.
+agent-browser를 사용한다면 첫 실행은 다음 형태입니다. `$gs25StartUrl`에는 스크립트가 출력한 일회용 루프백 주소 전체를 본인 환경에서 지정하세요. 주소를 추측하거나 채팅에 보내지 마세요. 프로필 경로에는 새 작업 폴더 아래의 절대 경로를 사용하세요. 이후 명령도 같은 `--session gs25-native-auth`를 지정합니다. 출력에는 티켓 URL이 포함될 수 있어 비공개 파일로만 저장합니다.
 
 ```powershell
 $profile = Join-Path $work 'chrome-profile'
-# PORT를 start.py가 출력한 실제 포트로 바꿉니다.
-agent-browser --session gs25-native-auth --profile $profile --headed open http://127.0.0.1:PORT/start *> (Join-Path $work 'browser.private.log')
+# $gs25StartUrl은 start.py가 출력한 주소 전체입니다.
+agent-browser --session gs25-native-auth --profile $profile --headed open $gs25StartUrl *> (Join-Path $work 'browser.private.log')
 ```
 
 agent-browser가 대기 문제로 막히면 **처음부터 별도 Chrome 프로필의 일반 브라우저로 진행해도 됩니다**. 이 경우 루프백 주소부터 시작하고, 5단계에서 수동 저장 방식을 사용합니다. 진행 중인 티켓의 주소를 새 프로필로 옮기지는 마세요.
@@ -172,12 +173,12 @@ Sources에 lazy-loaded 모듈이 없다면 Network에서 현재 페이지의 `mo
 
 [참조 코드의 capture.py](gs25-auth-recovery-reference.md#3-gs-authreturn만-비공개-파일로-저장)를 실행합니다.
 
-- agent-browser를 썼다면 같은 session에서 `python capture.py`를 실행합니다.
-- 일반 Chrome으로 진행했다면 `python capture.py --manual`을 실행하고, **본인 터미널의 숨김 입력**에 최종 GS 반환 주소를 붙여 넣습니다. 주소를 셸 명령 인자나 채팅에 넣지 마세요. 입력 문자가 숨겨지지 않는다는 경고가 나오면 중단합니다. 사용 후 클립보드를 비웁니다.
+- agent-browser를 썼다면 같은 session과 비공개 작업 폴더에서 패키지의 `capture.py`를 절대 경로로 실행합니다.
+- 일반 Chrome으로 진행했다면 같은 폴더에서 `python3 /패키지의/절대/경로/auth/gs25/capture.py --manual`을 실행하고, **본인 터미널의 숨김 입력**에 최종 GS 반환 주소를 붙여 넣습니다. 주소를 셸 명령 인자나 채팅에 넣지 마세요. 입력 문자가 숨겨지지 않는다는 경고가 나오면 중단합니다. 사용 후 클립보드를 비웁니다.
 
-생성 파일은 `session.private.json`이며 `accessToken`, `refreshToken`, `deviceId` 세 필드만 담습니다. `capture.py`는 주소·성공 플래그·JWT 형태·만료를 검사하지만 서명을 검증하지는 않습니다. 실제 재고·갱신 성공은 다음 단계에서 확인합니다.
+생성 파일은 `session.private.json`이며 `accessToken`, `refreshToken`, `deviceId` 세 필드만 담습니다. `capture.py`는 주소·성공 플래그·JWT 형태와 두 토큰의 60초 초과 만료 여유를 검사하지만 서명을 검증하지는 않습니다. 실제 재고·갱신 성공은 다음 단계에서 확인합니다.
 
-Windows에서 agent-browser 호출이 멈추면 `Get-Command agent-browser`, `agent-browser --version`, `agent-browser --help`부터 확인하세요. 별도 Python 도구가 npm `.cmd` shim을 실행하는 문제인지, 브라우저 시작 문제인지, 다른 session 문제인지 구분합니다. capture 예제의 subprocess는 15초에 중단하며 시간 초과를 로그인 성공으로 취급하지 않습니다. cmd/shim 실행을 억지로 바꾸기 전에 일반 Chrome + 수동 저장 경로로 로그인 단계와 도구 문제를 분리할 수 있습니다.
+향후 Windows용 스크립트를 이식할 때 agent-browser 호출이 멈추면 `Get-Command agent-browser`, `agent-browser --version`, `agent-browser --help`로 실행 파일과 브라우저 시작 문제를 구분할 수 있습니다. 현재 패키지의 capture 스크립트는 POSIX 전용이며 subprocess는 15초에 중단하고 시간 초과를 로그인 성공으로 취급하지 않습니다.
 
 ## 6. 서버에서 사용합니다
 
@@ -192,6 +193,6 @@ GS 토큰을 개인 사이트의 브라우저 JavaScript·공개 저장소에 �
 | 지금도 같은 loginNaver를 쓰나요? | 실제 성공은 10월 5일입니다. 10월 6일 공개 번들에서도 같은 모듈·u export·v2 경로를 확인했습니다. 매번 필요한 로그인 단계이며 재고 조회마다 실행하지 않습니다. 새 계정 로그인 전체 재검증 결과는 아닙니다. |
 | 최소 재현 스크립트가 있나요?     | 참조의 start.py → 이 가이드 2·4단계 브라우저 스크립트 → capture.py 순서입니다. 초기화와 사용자 로그인 사이의 수동 단계가 있으므로 두 Python 파일만으로 자동 완료되지 않습니다.                           |
 | agent-browser 버전·컨텍스트는?   | 당시 버전 미기록, 현재 0.27.0입니다. 같은 프로필·GS 탭·채널 상태·Nuxt 컨텍스트를 유지했습니다. 일반 Chrome 개발자 도구로도 같은 공식 모듈을 호출할 수 있도록 안내했습니다.                               |
-| Windows에서도 검증했나요?        | 아니요. PowerShell/수동 Chrome 경로는 안내이며 Windows 전체 성공을 보장하는 검증 기록은 없습니다. NTFS ACL·실행 파일/shim·중계 권한 검사를 따로 확인해야 합니다.                                         |
+| Windows를 지원하나요?            | 현재 패키지의 로그인 스크립트와 세션 파일 검사는 Windows에서 실행되지 않습니다.                                                                                                                            |
 
 추가 질문을 보내실 때는 OS·Python/agent-browser 버전, 마지막 완료 단계, 모듈 경로/export 이름, 교환 요청 발생 여부·HTTP 상태만 알려주세요. 인증 코드·토큰·쿠키·전체 callback URL·HAR는 보내지 않아도 됩니다.

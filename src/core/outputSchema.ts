@@ -31,7 +31,7 @@ function createFallbackOutputSchema(toolName: string): ToolOutputSchema {
       query: z.string().optional(),
       page: z.number().optional(),
       pageSize: z.number().optional(),
-      totalCount: z.number().optional(),
+      totalCount: z.number().nullable().optional(),
       count: z.number().optional(),
       products: z.array(z.unknown()).optional(),
       note: z.string().optional(),

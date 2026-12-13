@@ -58,7 +58,7 @@ describe('handleGetProduct', () => {
   });
 
   it('제품을 찾지 못하면 404를 반환한다', async () => {
-    mockFetch.mockResolvedValue(new Response(JSON.stringify({ resultSet: { result: [{}] } })));
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({ resultSet: { result: [{ totalSize: 0, resultDocuments: [] }] } })));
 
     const ctx = createMockContext({}, { id: 'notfound' });
     await handleGetProduct(ctx);
@@ -66,7 +66,7 @@ describe('handleGetProduct', () => {
     expect(ctx.json).toHaveBeenCalledWith(
       expect.objectContaining({
         success: false,
-        error: { code: 'NOT_FOUND', message: '제품을 찾을 수 없습니다.' },
+        error: { code: 'NOT_FOUND', message: '검색 결과에서 요청한 제품 ID와 일치하는 상품을 찾지 못했습니다.' },
       }),
       404,
     );

@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { runInteractiveCli } from '../cliInteractive.js';
 import type { CliDeps } from './types.js';
+import { createLocalCliFetch } from './localFetch.js';
+import { runLocalMcp } from '../local/mcp.js';
 
 function loadVersion(): string {
   const cliPath = fileURLToPath(import.meta.url);
@@ -41,7 +43,9 @@ async function execCommand(command: string, args: string[]): Promise<number> {
 
 export function createDefaultDeps(): CliDeps {
   return {
-    fetchImpl: fetch,
+    fetchImpl: createLocalCliFetch(),
+    startMcp: runLocalMcp,
+    mcpExecutable: { node: process.execPath, entrypoint: fileURLToPath(new URL('../bin.js', import.meta.url).href) },
     writeOut: (message: string) => {
       process.stdout.write(`${message}\n`);
     },

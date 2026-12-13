@@ -108,7 +108,7 @@ describe('handleCheckInventory', () => {
         return new Response(JSON.stringify({ data: [] }));
       }
       if (url.includes('FindStoreGoods')) {
-        return new Response(JSON.stringify({ resultSet: { result: [{}] } }));
+        return new Response(JSON.stringify({ resultSet: { result: [{ totalSize: 0, resultDocuments: [] }] } }));
       }
       throw new Error(`unexpected url: ${url}`);
     });

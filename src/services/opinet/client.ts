@@ -1,3 +1,4 @@
+import { readTextSafely, redactSecrets } from '../../utils/redactSecrets.js';
 import type {
   OpinetAroundStationsResult,
   OpinetAveragePrice,
@@ -130,12 +131,20 @@ async function fetchOpinetJson(
     url.searchParams.set(key, value);
   }
   url.searchParams.set('out', 'json');
-  url.searchParams.set('certkey', requireApiKey(options.apiKey));
+  const apiKey = requireApiKey(options.apiKey);
+  url.searchParams.set('certkey', apiKey);
 
-  const response = await (options.fetchImpl ?? fetch)(url.toString(), {
-    signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
-  });
-  const bodyText = await response.text();
+  let response: Response;
+  try {
+    response = await (options.fetchImpl ?? fetch)(url.toString(), {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
+    });
+  } catch (error) {
+    throw new Error(redactSecrets(error instanceof Error ? error.message : String(error), [apiKey]));
+  }
+  const bodyText = await readTextSafely(response, [apiKey]);
+  const safeBody = redactSecrets(bodyText, [apiKey]);
 
   let parsed: OpinetEnvelope;
   try {
@@ -143,13 +152,13 @@ async function fetchOpinetJson(
   } catch {
     if (!response.ok)
       throw new Error(
-        `opinet API 호출 실패: HTTP ${response.status} ${bodyText || `HTTP ${response.status}`}`,
+        `opinet API 호출 실패: HTTP ${response.status} ${safeBody || `HTTP ${response.status}`}`,
       );
     throw new Error('opinet API 응답이 올바른 JSON이 아닙니다.');
   }
 
   if (!response.ok) {
-    throw new Error(`오피넷 API 호출 실패: HTTP ${response.status} ${bodyText}`);
+    throw new Error(`오피넷 API 호출 실패: HTTP ${response.status} ${safeBody}`);
   }
 
   const oil = parsed?.RESULT?.OIL ?? parsed?.OIL;

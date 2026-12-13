@@ -99,11 +99,11 @@ describe('cliInteractiveTestables', () => {
     expect(result.stores).toHaveLength(1);
     expect(fetchImpl).toHaveBeenNthCalledWith(
       1,
-      'https://mcp.aka.page/api/daiso/stores?keyword=%EC%95%88%EC%82%B0+%EC%A4%91%EC%95%99%EC%97%AD&limit=10',
+      'https://daiso.local.invalid/api/daiso/stores?keyword=%EC%95%88%EC%82%B0+%EC%A4%91%EC%95%99%EC%97%AD&limit=10',
     );
     expect(fetchImpl).toHaveBeenNthCalledWith(
       2,
-      'https://mcp.aka.page/api/daiso/stores?keyword=%EC%95%88%EC%82%B0%EC%A4%91%EC%95%99%EC%97%AD&limit=10',
+      'https://daiso.local.invalid/api/daiso/stores?keyword=%EC%95%88%EC%82%B0%EC%A4%91%EC%95%99%EC%97%AD&limit=10',
     );
   });
 
@@ -116,7 +116,7 @@ describe('cliInteractiveTestables', () => {
 
     expect(result.matchedKeyword).toBe('   ');
     expect(result.stores).toEqual([]);
-    expect(fetchImpl).toHaveBeenCalledWith('https://mcp.aka.page/api/daiso/stores?keyword=+++&limit=10');
+    expect(fetchImpl).toHaveBeenCalledWith('https://daiso.local.invalid/api/daiso/stores?keyword=+++&limit=10');
   });
 
   it('CU 매장 검색은 fallback 없이 원본 검색어로 조회한다', async () => {
@@ -133,7 +133,7 @@ describe('cliInteractiveTestables', () => {
 
     expect(result.matchedKeyword).toBe('강남');
     expect(result.stores).toHaveLength(1);
-    expect(fetchImpl).toHaveBeenCalledWith('https://mcp.aka.page/api/cu/stores?keyword=%EA%B0%95%EB%82%A8&limit=10');
+    expect(fetchImpl).toHaveBeenCalledWith('https://daiso.local.invalid/api/cu/stores?keyword=%EA%B0%95%EB%82%A8&limit=10');
   });
 
   it('fetchEnvelope는 HTTP 오류를 처리한다', async () => {

@@ -165,11 +165,17 @@ export async function handleSevenElevenCheckInventory(c: ApiContext) {
       },
     );
 
-    const note = result.stockAvailable
-      ? '실시간 재고 데이터가 포함되어 있습니다.'
+    const unknownStock = result.stores.some((store) => store.stockQuantity < 0);
+    const baseNote = result.stockAvailable
+      ? unknownStock
+        ? '실시간 재고 데이터가 포함되어 있습니다. 일부 매장은 수량 미확인입니다.'
+        : '실시간 재고 데이터가 포함되어 있습니다.'
       : result.stockError
         ? `실시간 재고 API 호출에 실패했습니다: ${result.stockError.message}`
         : '선택한 매장의 재고 수량을 확인하지 못했습니다.';
+    const note = unknownStock
+      ? `${baseNote} stockQuantity가 -1이면 isSoldOut=false여도 재고 유무를 알 수 없습니다.`
+      : baseNote;
 
     return successResponse(
       c,

@@ -58,15 +58,21 @@ async function checkInventory(args: CheckInventoryArgs, zyteApiKey?: string, tra
     },
   );
 
-  const note = !result.product
+  const unknownStock = result.stores.some((store) => store.stockQuantity < 0);
+  const baseNote = !result.product
     ? '상품 검색 결과가 없어 재고를 조회하지 못했습니다. 다른 상품명이나 더 짧은 키워드로 다시 시도해주세요.'
     : result.stockAvailable
-    ? '실시간 재고 데이터가 포함되어 있습니다.'
+    ? unknownStock
+      ? '실시간 재고 데이터가 포함되어 있습니다. 일부 매장은 수량 미확인입니다.'
+      : '실시간 재고 데이터가 포함되어 있습니다.'
     : isEncryptedStockFailure(result.stockError)
       ? '실시간 재고 API가 암호화 검증에서 거절되었습니다. 현재 구현의 평문 요청만으로는 재고 수량을 조회할 수 없습니다.'
       : result.stockError
         ? `실시간 재고 API 호출에 실패했습니다: ${result.stockError.message}`
         : '선택한 매장의 재고 수량을 확인하지 못했습니다. stockQuantity가 -1인 경우 재고 수량 미확인 상태입니다.';
+  const note = unknownStock
+    ? `${baseNote} stockQuantity가 -1이면 isSoldOut=false여도 재고 유무를 알 수 없습니다.`
+    : baseNote;
 
   return {
     content: [

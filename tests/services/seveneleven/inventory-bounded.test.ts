@@ -63,6 +63,21 @@ it('알 수 없는 수량을 품절로 바꾸지 않는다', async () => {
   expect(result.stores.slice(2).map((store) => [store.stockQuantity, store.isSoldOut])).toEqual([[-1, false], [-1, false]]);
 });
 
+it('일부만 확인된 경우 MCP와 REST 안내에 미확인 수량을 명시한다', async () => {
+  const tool = await createCheckInventoryTool().handler({ keyword: '과자', storeKeyword: '점포', storeLimit: 4 });
+  const toolData = JSON.parse(tool.content[0].text);
+  expect(toolData.stockAvailable).toBe(true);
+  expect(toolData.inventory.stores.some((store: { stockQuantity: number }) => store.stockQuantity === -1)).toBe(true);
+  expect(toolData.note).toContain('isSoldOut=false여도 재고 유무를 알 수 없습니다');
+  requested = [];
+  const app = new Hono<{ Bindings: AppBindings }>();
+  app.get('/inventory', handleSevenElevenCheckInventory);
+  const response = await app.request('/inventory?keyword=과자&storeKeyword=점포&storeLimit=4');
+  const body = await response.json() as { data: { stockAvailable: boolean; note: string } };
+  expect(body.data.stockAvailable).toBe(true);
+  expect(body.data.note).toContain('isSoldOut=false여도 재고 유무를 알 수 없습니다');
+});
+
 it('단일 점포 실패 원문과 다른 점포 성공 수량을 보존한다', async () => {
   failureAt = 2;
   const result = await checkSevenElevenInventory({ productKeyword: '과자', storeKeyword: '점포', storeLimit: 3 });

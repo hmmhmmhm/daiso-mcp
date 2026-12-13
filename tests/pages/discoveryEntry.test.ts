@@ -12,13 +12,18 @@ it('공식 첫 화면은 연결 설정과 복구 규칙보다 웹 실행 입구�
   expect(html.indexOf(section!)).toBeLessThan(html.indexOf('Streamable HTTP'));
 });
 
-it('접힌 AI 안내 밖의 첫 시작 선택지는 웹 조회이며 기존 이미지와 안내는 보존한다', () => {
+it('로컬 전환 안내를 먼저 표시하고 기존 원격 버전 안내를 보존한다', () => {
   const readme = readFileSync('README.md', 'utf8');
-  expect(readme).toMatch(/^<details>\r?\n<summary>AI 에이전트 사용 안내<\/summary>/);
-  const visible = readme.slice(readme.indexOf('</details>') + '</details>'.length);
+  expect(readme).toMatch(/^> \[!IMPORTANT\]/);
+  expect(readme.indexOf('node dist/bin.js mcp --stdio')).toBeLessThan(readme.indexOf('<details>'));
+  const visible = readme.slice(0, readme.indexOf('<details>'));
   const first = [...visible.matchAll(/\*\*\[([^\]]+)\]\(([^)]+)\)/g)][0];
-  expect(first?.[1]).toBe('ChatGPT에서 바로 조회');
-  expect(first?.[2]).toBe('https://mcp.aka.page/browse/quick');
+  expect(first?.[1]).toBe('로컬 CLI·MCP 시작');
+  expect(first?.[2]).toBe('docs/local-cli-migration.md');
   expect(visible).toContain('assets/daiso-mcp-services.png');
   expect(visible).toContain('#원격-mcp로-바로-시작하기');
+  expect(readme.indexOf('## 로컬에서 시작하기')).toBeLessThan(readme.indexOf('## 원격 MCP로 바로 시작하기'));
+  expect(visible).toContain('로컬 원본 조회의 정상 여부를 나타내지는 않습니다');
+  expect(readme).toContain('이전 공개 서버용 AI 에이전트 안내');
+  expect(visible).toContain('node dist/bin.js products 수납박스 --json');
 });

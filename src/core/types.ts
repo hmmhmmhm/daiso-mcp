@@ -80,6 +80,7 @@ export interface ToolRegistration {
   /** 도구 메타데이터 */
   metadata: {
     _meta?: Record<string, unknown>;
+    annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean };
     title: string;
     description: string;
     inputSchema: ToolInputSchema;

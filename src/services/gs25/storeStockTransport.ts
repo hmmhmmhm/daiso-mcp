@@ -5,13 +5,14 @@ import { hasConvenienceRelay, requestConvenienceRelay, type ConvenienceTransport
 
 import { ServiceError } from '../../core/errors.js';
 import { fetchJson, HttpError } from '../../utils/http.js';
-import { Gs25UpstreamUnavailableError } from './errors.js';
+import { Gs25LocalSessionExpiredError, Gs25UpstreamUnavailableError } from './errors.js';
 import type { Gs25StoreStockResponse } from './types.js';
 
 interface StoreStockTransportOptions extends ConvenienceTransportOptions {
   timeout?: number;
   zyteApiKey?: string;
   apiKey?: string;
+  gs25StockFetch?: typeof fetch;
 }
 
 function withApiKey(headers: Record<string, string>, apiKey?: string): Record<string, string> {
@@ -40,16 +41,33 @@ export async function fetchGs25StoreStockResponse(
   try {
     return await fetchJson<Gs25StoreStockResponse>(url, {
       method: 'GET',
+      redirect: 'manual',
       timeout: options.timeout,
       retries: 1,
       retryDelayMs: 250,
       headers: requestHeaders,
+      fetchImpl: options.gs25StockFetch,
     });
   } catch (error) {
-    if (!(error instanceof HttpError) || !isAuthenticationStatus(error.status)) {
-      throw error;
+    if (!(error instanceof HttpError)) {
+      if (error instanceof Gs25LocalSessionExpiredError) throw error;
+      if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
+        throw new DOMException('GS25 원본 요청 시간이 초과되었거나 취소되었습니다.', error.name);
+      }
+      if (error instanceof Error && [
+        '로컬 GS25 세션 설정을 하나만 지정하세요.',
+        '로컬 GS25 세션 설정이 올바르지 않습니다.',
+        '로컬 GS25 세션 파일을 사용할 수 없습니다.',
+        '로컬 GS25 세션은 지정된 재고 조회에만 사용할 수 있습니다.',
+      ].includes(error.message)) throw error;
+      throw new Error('GS25 원본 요청 또는 응답 처리에 실패했습니다.');
     }
-
-    throw new Gs25UpstreamUnavailableError();
+    if (isAuthenticationStatus(error.status)) throw new Gs25UpstreamUnavailableError();
+    // The upstream body and status text may contain user credentials or account data.
+    const headers = error.quota ? new Headers({
+      'x-relay-quota-reason': error.quota.quotaReason,
+      'retry-after': String(error.quota.retryAfter),
+    }) : undefined;
+    throw new HttpError(error.status, '', '', headers);
   }
 }
