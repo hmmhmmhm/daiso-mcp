@@ -1,5 +1,7 @@
 # DAISO MCP
 
+![공개 서버에서 로컬 CLI와 MCP로 전환하는 두 햄스터의 그림](./assets/public-mcp-retirement.png)
+
 > [!IMPORTANT]
 > **공개 원격 MCP 서비스 운영 종료**
 >
