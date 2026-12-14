@@ -118,7 +118,10 @@ export async function handleDtryxGetRemainingSeats(c: ApiContext) {
     return errorResponse(c, 'DTRYX_INVALID_INPUT', DTRYX_INVALID_INPUT, 400);
   }
   const cinemas = resolveDtryxCinemas({ cinemaCode, keyword, brandCode, region });
-  const scopeError = getDtryxSeatScopeError({ cinemaCode, keyword, region }, cinemas.length);
+  const scopeError = getDtryxSeatScopeError(
+    { cinemaCode, keyword, region, brandCode },
+    cinemas.length,
+  );
   if (scopeError) {
     return errorResponse(c, 'DTRYX_FILTER_REQUIRED', scopeError, 400);
   }

@@ -130,7 +130,7 @@ export const OPENAPI_PATHS_DTRYX = {
       operationId: 'dtryxGetRemainingSeats',
       summary: '디트릭스 상영시간표와 잔여 좌석 조회',
       description:
-        'cinemaCode, keyword, region 중 하나가 필요합니다. 조건이 없거나 조건에 맞는 극장이 20곳을 넘으면 400을 반환합니다. 일부 실패는 failedCinemas에 표시하고 전체 실패는 503을 반환합니다.',
+        'cinemaCode, keyword, region, brandCode 중 하나가 필요합니다. 조건이 없거나 조건에 맞는 극장이 20곳을 넘으면 400을 반환합니다. 일부 실패는 failedCinemas에 표시하고 전체 실패는 503을 반환합니다.',
       parameters: [
         ...selector,
         region,

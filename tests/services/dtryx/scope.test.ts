@@ -51,9 +51,18 @@ function payload(response: McpToolResponse): Record<string, unknown> {
 }
 
 describe('회차 조회 범위 검사', () => {
-  it('cinemaCode, keyword, region 이 모두 없으면 조건을 요구한다', () => {
+  it('cinemaCode, keyword, region, brandCode 가 모두 없으면 조건을 요구한다', () => {
     expect(getDtryxSeatScopeError({}, 22)).toBe(DTRYX_FILTER_REQUIRED);
-    expect(getDtryxSeatScopeError({ keyword: '  ', region: ' ' }, 22)).toBe(DTRYX_FILTER_REQUIRED);
+    expect(getDtryxSeatScopeError({ keyword: '  ', region: ' ', brandCode: ' ' }, 22)).toBe(
+      DTRYX_FILTER_REQUIRED,
+    );
+  });
+
+  it('brandCode 만 있어도 상한 안이면 조회한다', () => {
+    expect(getDtryxSeatScopeError({ brandCode: 'spacedog' }, 1)).toBeUndefined();
+    expect(getDtryxSeatScopeError({ brandCode: 'etc' }, DTRYX_MAX_SEAT_CINEMAS + 1)).toContain(
+      `${DTRYX_MAX_SEAT_CINEMAS + 1}곳`,
+    );
   });
 
   it('조건이 있어도 극장이 상한을 넘으면 범위를 좁히도록 안내한다', () => {
@@ -63,7 +72,7 @@ describe('회차 조회 범위 검사', () => {
     expect(getDtryxSeatScopeError({ region: '강원' }, DTRYX_MAX_SEAT_CINEMAS)).toBeUndefined();
   });
 
-  it.each([{}, { brandCode: 'etc' }, { keyword: ' ' }])(
+  it.each([{}, { brandCode: ' ' }, { keyword: ' ' }])(
     'API 와 MCP 모두 원본을 호출하지 않고 거절한다: %o',
     async (query) => {
       const api = (await handleDtryxGetRemainingSeats(context(query))) as unknown as {
@@ -103,6 +112,19 @@ describe('회차 조회 범위 검사', () => {
     expect(mcp.isError).toBe(true);
     expect(mcp.content[0]?.text).toBe(api.data.error.message);
     expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('brandCode 만 넘긴 API 와 MCP 회차 조회는 원본 조회로 넘어간다', async () => {
+    mockFetch.mockRejectedValue(new Error('network'));
+
+    const api = (await handleDtryxGetRemainingSeats(
+      context({ brandCode: 'spacedog' }),
+    )) as unknown as { status: number };
+    const mcp = await createGetRemainingSeatsTool().handler({ brandCode: 'spacedog' });
+
+    expect(api.status).not.toBe(400);
+    expect(mcp.content[0]?.text).not.toBe(DTRYX_FILTER_REQUIRED);
+    expect(mockFetch).toHaveBeenCalled();
   });
 });
 

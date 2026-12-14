@@ -144,7 +144,7 @@ export function createGetRemainingSeatsTool(options: DtryxTransportOptions = {})
     metadata: {
       title: '디트릭스 상영시간표·잔여 좌석 조회',
       description:
-        '디트릭스 독립·예술영화관의 상영 회차와 잔여 좌석을 조회합니다. cinemaCode, keyword, region 중 하나가 필요하며, 특정 영화의 상영관을 찾을 때는 region 과 movieName 을 함께 쓸 수 있습니다.',
+        '디트릭스 독립·예술영화관의 상영 회차와 잔여 좌석을 조회합니다. cinemaCode, keyword, region, brandCode 중 하나가 필요하며, 특정 영화의 상영관을 찾을 때는 region 과 movieName 을 함께 쓸 수 있습니다.',
       inputSchema: {
         playDate: dtryxDateSchema
           .optional()

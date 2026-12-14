@@ -29,14 +29,15 @@ export function hasInvalidDtryxOptions(options: unknown): boolean {
  */
 export const DTRYX_MAX_SEAT_CINEMAS = 20;
 export const DTRYX_FILTER_REQUIRED =
-  '회차 조회에는 cinemaCode, keyword, region 중 하나가 필요합니다. 극장 목록에서 지역이나 극장명을 확인해 지정해 주세요.';
+  '회차 조회에는 cinemaCode, keyword, region, brandCode 중 하나가 필요합니다. 극장 목록에서 지역이나 극장명을 확인해 지정해 주세요.';
 
 /** 회차 조회 범위가 너무 넓으면 안내 문구를, 조회해도 되면 undefined 를 돌려줍니다. */
 export function getDtryxSeatScopeError(
-  filters: { cinemaCode?: string; keyword?: string; region?: string },
+  filters: { cinemaCode?: string; keyword?: string; region?: string; brandCode?: string },
   cinemaCount: number,
 ): string | undefined {
-  if (![filters.cinemaCode, filters.keyword, filters.region].some((value) => value?.trim())) {
+  const { cinemaCode, keyword, region, brandCode } = filters;
+  if (![cinemaCode, keyword, region, brandCode].some((value) => value?.trim())) {
     return DTRYX_FILTER_REQUIRED;
   }
   if (cinemaCount > DTRYX_MAX_SEAT_CINEMAS) {
