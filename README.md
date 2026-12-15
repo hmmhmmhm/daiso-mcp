@@ -1,14 +1,14 @@
 # DAISO MCP
 
-![공개 서버에서 로컬 CLI와 MCP로 전환하는 두 햄스터의 그림](./assets/public-mcp-retirement.png)
-
 > [!IMPORTANT]
 > **공개 원격 MCP 서비스 운영 종료**
 >
 > `https://mcp.aka.page`의 공개 서비스 운영을 종료하여 기존 URL로 연결할 수 없습니다.
 > 계속 사용하려면 [로컬 CLI 또는 MCP로 전환하세요](docs/local-cli-migration.md).
 >
-> npm 최신 버전은 `1.3.2`입니다. 로컬 실행을 지원하는 `2.0.0`은 아직 npm에 게시되지 않았으므로 [GitHub의 `main` 브랜치에서 직접 빌드하세요](#로컬에서-시작하기).
+> 로컬 실행은 `daiso` 2.0.0부터 지원합니다. `npm view daiso version`으로 최신 버전을 확인하세요. 2.x가 표시되면 `npm install -g daiso@2`로 설치하고 `daiso health`로 확인하세요. 1.x가 표시되면 [GitHub의 `main` 브랜치에서 직접 빌드하세요](#로컬에서-시작하기).
+
+![공개 서버에서 로컬 CLI와 MCP로 전환하는 두 햄스터의 그림](./assets/public-mcp-retirement.png)
 
 <div align="center">
 

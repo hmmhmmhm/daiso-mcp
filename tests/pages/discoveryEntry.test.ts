@@ -20,6 +20,8 @@ it('로컬 전환 안내를 먼저 표시하고 기존 원격 버전 안내를 �
   expect(notice).toContain('서비스 운영 종료');
   expect(notice).toContain('docs/local-cli-migration.md');
   expect(notice).toContain('#로컬에서-시작하기');
+  expect(notice).toContain('npm install -g daiso@2');
+  expect(notice).toContain('assets/public-mcp-retirement.png');
   expect(readme.indexOf('node dist/bin.js mcp --stdio')).toBeLessThan(readme.indexOf('<details>'));
   const visible = readme.slice(0, readme.indexOf('<details>'));
   const first = [...visible.matchAll(/\*\*\[([^\]]+)\]\(([^)]+)\)/g)][0];
