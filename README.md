@@ -36,6 +36,8 @@ node dist/bin.js inventory 1034604 --keyword 강남역 --json
 
 재고를 조회할 때는 예시의 `1034604`를 상품 검색 결과에서 선택한 ID로 바꾸세요.
 
+Zyte를 사용하려면 `node dist/bin.js setup`에서 키를 입력하고 연결을 확인하세요. npm으로 설치했다면 `daiso setup`을 사용하세요. Zyte 사용은 선택 사항이며 상품 검색에 비용이 발생할 수 있습니다. 키 없이도 직접 조회를 시작할 수 있습니다.
+
 AI 앱에서 사용하려면 기존 원격 URL 대신 `node dist/bin.js mcp --stdio`를 실행하도록 [로컬 MCP를 설정하세요](docs/local-cli-migration.md#로컬-mcp-연결).
 
 로컬에서도 인터넷 연결이 필요합니다. 각 서비스에 직접 접속하므로 접근 제한에 따라 올리브영 상품이나 CU·세븐일레븐 재고를 조회하지 못할 수 있습니다. GS25 재고는 별도 인증이 필요하며 세션은 자동으로 갱신되지 않습니다.

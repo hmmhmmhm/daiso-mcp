@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -10,6 +10,9 @@ it('CLI는 큰 JSON 파이프 출력을 완전히 전달하고 반환된 종료 
   try {
     await writeFile(join(directory, 'package.json'), '{"type":"module"}');
     await writeFile(join(directory, 'bin.js'), await readFile(new URL('../../src/bin.ts', import.meta.url), 'utf8'));
+    await mkdir(join(directory, 'local'));
+    await writeFile(join(directory, 'local', 'zyteKey.js'), 'export function loadZyteKey() {}');
+    await writeFile(join(directory, 'local', 'setup.js'), 'export async function runSetup() { return 0; }');
     await writeFile(join(directory, 'cli.js'), `export async function runCli(args) {
       console.log(JSON.stringify({ data: 'x'.repeat(256 * 1024) }));
       return args.includes('--fail') ? 7 : 0;
@@ -39,7 +42,7 @@ it('npm 및 직접 실행 CLI는 실제 응답의 큰 JSON을 파이프에서 �
         '--import', 'tsx', '--import', preload,
         new URL('../../src/' + entry, import.meta.url).pathname,
         'get', '/api/daiso/products', '--q', 'test', '--json',
-      ], { maxBuffer: 1024 * 1024 });
+      ], { maxBuffer: 1024 * 1024, env: { ...process.env, HOME: directory, ZYTE_API_KEY: '' } });
       expect(JSON.parse(stdout).data.products[0].name).toHaveLength(256 * 1024);
     }
   } finally {

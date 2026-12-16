@@ -19,8 +19,80 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe('Zyte 상품 검색', () => {
+  it('설정된 키로 상품 검색을 요청하고 본문을 해석한다', async () => {
+    vi.stubEnv('ZYTE_API_KEY', 'example-key');
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({
+      statusCode: 200,
+      httpResponseBody: Buffer.from(JSON.stringify({ result: 'ok' })).toString('base64'),
+    })));
+    const url = 'https://prdm.daisomall.co.kr/ssn/search/FindStoreGoods?searchTerm=test';
+    await expect(fetchDaisoJson(url)).resolves.toEqual({ result: 'ok' });
+    expect(mockFetch).toHaveBeenCalledWith('https://api.zyte.com/v1/extract', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ url, httpResponseBody: true }),
+    }));
+  });
+
+  it('Zyte 오류와 대상 오류를 실패로 반환한다', async () => {
+    vi.stubEnv('ZYTE_API_KEY', 'example-key');
+    const url = 'https://prdm.daisomall.co.kr/ssn/search/FindStoreGoods';
+    mockFetch.mockResolvedValueOnce(new Response('', { status: 429 }));
+    await expect(fetchDaisoJson(url)).rejects.toThrow('HTTP 429');
+    mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({ statusCode: 403 })));
+    await expect(fetchDaisoJson(url)).rejects.toThrow('HTTP 403');
+    mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({})));
+    await expect(fetchDaisoJson(url)).rejects.toThrow('HTTP 확인 불가');
+  });
+
+  it('인증, 제한 시간과 잘못된 응답을 구분한다', async () => {
+    vi.stubEnv('ZYTE_API_KEY', 'example-key');
+    const url = 'https://prdm.daisomall.co.kr/ssn/search/FindStoreGoods';
+    mockFetch.mockResolvedValueOnce(new Response('', { status: 401 }));
+    await expect(fetchDaisoJson(url)).rejects.toThrow('인증 확인 필요');
+    mockFetch.mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'));
+    await expect(fetchDaisoJson(url)).rejects.toThrow('시간이 초과');
+    mockFetch.mockResolvedValueOnce(new Response('not-json'));
+    await expect(fetchDaisoJson(url)).rejects.toThrow('Zyte API 응답이 올바른 JSON');
+    mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({ statusCode: 200, httpResponseBody: 'bm90LWpzb24=' })));
+    await expect(fetchDaisoJson(url)).rejects.toThrow('Zyte 대상 응답이 올바른 JSON');
+    mockFetch.mockRejectedValueOnce(new Error('network'));
+    await expect(fetchDaisoJson(url)).rejects.toThrow('network');
+    mockFetch.mockRejectedValueOnce('network error');
+    await expect(fetchDaisoJson(url)).rejects.toBe('network error');
+    mockFetch.mockResolvedValueOnce(new Response('', { status: 503 }));
+    await expect(fetchDaisoJson(url)).rejects.toThrow('요청 실패: HTTP 503');
+  });
+
+  it('호출자가 지정한 취소 신호와 시간 제한을 적용한다', async () => {
+    vi.stubEnv('ZYTE_API_KEY', 'example-key');
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({ statusCode: 200, httpResponseBody: 'e30=' })));
+    const controller = new AbortController();
+    await fetchDaisoJson('https://prdm.daisomall.co.kr/ssn/search/FindStoreGoods', { signal: controller.signal, timeout: 1000 });
+    expect(mockFetch.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+    mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({ statusCode: 200, httpResponseBody: 'e30=' })));
+    await fetchDaisoJson('https://prdm.daisomall.co.kr/ssn/search/FindStoreGoods', { signal: controller.signal });
+  });
+
+  it('다른 대상 또는 명시적 POST는 직접 조회한다', async () => {
+    vi.stubEnv('ZYTE_API_KEY', 'example-key');
+    mockFetch.mockImplementation(async () => new Response('{}'));
+    await fetchDaisoJson('https://example.com/api');
+    await fetchDaisoJson('https://prdm.daisomall.co.kr/ssn/search/FindStoreGoods', { method: 'POST' });
+    expect(mockFetch.mock.calls.every(([url]) => url !== 'https://api.zyte.com/v1/extract')).toBe(true);
+  });
+
+  it('process가 없는 환경에서는 직접 조회한다', async () => {
+    mockFetch.mockResolvedValue(new Response('{}'));
+    vi.stubGlobal('process', undefined);
+    const result = fetchDaisoJson('https://example.com/api');
+    vi.unstubAllGlobals();
+    await expect(result).resolves.toEqual({});
+  });
 });
 
 describe('daisoFetch', () => {

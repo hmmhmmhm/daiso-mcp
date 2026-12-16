@@ -15,6 +15,7 @@ export function printHelp(writeOut: (message: string) => void): void {
   writeOut('로컬 전환 시험: 원본 서비스 접근과 인증 설정에 따라 일부 조회는 실패할 수 있습니다.');
   writeOut('');
   writeOut('기본 실행:');
+  writeOut('  daiso setup (선택 사항인 Zyte 설정과 연결 확인)');
   writeOut('  daiso (인터랙티브 모드)');
   writeOut('  daiso --non-interactive (도움말 출력)');
   writeOut('');

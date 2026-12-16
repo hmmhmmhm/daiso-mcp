@@ -37,6 +37,40 @@ export async function daisoFetch(url: string, options: FetchOptions = {}): Promi
 }
 
 export async function fetchDaisoJson<T>(url: string, options: FetchOptions = {}): Promise<T> {
+  const zyteKey = typeof process !== 'undefined' ? process.env.ZYTE_API_KEY?.trim() : undefined;
+  const target = new URL(url);
+  const search = new URL(DAISOMALL_API.SEARCH_PRODUCTS);
+  if (zyteKey && target.origin === search.origin && target.pathname === search.pathname && !options.method && !target.username && !target.password) {
+    let response: Response;
+    try {
+      response = await fetch('https://api.zyte.com/v1/extract', {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${zyteKey}:`).toString('base64')}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ url: target.href, httpResponseBody: true }),
+        signal: options.signal
+          ? AbortSignal.any([options.signal, AbortSignal.timeout(options.timeout ?? 30000)])
+          : AbortSignal.timeout(options.timeout ?? 30000),
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name === 'TimeoutError') throw new Error('Zyte API 요청 시간이 초과되었습니다.');
+      throw error;
+    }
+    if (!response.ok) {
+      const reason = response.status === 401 ? '인증 확인 필요' : response.status === 429 ? '요청 한도 초과' : '요청 실패';
+      throw new Error(`Zyte API ${reason}: HTTP ${response.status}`);
+    }
+    let result: { statusCode?: number; httpResponseBody?: string };
+    try { result = await response.json() as typeof result; }
+    catch { throw new Error('Zyte API 응답이 올바른 JSON이 아닙니다.'); }
+    if (result.statusCode !== 200 || !result.httpResponseBody) {
+      throw new Error(`Zyte 대상 응답 실패: HTTP ${result.statusCode ?? '확인 불가'}`);
+    }
+    try { return JSON.parse(Buffer.from(result.httpResponseBody, 'base64').toString('utf8')) as T; }
+    catch { throw new Error('Zyte 대상 응답이 올바른 JSON이 아닙니다.'); }
+  }
   return fetchJson<T>(url, {
     ...DAISO_DEFAULT_FETCH_OPTIONS,
     ...options,

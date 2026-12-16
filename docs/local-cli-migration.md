@@ -15,6 +15,10 @@ node dist/bin.js stores 강남역 --limit 5 --json
 node dist/bin.js inventory 1034604 --keyword 강남역 --json
 ```
 
+npm으로 설치했다면 `daiso setup`에서 Zyte 키 사용 여부를 선택할 수 있습니다. 키를 입력할 때 화면에 표시되지 않으며, 상품 검색 연결이 확인된 키만 사용자 전용 파일에 저장합니다. 이미 키를 저장했다면 같은 명령으로 연결을 확인하거나 키를 바꿀 수 있습니다. Zyte 없이도 직접 조회로 시작할 수 있습니다. 연결 확인과 Zyte를 통한 상품 검색에는 비용이 발생할 수 있습니다.
+
+키 파일 저장과 자동 읽기는 macOS와 Linux의 POSIX 환경에서 지원합니다. 지원하지 않는 환경에서는 `ZYTE_API_KEY` 환경 변수를 설정해 사용하세요.
+
 `health`는 로컬 프로그램의 준비 상태이며 원본 서비스 상태를 확인하지 않습니다. 재고 조회의 상품 ID는 검색 결과에서 선택하세요. `--json`으로 전체 응답을 볼 수 있습니다.
 
 ## 로컬 MCP 연결
@@ -35,6 +39,8 @@ node dist/bin.js inventory 1034604 --keyword 강남역 --json
 Codex와 Claude Code에서 `daiso codex`, `daiso claude`는 `daiso-local` 등록 명령을 출력합니다. `--exec`를 붙이면 설정을 변경합니다. 같은 이름의 설정이 이미 있으면 기존 설정을 보존하고 다른 이름으로 등록하세요. 에이전트는 [로컬 CLI 스킬](../skills/daiso-cli/SKILL.md)과 [명령 맵](../skills/daiso-cli/references/cli-command-map.md)을 사용할 수 있습니다.
 
 ## 인증과 사용자별 설정
+
+로컬 다이소 상품 검색에 `daiso setup`으로 저장한 키 또는 `ZYTE_API_KEY` 환경 변수를 사용합니다. 환경 변수가 저장된 키보다 우선합니다. POSIX 환경에서 CLI와 같은 사용자 계정의 MCP 서버는 저장된 키를 자동으로 읽습니다. 상품 검색과 상품 ID로 가격을 찾는 요청에 유료 Zyte 호출이 발생할 수 있습니다. 매장·재고와 다른 서비스는 이 설정을 사용하지 않습니다. Zyte 오류는 실패로 반환하며 직접 조회로 자동 전환하지 않습니다. 키를 설정하지 않으면 기존 직접 조회를 사용합니다.
 
 GS25 재고는 인증이 필요합니다. `GS25_API_KEY`를 사용하거나, `GS25_LOCAL_ACCESS_TOKEN`과 `GS25_LOCAL_DEVICE_ID`를 함께 지정할 수 있습니다. 또는 `GS25_LOCAL_SESSION_FILE`에 비공개 세션 JSON의 절대 경로를 지정하세요. 파일은 현재 사용자가 소유한 비공개 일반 파일이어야 하며 POSIX 환경에서 지원합니다. 심볼릭 링크는 허용하지 않습니다. 환경변수와 파일 방식은 동시에 지정하지 않습니다.
 

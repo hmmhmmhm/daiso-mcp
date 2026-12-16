@@ -1,8 +1,7 @@
-/**
- * CLI 도움말 정의
- */
+/** CLI 도움말 정의 */
 
 export type CommandName =
+  | 'setup'
   | 'jp-products'
   | 'jp-product'
   | 'jp-stores'
@@ -54,6 +53,7 @@ export type CommandName =
   | 'seveneleven-catalog';
 
 export const COMMAND_LIST: CommandName[] = [
+  'setup',
   'jp-products',
   'jp-product',
   'jp-stores',
@@ -104,6 +104,7 @@ export const COMMAND_LIST: CommandName[] = [
 ];
 
 export const COMMAND_SUMMARY: Record<CommandName, string> = {
+  setup: 'Zyte 설정과 연결 확인',
   'jp-products': '일본 다이소 온라인 상품 검색 (JPY)',
   'jp-product': '일본 다이소 온라인 상품 상세',
   'jp-stores': '일본 다이소 매장 검색 (재고 미지원)',
@@ -156,6 +157,7 @@ export const COMMAND_SUMMARY: Record<CommandName, string> = {
 };
 
 export const COMMAND_DETAIL: Record<CommandName, string[]> = {
+  setup: ['사용법: daiso setup', 'Zyte 키를 선택적으로 설정하고 연결을 확인합니다. 상품 검색에 비용이 발생할 수 있습니다.'],
   codex: ['사용법: daiso codex [--exec] (daiso-local 등록 명령 출력 또는 실행)'],
   'opinet-average': ['사용법: daiso opinet-average [--json]'],
   'opinet-lowest': ['사용법: daiso opinet-lowest [--fuelCode 코드] [--areaCode 코드] [--count N] [--json]'],
