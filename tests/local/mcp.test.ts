@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -26,6 +27,11 @@ describe('local MCP server', () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     try {
       await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+      const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+      expect(client.getServerVersion()).toMatchObject({ name: 'daiso-local', version });
+      const output = vi.fn();
+      expect(await runCli(['--version'], { writeOut: output })).toBe(0);
+      expect(output).toHaveBeenCalledWith(expect.stringContaining(version));
       const result = await client.callTool({ name: 'search_products', arguments: { service: 'daiso', query: '상자', pageSize: 1 } });
       expect(result.isError).not.toBe(true);
       expect(JSON.stringify(result)).toContain('상자');

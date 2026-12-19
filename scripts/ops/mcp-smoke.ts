@@ -11,9 +11,9 @@ import { COMPACT_CATALOG, PUBLIC_TOOL_NAMES } from '../../src/core/compact/catal
  * MCP 클라이언트 관점 smoke 테스트
  */
 
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { DEFAULT_MCP_URL } from '../../src/cli/constants.js';
+import { connectSmokeClient, describeEndpoint, LOCAL_TOOL_NAMES } from './localSmoke.js';
+import { pathToFileURL } from 'node:url';
+import { smokeOptions, smokeErrorWriter } from './smokeOptions.js';
 
 type WriteFn = (message: string) => void;
 type SmokeService =
@@ -46,6 +46,7 @@ interface McpSmokeClient {
 }
 
 interface McpSmokeDeps {
+  toolsOnly?: boolean;
   endpoint?: string;
   createClient?: (endpoint: string) => Promise<McpSmokeClient>;
   writeOut?: WriteFn;
@@ -283,18 +284,8 @@ export const MCP_SMOKE_TOOLS = [
 ];
 export const MCP_SMOKE_TOOL_NAMES = MCP_SMOKE_TOOLS.map((tool) => tool.name);
 
-function parseServiceArg(argv: string[]): string | undefined {
-  const serviceIndex = argv.indexOf('--service');
-  if (serviceIndex >= 0) {
-    return argv[serviceIndex + 1];
-  }
-  return process.env.MCP_SMOKE_SERVICE;
-}
-
 export async function createSdkMcpSmokeClient(endpoint: string): Promise<McpSmokeClient> {
-  const client = new Client({ name: 'daiso-mcp-smoke', version: '1.0.0' });
-  const transport = new StreamableHTTPClientTransport(new URL(endpoint));
-  await client.connect(transport);
+  const client = await connectSmokeClient(endpoint);
 
   return {
     listTools: () => client.listTools(),
@@ -304,11 +295,14 @@ export async function createSdkMcpSmokeClient(endpoint: string): Promise<McpSmok
 }
 
 export async function runMcpSmoke(deps: McpSmokeDeps = {}): Promise<number> {
-  const endpoint = deps.endpoint || process.env.MCP_SMOKE_URL || DEFAULT_MCP_URL;
+  const endpoint = deps.toolsOnly ? 'stdio' : deps.endpoint || process.env.MCP_SMOKE_URL || 'stdio';
+  const local = endpoint === 'stdio';
+  const expected = local ? LOCAL_TOOL_NAMES : PUBLIC_TOOL_NAMES;
+  const scope = local ? '로컬' : '공개';
   const createClient = deps.createClient || createSdkMcpSmokeClient;
   const writeOut = deps.writeOut || ((message: string) => process.stdout.write(`${message}\n`));
-  const writeErr = deps.writeErr || ((message: string) => process.stderr.write(`${message}\n`));
-  const service = deps.service || parseServiceArg(process.argv.slice(2));
+  const writeErr = smokeErrorWriter(deps.writeErr || ((message: string) => process.stderr.write(`${message}\n`)), endpoint);
+  const service = deps.service ?? process.env.MCP_SMOKE_SERVICE;
   const smokeTools = service
     ? MCP_SMOKE_TOOLS.filter((tool) => tool.service === service)
     : MCP_SMOKE_TOOLS;
@@ -323,19 +317,24 @@ export async function runMcpSmoke(deps: McpSmokeDeps = {}): Promise<number> {
 
   let client: McpSmokeClient | undefined;
   try {
-    writeOut(`MCP smoke 연결: ${endpoint}`);
+    writeOut(`MCP smoke 연결: ${describeEndpoint(endpoint)}`);
     client = await createClient(endpoint);
 
     const tools = await client.listTools();
     const toolNames = new Set(tools.tools.map((tool) => tool.name));
-    const missingTools = PUBLIC_TOOL_NAMES.filter((name) => !toolNames.has(name));
-    if (tools.tools.length !== 10 || toolNames.size !== 10) {
-      writeErr('MCP smoke 실패: 공개 도구는 정확히 10개여야 합니다.');
+    const missingTools = expected.filter((name) => !toolNames.has(name));
+    if (tools.tools.length !== expected.length || toolNames.size !== expected.length) {
+      writeErr(`MCP smoke 실패: ${scope} 도구는 정확히 ${expected.length}개여야 합니다.`);
       return 1;
     }
     if (missingTools.length > 0) {
       writeErr(`MCP smoke 실패: 필수 도구 누락 - ${missingTools.join(', ')}`);
       return 1;
+    }
+
+    if (deps.toolsOnly) {
+      writeOut(`MCP smoke 통과: ${scope} 도구 ${expected.length}개 확인 (원본 호출 생략)`);
+      return 0;
     }
 
     const productSearches = new Map<string, Record<string, unknown>>();
@@ -379,7 +378,7 @@ export async function runMcpSmoke(deps: McpSmokeDeps = {}): Promise<number> {
       }
     }
 
-    writeOut(`MCP smoke 통과: 공개 도구 10개 확인 및 ${scenarios.length}개 호출 완료`);
+    writeOut(`MCP smoke 통과: ${scope} 도구 ${expected.length}개 확인 및 ${scenarios.length}개 호출 완료`);
     return 0;
   } catch (error) {
     const message = error instanceof Error ? error.message : '알 수 없는 오류';
@@ -390,8 +389,12 @@ export async function runMcpSmoke(deps: McpSmokeDeps = {}): Promise<number> {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  runMcpSmoke().then((exitCode) => {
-    process.exit(exitCode);
-  });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    const options = smokeOptions(process.argv.slice(2), 'mcp');
+    process.exitCode = await runMcpSmoke(options);
+  } catch (error) {
+    smokeErrorWriter(console.error)(error instanceof Error ? error.message : '검사를 완료하지 못했습니다.');
+    process.exitCode = 1;
+  }
 }

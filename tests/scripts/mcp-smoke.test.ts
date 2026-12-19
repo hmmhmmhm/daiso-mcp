@@ -147,6 +147,7 @@ describe('runMcpSmoke', () => {
       );
 
     const exitCode = await runMcpSmoke({
+      endpoint: 'https://public.example/mcp',
       createClient: async () => ({ listTools, callTool, close }),
       writeOut: () => undefined,
       writeErr: () => undefined,
@@ -196,6 +197,7 @@ describe('runMcpSmoke', () => {
       });
 
     const exitCode = await runMcpSmoke({
+      endpoint: 'https://public.example/mcp',
       service: 'gs25',
       createClient: async () => ({ listTools, callTool, close }),
       writeOut: () => undefined,
@@ -222,6 +224,7 @@ describe('runMcpSmoke', () => {
     });
 
     const exitCode = await runMcpSmoke({
+      endpoint: 'https://public.example/mcp',
       createClient: async () => ({ listTools, callTool, close }),
       writeOut: () => undefined,
       writeErr: (message) => {
@@ -247,6 +250,7 @@ describe('MCP 도구 오류 응답', () => {
     const errors: string[] = [];
     const close = vi.fn();
     const exitCode = await runMcpSmoke({
+      endpoint: 'https://public.example/mcp',
       service: 'gs25',
       createClient: async () => ({
         listTools: async () => ({ tools: PUBLIC_TOOL_NAMES.map((name) => ({ name })) }),
@@ -268,6 +272,7 @@ describe('MCP 도구 오류 응답', () => {
 
   it.each(['not json', '[]', ''])('성공 응답도 JSON 객체 검증을 유지한다: %s', async (text) => {
     const exitCode = await runMcpSmoke({
+      endpoint: 'https://public.example/mcp',
       service: 'gs25',
       createClient: async () => ({
         listTools: async () => ({ tools: PUBLIC_TOOL_NAMES.map((name) => ({ name })) }),
@@ -292,6 +297,7 @@ describe('공개 도구 개수 회귀 방지', () => {
     const callTool = vi.fn();
     const close = vi.fn();
     const code = await runMcpSmoke({
+      endpoint: 'https://public.example/mcp',
       service: 'gs25',
       createClient: async () => ({
         listTools: async () => ({ tools: names.map((name) => ({ name })) }),

@@ -4,7 +4,7 @@
 
 ## 운영 스크립트
 
-- `scripts/ops/mcp-smoke.ts`: 배포된 MCP 엔드포인트에서 대표 도구 목록과 호출 결과를 확인합니다.
+- `scripts/ops/mcp-smoke.ts`: 기본으로 로컬 stdio MCP를 검사합니다. [로컬 도구만 확인하는 방법](ops/README.md#로컬-cli와-mcp-확인)은 원본 서비스에 요청을 보내지 않습니다.
 - `scripts/ops/cli-smoke.ts`: 빌드된 CLI가 주요 사용자 시나리오를 처리하는지 확인합니다.
 - `scripts/ops/generate-openapi.ts`: API 라우트 기반 OpenAPI 산출물을 생성합니다.
 - `scripts/ops/workers-chart-data.ts`, `scripts/ops/workers-chart-renderer.ts`, `scripts/ops/update-workers-invocations-chart.ts`: Cloudflare Workers 호출량을 집계하고 중앙을 비운 픽셀 일러스트 배경에 픽셀 글꼴·도트 눈금·게임 UI 패널로 실제 그래프를 합성해 갱신합니다. 작은 스티커는 선과 수치 라벨을 피하는 빈 공간에만 자동 배치합니다.

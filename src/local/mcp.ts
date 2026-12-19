@@ -1,4 +1,5 @@
 /** Local stdio MCP server. It calls the Daiso service directly without the hosted API. */
+import { packageVersion } from './packageVersion.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { ServiceRegistry } from '../core/registry.js';
@@ -39,7 +40,7 @@ export function createLocalMcpServer(): McpServer {
   registry.register(createCompareService);
   const tools = registry.getAllTools();
   const supported = new Set(tools.map((tool) => tool.name));
-  const server = new McpServer({ name: 'daiso-local', version: '1.0.0' });
+  const server = new McpServer({ name: 'daiso-local', version: packageVersion() });
   const groups = COMPACT_CATALOG.map((group) => ({
     ...group,
     description: `${group.description} 로컬에서 실행하며 원본 접근과 인증 상태에 따라 실패할 수 있습니다.`,

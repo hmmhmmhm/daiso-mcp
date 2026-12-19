@@ -4,6 +4,8 @@
 
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { smokeOptions, smokeErrorWriter } from './smokeOptions.js';
 import {
   CU_UPSTREAM_BLOCK_PATTERNS,
   EMART24_UPSTREAM_403_PATTERNS,
@@ -63,11 +65,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function validateHealth(stdout: string): string | null {
   const payload = parseJson(stdout);
-  if (!isRecord(payload) || payload.status !== 'ok') {
-    return 'health 응답 status가 ok가 아닙니다';
+  if (isRecord(payload)) {
+    if (payload.mode === 'local') {
+      return payload.status === 'ready' && payload.upstreamChecked === false
+        ? null
+        : '로컬 health 응답에서 ready 상태와 원본 미검사 표시를 확인할 수 없습니다';
+    }
+    if (payload.status === 'ok') return null;
   }
-
-  return null;
+  return 'health 응답 상태를 확인할 수 없습니다';
 }
 
 function validateApiEnvelope(
@@ -242,19 +248,12 @@ export const CLI_SMOKE_COMMANDS: CliSmokeCommand[] = [
   },
 ];
 
-function parseServiceArg(argv: string[]): string | undefined {
-  const serviceIndex = argv.indexOf('--service');
-  if (serviceIndex >= 0) {
-    return argv[serviceIndex + 1];
-  }
-  return process.env.CLI_SMOKE_SERVICE;
-}
-
 async function execCommand(command: string, args: string[]): Promise<CommandResult> {
   return await new Promise<CommandResult>((resolve, reject) => {
     const child = spawn(command, args, {
       stdio: ['ignore', 'pipe', 'pipe'],
       shell: false,
+      timeout: 60000,
     });
     let stdout = '';
     let stderr = '';
@@ -283,10 +282,10 @@ function matchesDegradedFailure(command: CliSmokeCommand, result: CommandResult)
 export async function runCliSmoke(deps: CliSmokeDeps = {}): Promise<number> {
   const runCommand = deps.runCommand || execCommand;
   const writeOut = deps.writeOut || ((message: string) => process.stdout.write(`${message}\n`));
-  const writeErr = deps.writeErr || ((message: string) => process.stderr.write(`${message}\n`));
+  const writeErr = smokeErrorWriter(deps.writeErr || ((message: string) => process.stderr.write(`${message}\n`)));
   const command = deps.command || process.execPath;
   const cliPath = deps.cliPath || DEFAULT_CLI_PATH;
-  const service = deps.service || parseServiceArg(process.argv.slice(2));
+  const service = deps.service ?? process.env.CLI_SMOKE_SERVICE;
   const commands = service
     ? CLI_SMOKE_COMMANDS.filter((smokeCommand) => smokeCommand.service === service)
     : CLI_SMOKE_COMMANDS;
@@ -296,6 +295,7 @@ export async function runCliSmoke(deps: CliSmokeDeps = {}): Promise<number> {
     return 1;
   }
 
+  let degraded = 0;
   for (const smokeCommand of commands) {
     const { args, expectedExitCode = 0, validate } = smokeCommand;
     const fullArgs = [cliPath, ...args];
@@ -303,6 +303,7 @@ export async function runCliSmoke(deps: CliSmokeDeps = {}): Promise<number> {
     const result = await runCommand(command, fullArgs);
     if (result.exitCode !== expectedExitCode) {
       if (matchesDegradedFailure(smokeCommand, result)) {
+        degraded++;
         writeErr(`CLI smoke degraded: ${args.join(' ')} known upstream issue`);
         continue;
       }
@@ -313,7 +314,7 @@ export async function runCliSmoke(deps: CliSmokeDeps = {}): Promise<number> {
       if (result.stderr) {
         writeErr(result.stderr.trim());
       }
-      return result.exitCode;
+      return result.exitCode || 1;
     }
 
     try {
@@ -331,12 +332,16 @@ export async function runCliSmoke(deps: CliSmokeDeps = {}): Promise<number> {
     }
   }
 
-  writeOut(`${commands.length} CLI smoke command(s) passed`);
+  writeOut(`${commands.length - degraded} CLI smoke command(s) passed${degraded ? `, ${degraded} degraded` : ''}`);
   return 0;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  runCliSmoke().then((exitCode) => {
-    process.exit(exitCode);
-  });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    const options = smokeOptions(process.argv.slice(2), 'cli');
+    process.exitCode = await runCliSmoke(options);
+  } catch (error) {
+    smokeErrorWriter(console.error)(error instanceof Error ? error.message : '검사를 완료하지 못했습니다.');
+    process.exitCode = 1;
+  }
 }

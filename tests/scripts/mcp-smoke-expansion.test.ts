@@ -36,6 +36,7 @@ const invoke = async (service: string, payload: unknown) => {
     );
   const errors: string[] = [];
   const code = await runMcpSmoke({
+    endpoint: 'https://public.example/mcp',
     service,
     createClient: async () => ({
       listTools: async () => ({ tools: PUBLIC_TOOL_NAMES.map((name) => ({ name })) }),
