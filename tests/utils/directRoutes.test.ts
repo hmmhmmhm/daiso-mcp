@@ -165,6 +165,10 @@ const validResponses: Record<string, unknown> = {
   'dtryx-movies': { RetCode: 'success', Recordset: [] },
   'dtryx-play-dates': { RetCode: 'success', Recordset: [] },
   'dtryx-timetable': { RetCode: 'success', Recordset: [] },
+  'dtryx-cinemas': {
+    RetCode: 'success',
+    Recordset: [{ CinemaCd: '000067', BrandCd: 'indieart', CinemaNm: '아트하우스모모' }],
+  },
 };
 it('validates every official route fixture and uses the same descriptor for checks', async () => {
   for (const [key, value] of Object.entries(validResponses)) {
@@ -223,6 +227,7 @@ it('rejects endpoint business failure and invalid coordinates instead of accepti
   await expect(
     requestDirectRoute('dtryx-timetable', { brandCode: 'indieart', cinemaCode: '000067' }, 3000),
   ).rejects.toThrow('invalid-input');
+  await expect(requestDirectRoute('dtryx-cinemas', { brandCode: 'etc' }, 3000)).rejects.toThrow();
   expect(await checkDirectRoute('cu-store', 0)).toMatchObject({ reason: 'timeout' });
 });
 it('bounds streaming bodies and supports cancellation after fetch starts', async () => {

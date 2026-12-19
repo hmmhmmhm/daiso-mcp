@@ -8,6 +8,15 @@ import { createGetRemainingSeatsTool } from '../../../../src/services/dtryx/tool
 import { createListCinemasTool } from '../../../../src/services/dtryx/tools/listCinemas.js';
 import { createListNowShowingTool } from '../../../../src/services/dtryx/tools/listNowShowing.js';
 
+// 극장 목록 원본 조회는 catalog 테스트에서 따로 검증하고, 여기서는 내장 목록으로 고정합니다.
+vi.mock('../../../../src/services/dtryx/catalog.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  loadDtryxCatalog: async () => ({
+    source: 'builtin',
+    cinemas: (await import('../../../../src/services/dtryx/location.js')).DTRYX_CINEMAS,
+  }),
+}));
+
 const mockFetch = vi.fn();
 
 beforeEach(() => {
@@ -157,15 +166,12 @@ describe('dtryx_get_remaining_seats', () => {
     expect(payload.searchedCinemaCount).toBe(3);
   });
 
-  it('극장 미지정이면 카탈로그 전체를 조회한다', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ Recordset: [] }));
+  it('극장 조건이 없으면 조회하지 않고 오류로 안내한다', async () => {
+    const response = await createGetRemainingSeatsTool().handler({ playDate: '20260820' });
 
-    const payload = parsePayload(
-      await createGetRemainingSeatsTool().handler({ playDate: '20260820' }),
-    );
-
-    expect(payload.searchedCinemaCount).toBeGreaterThan(1);
-    expect(mockFetch.mock.calls.length).toBe(payload.searchedCinemaCount);
+    expect(response.isError).toBe(true);
+    expect(response.content[0]?.text).toContain('region');
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it('일부 극장이 실패해도 나머지 결과를 반환한다', async () => {
@@ -174,7 +180,7 @@ describe('dtryx_get_remaining_seats', () => {
       .mockRejectedValue(new Error('upstream down'));
 
     const payload = parsePayload(
-      await createGetRemainingSeatsTool().handler({ playDate: '20260820' }),
+      await createGetRemainingSeatsTool().handler({ region: '서울', playDate: '20260820' }),
     );
 
     expect(payload.count).toBe(1);

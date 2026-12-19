@@ -49,9 +49,14 @@ export function hasDtryxRelayOptions(options: DtryxTransportOptions): boolean {
   return Object.values(options).some((value) => value !== undefined);
 }
 
+export type DtryxRelayPath = 'movies' | 'play-dates' | 'timetable' | 'cinemas';
+/** 극장 목록(cinemas)은 고정 조회라 빈 본문을 보냅니다. */
+export type DtryxRelayBody =
+  { brandCode: string; cinemaCode: string; playDate?: string } | Record<string, never>;
+
 export async function requestDtryxRelay<T>(
-  path: 'movies' | 'play-dates' | 'timetable',
-  body: { brandCode: string; cinemaCode: string; playDate?: string },
+  path: DtryxRelayPath,
+  body: DtryxRelayBody,
   options: DtryxTransportOptions,
   timeout: number,
 ): Promise<T> {
@@ -81,8 +86,8 @@ function validateRelay(options: DtryxTransportOptions): void {
 }
 
 async function requestDtryxRelayRaw<T>(
-  path: 'movies' | 'play-dates' | 'timetable',
-  body: { brandCode: string; cinemaCode: string; playDate?: string },
+  path: DtryxRelayPath,
+  body: DtryxRelayBody,
   options: DtryxTransportOptions,
   timeout: number,
 ): Promise<T> {

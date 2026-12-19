@@ -9,8 +9,10 @@ import {
   requestDtryxRelay,
   type DtryxTransportOptions,
 } from './transport.js';
-import { DTRYX_API } from './api.js';
+import { DTRYX_API, buildDtryxCinemaListUrl } from './api.js';
 import type {
+  DtryxCinemaListItem,
+  DtryxCinemaListResponse,
   DtryxMovie,
   DtryxMovieResponse,
   DtryxPlayDate,
@@ -51,7 +53,6 @@ async function requestDtryx<T>(
   params: Record<string, string>,
   timeout = DEFAULT_TIMEOUT_MS,
 ): Promise<T> {
-  const { controller, timeoutId } = createTimeoutController(timeout);
   const query = new URLSearchParams({
     ChannelCd: DTRYX_API.CHANNEL_CODE,
     EngVerYn: 'N',
@@ -59,7 +60,11 @@ async function requestDtryx<T>(
     ...params,
   });
   const url = `${DTRYX_API.BASE_URL}${DTRYX_API.THIRDPARTY_PATH}/${endpoint}?${query.toString()}`;
+  return getDtryxJson<T>(url, timeout);
+}
 
+async function getDtryxJson<T>(url: string, timeout: number): Promise<T> {
+  const { controller, timeoutId } = createTimeoutController(timeout);
   try {
     const response = await fetch(url, {
       method: 'GET',
@@ -234,6 +239,17 @@ export async function fetchDtryxNowShowing(
         ? undefined
         : toNumber(item.RunningTime),
   }));
+}
+
+/** 극장 목록 원본 행을 조회합니다. 가공은 카탈로그 모듈이 맡습니다. */
+export async function fetchDtryxCinemaList(
+  options: DtryxTransportOptions,
+  timeout: number,
+): Promise<DtryxCinemaListItem[]> {
+  const response = hasDtryxRelayOptions(options)
+    ? await requestDtryxRelay<DtryxCinemaListResponse>('cinemas', {}, options, timeout)
+    : await getDtryxJson<DtryxCinemaListResponse>(buildDtryxCinemaListUrl().toString(), timeout);
+  return response.Recordset;
 }
 
 export { toYyyymmdd };

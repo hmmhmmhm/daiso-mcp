@@ -3,6 +3,15 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { afterEach, expect, it, vi } from 'vitest';
 import app from '../../src/index.js';
 import { buildConfigStatus } from '../../src/api/configStatus.js';
+
+// 극장 목록 원본 조회는 catalog 테스트에서 따로 검증하고, 여기서는 내장 목록으로 고정합니다.
+vi.mock('../../src/services/dtryx/catalog.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  loadDtryxCatalog: async () => ({
+    source: 'builtin',
+    cinemas: (await import('../../src/services/dtryx/location.js')).DTRYX_CINEMAS,
+  }),
+}));
 const env = {
   DTRYX_RELAY_URL: 'https://relay.example',
   DTRYX_RELAY_TOKEN: 'test-token',

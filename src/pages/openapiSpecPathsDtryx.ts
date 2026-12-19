@@ -46,7 +46,7 @@ const query = (name: string, description: string, schema: object = text) => ({
 });
 const filters = [
   query('keyword', '극장명 부분 검색'),
-  query('brandCode', '브랜드 코드. 미등록 극장을 조회할 때 cinemaCode와 함께 지정합니다.'),
+  query('brandCode', '브랜드 코드. 극장 목록에 없는 극장을 조회할 때 cinemaCode와 함께 지정합니다.'),
 ];
 const selector = [query('cinemaCode', '극장 코드 (예: 000067)'), ...filters];
 const region = query('region', '광역 지역명. 극장명과 함께 지정하면 두 조건을 모두 적용합니다.');
@@ -90,10 +90,12 @@ export const OPENAPI_PATHS_DTRYX = {
       operationId: 'dtryxListCinemas',
       summary: '디트릭스 독립·예술영화관 목록',
       description:
-        '확인된 극장 카탈로그를 검색합니다. 전체 제휴 극장 목록이나 실시간 위치 정보는 아닙니다.',
+        '디트릭스 원본 극장 목록을 검색합니다. 목록은 한 시간 재사용하며, 조회에 실패하면 내장 목록으로 대신하고 source를 builtin으로 표시합니다. 좌표는 제공하지 않습니다.',
       parameters: [...filters, region, limit],
       responses: responses({
+        source: { type: 'string', enum: ['live', 'builtin'] },
         filters: { type: 'object' },
+        totalCount: integer,
         count: integer,
         cinemas: { type: 'array', items: cinema },
       }),
@@ -104,7 +106,7 @@ export const OPENAPI_PATHS_DTRYX = {
       operationId: 'dtryxListNowShowing',
       summary: '디트릭스 극장 상영작 조회',
       description:
-        'cinemaCode 또는 keyword가 필요합니다. 극장명 검색은 첫 번째 일치 극장을 선택합니다.',
+        'cinemaCode 또는 keyword가 필요합니다. 극장명 검색은 이름이 정확히 일치하는 극장을 먼저 고르고, 나머지 검색 결과는 candidates로 반환합니다.',
       parameters: [
         ...selector,
         query('includePlayDates', '상영 가능한 날짜 포함', { type: 'boolean', default: false }),
@@ -112,6 +114,7 @@ export const OPENAPI_PATHS_DTRYX = {
       ],
       responses: responses({
         cinema,
+        candidates: { type: 'array', items: cinema },
         count: integer,
         movies: { type: 'array', items: movie },
         playDates: {
@@ -129,7 +132,7 @@ export const OPENAPI_PATHS_DTRYX = {
       operationId: 'dtryxGetRemainingSeats',
       summary: '디트릭스 상영시간표와 잔여 좌석 조회',
       description:
-        '극장 조건이 없으면 카탈로그 전체를 조회합니다. 일부 실패는 failedCinemas에 표시하고 전체 실패는 503을 반환합니다.',
+        'cinemaCode, keyword, region, brandCode 중 하나가 필요합니다. 조건이 없거나 조건에 맞는 극장이 20곳을 넘으면 400을 반환합니다. 일부 실패는 failedCinemas에 표시하고 전체 실패는 503을 반환합니다.',
       parameters: [
         ...selector,
         region,

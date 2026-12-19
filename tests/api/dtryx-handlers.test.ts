@@ -9,6 +9,15 @@ import {
   handleDtryxListNowShowing,
 } from '../../src/api/dtryxHandlers.js';
 
+// 극장 목록 원본 조회는 catalog 테스트에서 따로 검증하고, 여기서는 내장 목록으로 고정합니다.
+vi.mock('../../src/services/dtryx/catalog.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  loadDtryxCatalog: async () => ({
+    source: 'builtin',
+    cinemas: (await import('../../src/services/dtryx/location.js')).DTRYX_CINEMAS,
+  }),
+}));
+
 const mockFetch = vi.fn();
 
 beforeEach(() => {

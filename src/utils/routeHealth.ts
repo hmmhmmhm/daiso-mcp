@@ -28,6 +28,7 @@ export const ROUTE_KEYS = [
   'dtryx-movies',
   'dtryx-play-dates',
   'dtryx-timetable',
+  'dtryx-cinemas',
   'cgv-theaters',
   'cgv-movies',
   'cgv-timetable',

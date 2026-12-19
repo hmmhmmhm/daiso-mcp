@@ -5,8 +5,13 @@
 import { ServiceError } from '../core/errors.js';
 import { dtryxTransportFromBindings } from '../services/dtryx/transport.js';
 
-import { resolveDtryxCinemas } from '../services/dtryx/location.js';
-import { DTRYX_INVALID_INPUT, hasInvalidDtryxOptions } from '../services/dtryx/validation.js';
+import { pickDtryxCinema, resolveDtryxCinemas } from '../services/dtryx/location.js';
+import { DTRYX_CATALOG_TIMEOUT_MS, loadDtryxCatalog } from '../services/dtryx/catalog.js';
+import {
+  DTRYX_INVALID_INPUT,
+  getDtryxSeatScopeError,
+  hasInvalidDtryxOptions,
+} from '../services/dtryx/validation.js';
 import {
   fetchDtryxNowShowing,
   fetchDtryxPlayDates,
@@ -28,21 +33,25 @@ export async function handleDtryxListCinemas(c: ApiContext) {
   if (hasInvalidDtryxOptions({ limit })) {
     return errorResponse(c, 'DTRYX_INVALID_INPUT', DTRYX_INVALID_INPUT, 400);
   }
-  const cinemas = resolveDtryxCinemas({ keyword, region, brandCode }).slice(0, limit);
+  const catalog = await loadDtryxCatalog(dtryxTransportFromBindings(c.env));
+  const all = resolveDtryxCinemas({ keyword, region, brandCode }, catalog.cinemas);
+  const cinemas = all.slice(0, limit);
 
   return successResponse(
     c,
     {
+      source: catalog.source,
       filters: {
         keyword: keyword || null,
         region: region || null,
         brandCode: brandCode || null,
         limit,
       },
+      totalCount: all.length,
       count: cinemas.length,
       cinemas,
     },
-    { total: cinemas.length, pageSize: limit },
+    { total: all.length, pageSize: limit },
   );
 }
 
@@ -55,10 +64,19 @@ export async function handleDtryxListNowShowing(c: ApiContext) {
   if (hasInvalidDtryxOptions({ timeoutMs })) {
     return errorResponse(c, 'DTRYX_INVALID_INPUT', DTRYX_INVALID_INPUT, 400);
   }
-  const cinema =
-    cinemaCode || keyword ? resolveDtryxCinemas({ cinemaCode, keyword, brandCode })[0] : undefined;
+  const catalog = await loadDtryxCatalog(
+    dtryxTransportFromBindings(c.env),
+    Math.min(timeoutMs, DTRYX_CATALOG_TIMEOUT_MS),
+  );
+  const picked =
+    cinemaCode || keyword
+      ? pickDtryxCinema(
+          resolveDtryxCinemas({ cinemaCode, keyword, brandCode }, catalog.cinemas),
+          keyword,
+        )
+      : undefined;
 
-  if (!cinema) {
+  if (!picked) {
     return errorResponse(
       c,
       'DTRYX_CINEMA_NOT_FOUND',
@@ -67,6 +85,7 @@ export async function handleDtryxListNowShowing(c: ApiContext) {
     );
   }
 
+  const { cinema, candidates } = picked;
   try {
     const request = {
       brandCode: cinema.brandCode,
@@ -84,6 +103,7 @@ export async function handleDtryxListNowShowing(c: ApiContext) {
       c,
       {
         cinema,
+        candidates,
         count: movies.length,
         movies,
         playDates: includePlayDates ? playDates : undefined,
@@ -109,7 +129,20 @@ export async function handleDtryxGetRemainingSeats(c: ApiContext) {
   if (hasInvalidDtryxOptions({ limit, timeoutMs, playDate })) {
     return errorResponse(c, 'DTRYX_INVALID_INPUT', DTRYX_INVALID_INPUT, 400);
   }
-  const cinemas = resolveDtryxCinemas({ cinemaCode, keyword, brandCode, region });
+  const filters = { cinemaCode, keyword, region, brandCode };
+  const missingFilter = getDtryxSeatScopeError(filters, 0);
+  if (missingFilter) {
+    return errorResponse(c, 'DTRYX_FILTER_REQUIRED', missingFilter, 400);
+  }
+  const catalog = await loadDtryxCatalog(
+    dtryxTransportFromBindings(c.env),
+    Math.min(timeoutMs, DTRYX_CATALOG_TIMEOUT_MS),
+  );
+  const cinemas = resolveDtryxCinemas(filters, catalog.cinemas);
+  const scopeError = getDtryxSeatScopeError(filters, cinemas.length);
+  if (scopeError) {
+    return errorResponse(c, 'DTRYX_FILTER_REQUIRED', scopeError, 400);
+  }
 
   if (cinemas.length === 0) {
     return errorResponse(

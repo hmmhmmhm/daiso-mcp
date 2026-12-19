@@ -62,6 +62,10 @@ it('rejects malformed product identities and stock quantities before normalizati
     ['dtryx-movies', { RetCode: 'success', Recordset: [{}] }],
     ['dtryx-play-dates', { RetCode: 'success', Recordset: [{}] }],
     [
+      'dtryx-cinemas',
+      { RetCode: 'success', Recordset: [{ CinemaCd: '000067', BrandCd: 'indieart' }] },
+    ],
+    [
       'dtryx-timetable',
       {
         RetCode: 'success',

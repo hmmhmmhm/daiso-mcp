@@ -1,16 +1,21 @@
 /** 고정 공개 API만 허용하는 디트릭스 전용 중계입니다. */
 import { createHttpRelay, RelayError, abortable, readJson, type HttpRelayOptions } from './http-relay.js';
-import { DTRYX_API } from '../../src/services/dtryx/api.js';
+import { DTRYX_API, buildDtryxCinemaListUrl } from '../../src/services/dtryx/api.js';
 
-type Route = 'timetable' | 'play-dates' | 'movies';
+type Route = 'timetable' | 'play-dates' | 'movies' | 'cinemas';
 interface Params {
   brandCode: string;
   cinemaCode: string;
   playDate?: string;
 }
-function validate(value: unknown, route: Route): Params {
+function validate(value: unknown, route: Route): Params | Record<string, never> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new RelayError(400);
   const p = value as Record<string, unknown>;
+  // 극장 목록은 고정 조회라 본문 값을 받지 않습니다.
+  if (route === 'cinemas') {
+    if (Object.keys(p).length !== 0) throw new RelayError(400);
+    return {};
+  }
   const keys =
     route === 'timetable' ? ['brandCode', 'cinemaCode', 'playDate'] : ['brandCode', 'cinemaCode'];
   if (
@@ -32,7 +37,8 @@ function validate(value: unknown, route: Route): Params {
   return p as unknown as Params;
 }
 
-async function upstream(route: Route, p: Params, signal: AbortSignal, fetcher: typeof fetch) {
+function upstreamUrl(route: Route, p: Params): URL {
+  if (route === 'cinemas') return buildDtryxCinemaListUrl();
   const key =
     route === 'timetable' ? 'TIMETABLE_LIST' : route === 'movies' ? 'MOVIE_NOW' : 'PLAY_DATE_LIST';
   const url = new URL(
@@ -54,6 +60,11 @@ async function upstream(route: Route, p: Params, signal: AbortSignal, fetcher: t
     route === 'play-dates' ? 'MovieCd' : 'ImgSize',
     route === 'play-dates' ? '' : 'small',
   );
+  return url;
+}
+
+async function upstream(route: Route, p: Params, signal: AbortSignal, fetcher: typeof fetch) {
+  const url = upstreamUrl(route, p);
   const response = await abortable(
     fetcher(url, {
       method: 'GET',
@@ -89,7 +100,7 @@ export function createDtryxRelay(token: string, options: Pick<HttpRelayOptions, 
   return createHttpRelay(token, {
     ...options,
     prefix: '/v1/dtryx/',
-    operations: ['timetable', 'play-dates', 'movies'],
+    operations: ['timetable', 'play-dates', 'movies', 'cinemas'],
     validate: (value, operation) => validate(value, operation as Route),
     upstream: (operation, params, signal, fetcher) => upstream(operation as Route, params as Params, signal, fetcher),
   });
