@@ -2,6 +2,16 @@
 
 확인된 로컬 전환 빌드를 `daiso`로 실행한다고 가정한다. 공개된 이전 npm 패키지의 동작은 보장하지 않는다. `--json`은 구조화된 응답을 반환한다. 공백이 포함된 값은 셸에서 따옴표로 감싼다. 오류나 수량 미확인을 품절로 바꾸지 않는다.
 
+## 실행과 설정
+
+```bash
+daiso --version
+daiso health
+daiso setup status --json
+```
+
+2.3.0부터 제공하는 `setup status`는 설정 출처만 확인한다. 원본에 연결하지 않으며 키와 파일 경로를 출력하지 않는다. 키나 세션을 채팅으로 받지 않는다. 사용자가 직접 설정할 때는 터미널에서 `daiso`를 열고 5번을 선택하면 된다. npm 2.2.0에는 이 메뉴와 `setup status`가 없다.
+
 ## 상품과 재고
 
 ```bash
@@ -9,6 +19,7 @@ daiso products 수납박스 --json
 daiso product 1034604 --json
 daiso stores 강남역 --limit 10 --json
 daiso inventory 1034604 --keyword 강남역 --json
+daiso inventory --name 수납박스 --keyword 강남역 --productLimit 5 --json
 daiso display-location 1034604 04515 --json
 daiso jp-products 収納 --json
 daiso jp-stores 東京 --json
@@ -30,6 +41,7 @@ daiso seveneleven-products 삼각김밥 --size 20 --json
 daiso seveneleven-stores "안산 중앙역" --limit 10 --json
 daiso seveneleven-inventory 핫식스 --storeKeyword "안산 중앙역" --storeLimit 10 --json
 daiso emart24-products 커피 --pageSize 10 --json
+daiso emart24-inventory 커피 --storeKeyword 강남 --storeLimit 10 --json
 daiso emart24-inventory 8800244010504 --bizNoArr 28339,05015 --json
 daiso get /api/oliveyoung/products --keyword 선크림 --json
 ```

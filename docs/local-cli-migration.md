@@ -21,7 +21,31 @@ npm으로 설치했다면 `daiso setup`에서 Zyte 키 사용 여부를 선택�
 
 `health`는 로컬 프로그램의 준비 상태이며 원본 서비스 상태를 확인하지 않습니다. 재고 조회의 상품 ID는 검색 결과에서 선택하세요. `--json`으로 전체 응답을 볼 수 있습니다.
 
+### 2.3.0부터 조회 결과 처리하기
+
+조회 명령에 `--json`을 붙이면 성공 시 표준 출력으로 결과를 받습니다. 입력이나 API 요청이 실패하면 종료 코드는 1이고 표준 오류에 JSON 한 건이 남습니다. 오류 코드는 `error.code`, 안내는 `error.message`와 선택 항목인 `diagnostics.hint`를 확인하세요. 성공한 응답에서도 원본이 수량을 제공하지 않은 매장은 `null`일 수 있습니다. 수량이 0인 매장과 구별하세요.
+
+상품명을 알면 `node dist/bin.js inventory --name 수납박스 --keyword 강남역 --productLimit 5 --json`을 사용하세요. MCP의 `check_inventory`에서 `service=daiso`, `operation=by_name`으로 조회하는 것과 같습니다. `productLimit`은 상품 후보 수이고, 재고는 `selectedProduct` 한 상품만 확인합니다. 정확한 상품 ID를 알고 있다면 `--name` 대신 ID를 사용하세요. 두 방식 모두 상품 정보 검색에 설정한 Zyte를 사용할 수 있습니다. 상품 후보가 없을 때는 수량을 조회하지 않습니다.
+
+CU 매장은 `node dist/bin.js cu-stores 강남 --limit 2 --json`처럼 검색할 수 있습니다. 좌표 검색에는 `--lat`과 `--lng`를 함께 지정하세요. 위치와 매장명 모두 생략하면 서울 기본 위치를 사용합니다. `locationSource`는 각각 `store_keyword`, `coordinates`, `default_seoul`입니다.
+
+### 설정 확인하기
+
+npm 2.2.0에서 `daiso setup`은 Zyte를 설정합니다. 5번 메뉴와 `setup status` 등 서비스별 설정 명령은 2.3.0부터 사용할 수 있습니다. npm 설치본은 아래의 `node dist/bin.js` 대신 `daiso`를 사용하세요.
+
+```sh
+node dist/bin.js setup status
+node dist/bin.js setup status --json
+node dist/bin.js setup --help
+```
+
+처음 실행할 때는 `node dist/bin.js`에서 **5번**을 선택하세요. `설정`이나 `setup status`를 입력해도 됩니다. 목록을 열거나 상태를 보는 동안 원본 서비스에는 요청하지 않습니다. 키가 필요하면 해당 서비스를 선택한 뒤 **표시되지 않음**이라는 문구가 보일 때만 입력하세요. 일반 검색창과 명령 인자에는 키를 입력하지 마세요.
+
+저장한 Zyte 키를 바꾸려면 `node dist/bin.js setup`에서 **2**를 입력합니다. 연결을 확인한 경우에만 기존 파일을 교체합니다. `ZYTE_API_KEY`를 환경변수로 지정하면 이 값이 파일보다 우선합니다. 상품 검색과 매장 재고의 연결을 따로 확인하는 방법은 [로컬 복구 절차](local-recovery.md)를 참고하세요.
+
 ## 로컬 MCP 연결
+
+로컬 표준 입출력 서버는 조회 도구 9개를 제공합니다. 공개 서비스에 있던 `submit_request`는 제공하지 않습니다. 저장소에서 `npm run mcp:smoke -- --tools-only`를 실행하면 빌드한 서버에 실제로 연결해 도구 목록만 비교합니다. 이 검사는 서비스 인증이나 원본 데이터의 정상 여부를 판정하지 않습니다.
 
 `daiso mcp --stdio`는 표준 입출력으로 MCP 클라이언트와 통신합니다. 클라이언트 설정에 설치된 Node와 DAISO 실행 파일의 절대 경로를 지정하세요.
 
