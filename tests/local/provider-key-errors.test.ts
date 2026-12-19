@@ -42,7 +42,8 @@ describe('local provider credential errors', () => {
       const output = `${errors.join(' ')} ${JSON.stringify(result)}`;
       expect(output).not.toContain('dummy-client-id');
       expect(output).not.toContain('dummy-client-secret');
-      expect(output).toContain('[REDACTED]');
+      expect(output).not.toContain('provider error');
+      expect(output).toContain(failure === 'response' ? 'HTTP 429' : '네트워크');
       expect(fetch).toHaveBeenCalledTimes(2);
       expect(fetch.mock.calls.every(([url]) => new URL(String(url)).hostname === 'openapi.naver.com')).toBe(true);
       for (const [, init] of fetch.mock.calls) {
@@ -77,7 +78,8 @@ describe('local provider credential errors', () => {
       expect(result.isError).toBe(true);
       const output = `${errors.join(' ')} ${JSON.stringify(result)}`;
       expect(output).not.toContain('dummy-key');
-      expect(output).toContain('[REDACTED]');
+      expect(output).not.toContain('provider error');
+      expect(output).toContain(failure === 'response' ? 'HTTP 403' : '네트워크');
       expect(fetch).toHaveBeenCalledTimes(2);
       expect(fetch.mock.calls.every(([url]) => new URL(String(url)).hostname === 'www.opinet.co.kr')).toBe(true);
       expect(fetch.mock.calls.every(([url]) => new URL(String(url)).searchParams.get('certkey') === 'dummy-key+secret')).toBe(true);

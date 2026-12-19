@@ -64,7 +64,7 @@ export async function requestSevenElevenJson<T>(
       zyteTags: { service: 'seveneleven' },
     }).catch((error: unknown) => {
       if (error instanceof HttpError && error.status === 403) {
-        throw new HttpError(403, 'Forbidden', '세븐일레븐이 직접 요청을 거부했습니다. 공식 앱에서 확인하세요.');
+        throw new HttpError(403, 'Forbidden', '', undefined, '세븐일레븐이 직접 요청을 거부했습니다. 공식 앱에서 확인하세요.');
       }
       throw error;
     });

@@ -222,7 +222,7 @@ describe('fetchJson', () => {
     mockFetch.mockResolvedValue(new Response('Not Found', { status: 404, statusText: 'Not Found' }));
 
     await expect(fetchJson('https://example.com/api')).rejects.toThrow(
-      'API 요청 실패: 404 Not Found - Not Found',
+      'API 요청 실패: 404 Not Found',
     );
   });
 
@@ -230,7 +230,7 @@ describe('fetchJson', () => {
     mockFetch.mockResolvedValue(new Response('Server Error', { status: 500, statusText: 'Internal Server Error' }));
 
     await expect(fetchJson('https://example.com/api')).rejects.toThrow(
-      'API 요청 실패: 500 Internal Server Error - Server Error',
+      'API 요청 실패: 500 Internal Server Error',
     );
   });
 });
@@ -249,7 +249,7 @@ describe('fetchHtml', () => {
     mockFetch.mockResolvedValue(new Response('Forbidden', { status: 403, statusText: 'Forbidden' }));
 
     await expect(fetchHtml('https://example.com/page')).rejects.toThrow(
-      'API 요청 실패: 403 Forbidden - Forbidden',
+      'API 요청 실패: 403 Forbidden',
     );
   });
 });

@@ -121,7 +121,7 @@ describe('searchNaverLocalPlaces', () => {
         keyword: '강남역 카페',
         fetchImpl,
       }),
-    ).rejects.toThrow('quota exceeded');
+    ).rejects.toThrow('HTTP 429. 요청 한도');
   });
 
   it('비 JSON 오류 응답과 좌표 없는 성공 응답도 처리한다', async () => {
@@ -136,7 +136,7 @@ describe('searchNaverLocalPlaces', () => {
         keyword: '강남역 카페',
         fetchImpl: failedFetch,
       }),
-    ).rejects.toThrow('server unavailable');
+    ).rejects.toThrow('HTTP 503');
 
     const emptyFailedFetch = vi
       .fn<typeof fetch>()

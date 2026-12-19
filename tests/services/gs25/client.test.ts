@@ -264,7 +264,7 @@ describe('fetchGs25SearchProducts', () => {
       new Response('blocked', { status: 403, statusText: 'Forbidden' }),
     );
     await expect(fetchGs25SearchProducts('콜라', { zyteApiKey: 'test-key' })).rejects.toThrow(
-      'API 요청 실패: 403 Forbidden - blocked',
+      'API 요청 실패: 403 Forbidden',
     );
     expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(
@@ -278,7 +278,7 @@ describe('fetchGs25SearchProducts', () => {
     );
 
     await expect(fetchGs25SearchProducts('콜라')).rejects.toThrow(
-      'API 요청 실패: 403 Forbidden - forbidden',
+      'API 요청 실패: 403 Forbidden',
     );
   });
 });

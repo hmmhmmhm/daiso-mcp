@@ -31,20 +31,32 @@ export interface FetchRetryEvent {
   url: string;
 }
 
+// 원본 본문과 임의의 HTTP 사유 문구는 인증 정보나 개인정보를 포함할 수 있습니다.
+const publicReasons = new Set([
+  'Bad Request', 'Unauthorized', 'Forbidden', 'Not Found', 'Method Not Allowed',
+  'Request Timeout', 'Conflict', 'Gone', 'Unprocessable Entity', 'Too Many Requests',
+  'Internal Server Error', 'Server Error', 'Bad Gateway', 'Service Unavailable',
+  'Gateway Timeout', 'Origin timeout', 'Origin Timeout', 'Request Blocked',
+]);
+
 export class HttpError extends Error {
   readonly quota?: RelayQuota;
   readonly status: number;
   readonly statusText: string;
   readonly bodyText: string;
 
-  constructor(status: number, statusText: string, bodyText: string, headers?: Headers) {
-    const normalizedBody = bodyText.trim().replace(/\s+/g, ' ').slice(0, 300);
-    const detail = normalizedBody.length > 0 ? ` - ${normalizedBody}` : '';
-    super(`API 요청 실패: ${status} ${statusText}${detail}`);
+  constructor(status: number, statusText: string, bodyText: string, headers?: Headers, hint?: string) {
+    const label = publicReasons.has(statusText) ? ` ${statusText}` : '';
+    super(`API 요청 실패: ${status}${label}${hint ? ' - ' + hint : ''}`);
     this.name = 'HttpError';
     this.status = status;
     this.statusText = statusText;
     this.bodyText = bodyText;
+    // 서비스별 오류 판정에서만 원문을 사용하고, JSON 직렬화에는 포함하지 않습니다.
+    Object.defineProperties(this, {
+      statusText: { enumerable: false },
+      bodyText: { enumerable: false },
+    });
     this.quota = parseRelayQuota(status, headers);
   }
 }
@@ -267,7 +279,11 @@ export async function fetchJson<T>(url: string, options: FetchOptions = {}): Pro
       response.headers.get('content-type') || '',
     );
   }
-  return JSON.parse(body) as T;
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    throw new SyntaxError('API 응답이 올바른 JSON이 아닙니다.');
+  }
 }
 
 export async function fetchText(url: string, options: FetchOptions = {}): Promise<string> {

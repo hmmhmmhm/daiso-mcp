@@ -167,8 +167,12 @@ export async function searchKakaoPlaces(
       timeout: options.timeout ?? options.timeoutMs ?? 10000,
     });
   } catch (error) {
-    if (error instanceof HttpError)
-      throw new HttpError(error.status, redactSecrets(error.statusText, [key]), redactSecrets(error.bodyText, [key]));
+    if (error instanceof HttpError) {
+      const status = redactSecrets(error.statusText, [key]);
+      const masked = redactSecrets(error.bodyText, [key]);
+      const changed = status !== error.statusText || masked !== error.bodyText;
+      throw new HttpError(error.status, status, masked, undefined, changed ? '[REDACTED]' : undefined);
+    }
     if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError'))
       throw new DOMException(redactSecrets(error.message, [key]), error.name);
     throw new Error(redactSecrets(error instanceof Error ? error.message : String(error), [key]));

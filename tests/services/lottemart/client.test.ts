@@ -583,7 +583,7 @@ describe('searchLotteMartProducts', () => {
         keyword: '콜라',
         source: 'legacy',
       }),
-    ).rejects.toThrow('API 요청 실패: 522 Origin timeout - error code: 522');
+    ).rejects.toThrow('API 요청 실패: 522 Origin timeout');
 
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
@@ -601,7 +601,7 @@ describe('searchLotteMartProducts', () => {
         keyword: '콜라',
         source: 'legacy',
       }),
-    ).rejects.toThrow('API 요청 실패: 522 Origin timeout - error code: 522');
+    ).rejects.toThrow('API 요청 실패: 522 Origin timeout');
 
     expect(mockFetch).toHaveBeenCalledTimes(3);
   });
@@ -619,7 +619,7 @@ describe('searchLotteMartProducts', () => {
         storeName: '강변점',
         keyword: '콜라',
       }),
-    ).rejects.toThrow('기존 경로(API 요청 실패: 522 Origin timeout - error code: 522), 제타 경로');
+    ).rejects.toThrow('기존 경로(API 요청 실패: 522 Origin timeout), 제타 경로');
   });
 
   it('제타 대체 조회는 다음 페이지 토큰과 불완전한 상품 필드를 처리한다', async () => {

@@ -1,4 +1,4 @@
-import { readTextSafely, redactSecrets } from '../../utils/redactSecrets.js';
+import { fetchProviderJson } from '../../utils/providerJson.js';
 import type {
   OpinetAroundStationsResult,
   OpinetAveragePrice,
@@ -134,33 +134,10 @@ async function fetchOpinetJson(
   const apiKey = requireApiKey(options.apiKey);
   url.searchParams.set('certkey', apiKey);
 
-  let response: Response;
-  try {
-    response = await (options.fetchImpl ?? fetch)(url.toString(), {
-      redirect: 'manual',
-      signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
-    });
-  } catch (error) {
-    throw new Error(redactSecrets(error instanceof Error ? error.message : String(error), [apiKey]));
-  }
-  const bodyText = await readTextSafely(response, [apiKey]);
-  const safeBody = redactSecrets(bodyText, [apiKey]);
-
-  let parsed: OpinetEnvelope;
-  try {
-    parsed = JSON.parse(bodyText) as OpinetEnvelope;
-  } catch {
-    if (!response.ok)
-      throw new Error(
-        `opinet API 호출 실패: HTTP ${response.status} ${safeBody || `HTTP ${response.status}`}`,
-      );
-    throw new Error('opinet API 응답이 올바른 JSON이 아닙니다.');
-  }
-
-  if (!response.ok) {
-    throw new Error(`오피넷 API 호출 실패: HTTP ${response.status} ${safeBody}`);
-  }
-
+  const parsed = await fetchProviderJson<OpinetEnvelope>('오피넷', url, {
+    fetchImpl: options.fetchImpl,
+    timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+  });
   const oil = parsed?.RESULT?.OIL ?? parsed?.OIL;
   if (!parsed || oil === undefined || oil === null || typeof oil !== 'object')
     throw new Error('오피넷 API 응답이 올바르지 않습니다.');

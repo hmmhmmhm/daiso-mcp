@@ -236,7 +236,7 @@ describe('handleGs25SearchProducts', () => {
       expect.objectContaining({
         success: false,
         error: expect.objectContaining({
-          message: 'API 요청 실패: 403 Forbidden - blocked',
+          message: 'API 요청 실패: 403 Forbidden',
         }),
       }),
       500,
@@ -409,7 +409,7 @@ describe('handleGs25CheckInventory', () => {
       expect.objectContaining({
         success: false,
         error: expect.objectContaining({
-          message: 'API 요청 실패: 403 Forbidden - blocked',
+          message: 'API 요청 실패: 403 Forbidden',
         }),
       }),
       500,
