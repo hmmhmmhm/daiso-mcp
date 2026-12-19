@@ -56,7 +56,7 @@ function getProcessEnvValue(name: string): string | undefined {
 function requireApiKey(apiKey: string | undefined): string {
   const resolved = apiKey?.trim() || getProcessEnvValue('OPINET_API_KEY')?.trim();
   if (!resolved) {
-    throw new Error('OPINET_API_KEY 환경 변수가 필요합니다.');
+    throw new Error('OPINET_API_KEY 환경 변수가 필요합니다. daiso setup opinet으로 설정하세요.');
   }
   return resolved;
 }

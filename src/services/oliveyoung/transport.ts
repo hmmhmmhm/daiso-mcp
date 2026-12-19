@@ -199,7 +199,9 @@ async function requestOliveyoungRaw(
         throw new Error('올리브영 API 요청 시간 초과');
       }
       throw new Error(
-        '올리브영 직접 요청 실패. 운영자는 OY_RELAY_URL과 OY_RELAY_TOKEN으로 브라우저 릴레이를 설정해주세요.',
+        error instanceof HttpError
+          ? `올리브영 직접 요청 실패 (HTTP ${error.status}). 올리브영 공식 앱에서 확인하세요. 조회 실패는 품절이 아닙니다.`
+          : '올리브영 직접 요청 실패. 네트워크와 공식 앱의 서비스 상태를 확인하세요.',
         { cause: error },
       );
     }

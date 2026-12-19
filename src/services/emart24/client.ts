@@ -2,7 +2,7 @@
  * 이마트24 API 클라이언트
  */
 
-import { fetchJson } from '../../utils/http.js';
+import { fetchJson, HttpError } from '../../utils/http.js';
 import { EMART24_API } from './api.js';
 import {
   hasConvenienceRelay,
@@ -271,6 +271,11 @@ export async function searchEmart24StockByStores(
     ...emart24FetchOptions(timeout),
     method: 'GET',
     headers: EMART24_JSON_HEADERS,
+  }).catch((error: unknown) => {
+    if (error instanceof HttpError && error.status === 403) {
+      throw new HttpError(403, 'Forbidden', '이마트24 재고 요청이 거부되었습니다. 수량은 미확인입니다.');
+    }
+    throw error;
   });
 }
 

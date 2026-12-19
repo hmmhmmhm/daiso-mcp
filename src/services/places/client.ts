@@ -144,7 +144,7 @@ export async function searchNaverLocalPlaces(
     args.naverClientSecret?.trim() || getProcessEnvValue('NAVER_CLIENT_SECRET')?.trim();
 
   if (!naverClientId || !naverClientSecret) {
-    throw new Error('NAVER_CLIENT_ID와 NAVER_CLIENT_SECRET 환경 변수가 필요합니다.');
+    throw new Error('NAVER_CLIENT_ID와 NAVER_CLIENT_SECRET 환경 변수가 필요합니다. daiso setup naver로 설정하세요.');
   }
 
   const category = args.category ?? 'all';

@@ -157,7 +157,7 @@ export const COMMAND_SUMMARY: Record<CommandName, string> = {
 };
 
 export const COMMAND_DETAIL: Record<CommandName, string[]> = {
-  setup: ['사용법: daiso setup', 'Zyte 키를 선택적으로 설정하고 연결을 확인합니다. 상품 검색에 비용이 발생할 수 있습니다.'],
+  setup: ['사용법: daiso setup [status|kakao|naver|opinet|gs25]', 'status는 설정 여부만 확인합니다. kakao는 CGV 주변 검색, naver는 장소, opinet은 유가, gs25는 재고 세션 파일을 설정합니다.', 'Zyte 키를 선택적으로 설정하고 연결을 확인합니다. 상품 검색에 비용이 발생할 수 있습니다.'],
   codex: ['사용법: daiso codex [--exec] (daiso-local 등록 명령 출력 또는 실행)'],
   'opinet-average': ['사용법: daiso opinet-average [--json]'],
   'opinet-lowest': ['사용법: daiso opinet-lowest [--fuelCode 코드] [--areaCode 코드] [--count N] [--json]'],

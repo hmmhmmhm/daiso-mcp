@@ -16,6 +16,7 @@ export function printHelp(writeOut: (message: string) => void): void {
   writeOut('');
   writeOut('기본 실행:');
   writeOut('  daiso setup (선택 사항인 Zyte 설정과 연결 확인)');
+  writeOut('  daiso setup status (서비스별 인증 설정 확인)');
   writeOut('  daiso (인터랙티브 모드)');
   writeOut('  daiso --non-interactive (도움말 출력)');
   writeOut('');
@@ -26,7 +27,7 @@ export function printHelp(writeOut: (message: string) => void): void {
   writeOut('');
   writeOut('명령어:');
   for (const command of COMMAND_LIST) {
-    writeOut(`  ${command.padEnd(20, ' ')}${COMMAND_SUMMARY[command]}`);
+    writeOut(`  ${command.padEnd(23, ' ')}${COMMAND_SUMMARY[command]}`);
   }
   writeOut('');
   writeOut('예시:');

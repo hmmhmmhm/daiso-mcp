@@ -12,7 +12,7 @@ vi.mock('../src/services/cgv/client.js', () => ({
       { theaterCode: 'busan', theaterName: '서면', regionCode: '05' },
     ]),
 }));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 it('부산 좌표는 전국 첫 12개 대신 주변 CGV 장소를 공식 목록과 연결한다', async () => {
   const mockFetch = vi
     .fn()
@@ -59,9 +59,36 @@ it('같은 거리의 극장은 이름순으로 안정적으로 정렬한다', as
  expect(result.theaters.map((theater) => theater.theaterName)).toEqual(['서면', '서울1', '서울2']);
 });
 it.each(['searchMovies', 'getTimetable'])('위치가 해석돼도 주변 공식 극장이 없으면 %s 결과는 비운다', async (toolName) => {
+ vi.stubEnv('KAKAO_REST_API_KEY', 'free');
+ vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ documents: [] })));
  const tool = toolName === 'searchMovies'
  ? (await import('../src/services/cgv/tools/searchMovies.js')).createSearchMoviesTool()
  : (await import('../src/services/cgv/tools/getTimetable.js')).createGetTimetableTool();
  const result = await tool.handler({ latitude: 35.115, longitude: 129.041, playDate: '20261005' });
  expect(JSON.parse(result.content[0].text).resolvedTheater).toBeNull();
+});
+
+it('키 없이도 정확히 일치하는 공식 지점명은 거리 없이 찾는다', async () => {
+ const result = await fetchCgvNearbyTheaters({ keyword:'CGV 서면',regionCode:'05',playDate:'20261005' },{ kakaoRestApiKey:'' });
+ expect(result.theaters).toMatchObject([{theaterCode:'busan',distanceKm:null}]);
+ expect(result.geocodeUsed).toBe(false);
+});
+
+it('지역 코드 없이 공식 지점명을 찾으면 검색 지역은 null이다', async () => {
+  const result = await fetchCgvNearbyTheaters(
+    { keyword: '서면', playDate: '20261005' },
+    { kakaoRestApiKey: '' },
+  );
+  expect(result.regionCode).toBeNull();
+  expect(result.theaters[0].theaterCode).toBe('busan');
+});
+
+it('키가 있어도 카카오가 좌표를 찾지 못하면 실패한다', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => Response.json({ documents: [] })));
+  await expect(
+    fetchCgvNearbyTheaters(
+      { keyword: '미등록장소', playDate: '20261005' },
+      { kakaoRestApiKey: 'test-key' },
+    ),
+  ).rejects.toThrow('위치를 좌표로 변환하지 못했습니다: 미등록장소');
 });

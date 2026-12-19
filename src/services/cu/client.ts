@@ -119,6 +119,16 @@ async function requestCuJson<T>(
     body: JSON.stringify(body),
     zyteApiKey: options.apiKey,
     zyteTags: { service: 'cu' },
+  }).catch((error: unknown) => {
+    if (error instanceof TypeError && error.message === 'fetch failed') {
+      const reason = (error.cause as { code?: string } | undefined)?.code === 'UND_ERR_CONNECT_TIMEOUT'
+        ? '연결 시간 초과' : '연결 실패';
+      const hint = path === CU_API.STORE_PATH
+        ? '좌표를 빼고 매장명으로 검색하세요. 예) daiso cu-stores 강남'
+        : '재고를 확인하지 못했습니다. 포켓CU에서 확인하세요.';
+      throw new Error(`CU ${reason}. ${hint}`, { cause: error });
+    }
+    throw error;
   });
 }
 

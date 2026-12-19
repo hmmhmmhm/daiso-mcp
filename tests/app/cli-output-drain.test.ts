@@ -12,6 +12,10 @@ it('CLI는 큰 JSON 파이프 출력을 완전히 전달하고 반환된 종료 
     await writeFile(join(directory, 'bin.js'), await readFile(new URL('../../src/bin.ts', import.meta.url), 'utf8'));
     await mkdir(join(directory, 'local'));
     await writeFile(join(directory, 'local', 'zyteKey.js'), 'export function loadZyteKey() {}');
+    await writeFile(
+      join(directory, 'local', 'providers.js'),
+      'export function loadProviders() {} export async function setupProvider() { return 0; }',
+    );
     await writeFile(join(directory, 'local', 'setup.js'), 'export async function runSetup() { return 0; }');
     await writeFile(join(directory, 'cli.js'), `export async function runCli(args) {
       console.log(JSON.stringify({ data: 'x'.repeat(256 * 1024) }));

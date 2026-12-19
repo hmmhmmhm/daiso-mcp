@@ -153,12 +153,47 @@ export async function fetchCgvNearbyTheaters(
     ...options,
     zyteApiKey: options.zyteApiKey,
   });
+  const kakaoKey = options.kakaoRestApiKey ?? readGeocodeEnvironment().kakaoRestApiKey;
+  if (
+    !kakaoKey?.trim() &&
+    params.keyword?.trim() &&
+    params.latitude === undefined &&
+    params.longitude === undefined
+  ) {
+    // 거리 검색을 할 수 없을 때는 명시한 지점과 정확히 일치하는 한 곳만 허용합니다.
+    const keyword = params.keyword.trim();
+    const canonical = (name: string) => normalizeText(name).replace(/^(?:cgv|씨지브이)/u, '');
+    const exact = theaters.filter((item) => canonical(item.theaterName) === canonical(keyword));
+    if (exact.length === 1) {
+      return {
+        keyword,
+        latitude: null,
+        longitude: null,
+        geocodeUsed: false,
+        formattedAddress: null,
+        playDate: params.playDate,
+        regionCode: params.regionCode || null,
+        count: 1,
+        theaters: [
+          { ...exact[0], latitude: null, longitude: null, distanceKm: null, address: null },
+        ],
+      };
+    }
+    throw new Error(
+      '위치를 좌표로 변환하지 못했습니다. 정확한 CGV 지점명을 입력하거나 daiso setup kakao로 주변 검색을 설정하세요.',
+    );
+  }
   const location = await resolveCgvLocation(params, options);
   if (location.keyword && location.latitude === null)
     throw new Error(`위치를 좌표로 변환하지 못했습니다: ${location.keyword}`);
   const geocodeOptions = { ...readGeocodeEnvironment(), ...options };
   let resolvedCandidates: CgvResolvedTheater[];
   if (location.latitude !== null && location.longitude !== null) {
+    if (theaters.length > 0 && !kakaoKey?.trim()) {
+      throw new Error(
+        'CGV 주변 검색에 KAKAO_REST_API_KEY가 필요합니다. daiso setup kakao로 설정하거나 좌표 없이 지점명을 입력하세요.',
+      );
+    }
     // 주변 장소를 공식 CGV 목록에 연결하여 전국 앞부분만 검색하는 오류를 막습니다.
     const places = await searchKakaoPlaces('CGV', geocodeOptions, {
       latitude: location.latitude,

@@ -162,7 +162,7 @@ describe('fetchCgvNearbyTheaters', () => {
     expect(result.theaters[0].address).toContain('안산시');
   });
 
-  it('좌표만 있고 구글 키가 없으면 임의 근처 극장을 만들지 않는다', async () => {
+  it('카카오 키가 없으면 주변 검색을 빈 결과로 표시하지 않는다', async () => {
     mockFetch.mockResolvedValueOnce(
       new Response(
         JSON.stringify({
@@ -179,14 +179,11 @@ describe('fetchCgvNearbyTheaters', () => {
       ),
     );
 
-    const result = await fetchCgvNearbyTheaters({
+    await expect(fetchCgvNearbyTheaters({
       playDate: '20260315',
       latitude: 37.3171,
       longitude: 126.8389,
-    });
-
-    expect(result.count).toBe(0);
-    expect(result.theaters).toEqual([]);
+    }, { kakaoRestApiKey: '' })).rejects.toThrow('daiso setup kakao');
   });
 });
 

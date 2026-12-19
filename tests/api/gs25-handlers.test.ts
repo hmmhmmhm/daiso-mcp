@@ -290,7 +290,7 @@ describe('handleGs25CheckInventory', () => {
         error: {
           code: 'GS25_UPSTREAM_UNAVAILABLE',
           message:
-            'GS25 재고 서비스 인증을 사용할 수 없습니다. 운영자는 GS25_AUTH_SESSION_FILE의 인증 갱신 상태를 확인하세요. API 키 방식은 GS25_API_KEY 설정을 확인하세요. 로컬 CLI/MCP는 운영 중계의 GS25_AUTH_SESSION_FILE을 자동으로 사용하지 않습니다.',
+            'GS25 재고 서비스 인증을 사용할 수 없습니다. 로컬 세션은 daiso setup gs25로 지정하세요. 운영자는 GS25_AUTH_SESSION_FILE의 인증 갱신 상태를 확인하세요. API 키 방식은 GS25_API_KEY 설정을 확인하세요. 로컬 CLI/MCP는 운영 중계의 GS25_AUTH_SESSION_FILE을 자동으로 사용하지 않습니다.',
         },
       }),
       503,

@@ -1,4 +1,5 @@
 /** 세븐일레븐 공개 JSON API의 직접·중계 전송입니다. */
+import { HttpError } from '../../utils/http.js';
 import { withSevenElevenReadCache } from './readCache.js';
 import { fetchJsonWithZyteFallback } from '../../utils/zyteJsonFallback.js';
 import { SEVENELEVEN_API } from './api.js';
@@ -61,6 +62,11 @@ export async function requestSevenElevenJson<T>(
       body: method === 'POST' ? JSON.stringify(body || {}) : undefined,
       zyteApiKey,
       zyteTags: { service: 'seveneleven' },
+    }).catch((error: unknown) => {
+      if (error instanceof HttpError && error.status === 403) {
+        throw new HttpError(403, 'Forbidden', '세븐일레븐이 직접 요청을 거부했습니다. 공식 앱에서 확인하세요.');
+      }
+      throw error;
     });
   return options.bypassCache ? request() : withSevenElevenReadCache(path, body, timeout, request);
 }
