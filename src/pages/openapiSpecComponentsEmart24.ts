@@ -120,6 +120,21 @@ export const OPENAPI_EMART24_COMPONENT_SCHEMAS = {
             },
           },
           goodsInfo: { type: 'object', nullable: true },
+          selectionReason: {
+            type: 'string',
+            enum: ['explicit_code', 'exact_match', 'first_candidate'],
+          },
+          summary: {
+            type: 'object',
+            properties: {
+              requestedStoreCount: { type: 'integer' },
+              confirmedStoreCount: { type: 'integer' },
+              inStockCount: { type: 'integer' },
+              outOfStockCount: { type: 'integer' },
+              unknownStockCount: { type: 'integer' },
+              unknownStoreCodes: { type: 'array', items: { type: 'string' } },
+            },
+          },
           count: { type: 'integer', example: 1 },
           stores: {
             type: 'array',

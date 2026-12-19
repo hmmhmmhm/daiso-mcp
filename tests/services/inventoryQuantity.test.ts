@@ -3,10 +3,10 @@ import { parseInventoryQuantity } from '../../src/services/inventoryQuantity.js'
 import { normalizeStore, sortGs25Stores, extractGs25ProductCandidates } from '../../src/services/gs25/storeUtils.js';
 import { selectCuStockItem, cuStockSelectionReason } from '../../src/services/cu/productSelection.js';
 
-it.each([undefined, null, {}, false, '', ' ', '3bad', 'bad', -1, 1.5, NaN, Infinity])('unknown quantity %s does not become zero', (value) => {
+it.each([undefined, null, {}, false, '', ' ', '3bad', 'bad', '0x10', '1e2', '-0', '1.0', '+0', -1, 1.5, NaN, Infinity])('unknown quantity %s does not become zero', (value) => {
   expect(parseInventoryQuantity(value)).toBeNull();
 });
-it.each([0, '0', 7, '7'])('valid quantity %s is preserved', (value) => {
+it.each([0, '0', 7, '7', ' 003 '])('valid quantity %s is preserved', (value) => {
   expect(parseInventoryQuantity(value)).toBe(Number(value));
 });
 it('missing GS stock does not assert sold out, even when a stale flag says Y', () => {

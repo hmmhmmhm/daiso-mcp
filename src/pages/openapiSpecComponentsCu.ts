@@ -13,7 +13,7 @@ export const OPENAPI_CU_COMPONENT_SCHEMAS = {
       address: { type: 'string', example: '경기도 안산시 단원구 안산천서로 23' },
       latitude: { type: 'number', format: 'float', example: 37.318482 },
       longitude: { type: 'number', format: 'float', example: 126.841838 },
-      distanceM: { type: 'number', example: 97 },
+      distanceM: { type: 'number', nullable: true, example: 97 },
       stock: { type: 'integer', nullable: true, example: 10 },
       deliveryYn: { type: 'boolean', example: true },
       pickupYn: { type: 'boolean', example: false },
@@ -41,12 +41,18 @@ export const OPENAPI_CU_COMPONENT_SCHEMAS = {
         properties: {
           location: {
             type: 'object',
+            nullable: true,
             properties: {
               latitude: { type: 'number', format: 'float' },
               longitude: { type: 'number', format: 'float' },
             },
           },
           keyword: { type: 'string' },
+          locationSource: {
+            type: 'string',
+            enum: ['coordinates', 'store_keyword', 'default_seoul'],
+          },
+          count: { type: 'integer', minimum: 0 },
           stores: {
             type: 'array',
             items: { $ref: '#/components/schemas/CuStore' },
@@ -72,15 +78,34 @@ export const OPENAPI_CU_COMPONENT_SCHEMAS = {
           keyword: { type: 'string', example: '과자' },
           location: {
             type: 'object',
+            nullable: true,
             properties: {
               latitude: { type: 'number', format: 'float' },
               longitude: { type: 'number', format: 'float' },
             },
           },
+          locationSource: {
+            type: 'string',
+            enum: ['coordinates', 'store_address', 'store_keyword', 'default_seoul', 'skipped', 'unavailable'],
+          },
           nearbyStores: {
             type: 'object',
             properties: {
               totalCount: { type: 'integer' },
+              available: { type: 'boolean' },
+              unavailableReason: { type: 'string', nullable: true },
+              stockItemCode: { type: 'string', nullable: true },
+              stockItemName: { type: 'string', nullable: true },
+              selectionReason: { type: 'string', nullable: true },
+              summary: {
+                type: 'object',
+                properties: {
+                  confirmedStoreCount: { type: 'integer' },
+                  inStockCount: { type: 'integer' },
+                  outOfStockCount: { type: 'integer' },
+                  unknownStockCount: { type: 'integer' },
+                },
+              },
               stores: {
                 type: 'array',
                 items: { $ref: '#/components/schemas/CuStore' },
@@ -91,6 +116,8 @@ export const OPENAPI_CU_COMPONENT_SCHEMAS = {
             type: 'object',
             properties: {
               totalCount: { type: 'integer' },
+              available: { type: 'boolean' },
+              unavailableReason: { type: 'string', nullable: true },
               spellModifyYn: { type: 'string', example: 'Y' },
               items: {
                 type: 'array',

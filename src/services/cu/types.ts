@@ -9,7 +9,7 @@ export interface CuStore {
   address: string;
   latitude: number;
   longitude: number;
-  distanceM: number;
+  distanceM: number | null;
   stock: number | null;
   deliveryYn: boolean;
   pickupYn: boolean;

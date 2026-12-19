@@ -7,7 +7,7 @@ export const OPENAPI_PATHS_CU = {
     get: {
       operationId: 'cuFindStores',
       summary: 'CU 매장 검색',
-      description: '위치(위도/경도)와 키워드로 CU 매장을 검색합니다.',
+      description: '매장명으로 검색하거나 국내 위도와 경도를 함께 입력하세요. 둘 다 생략하면 서울 기본 위치를 사용합니다.',
       parameters: [
         {
           name: 'keyword',
@@ -45,6 +45,14 @@ export const OPENAPI_PATHS_CU = {
           content: {
             'application/json': {
               schema: { $ref: '#/components/schemas/CuStoreSearchResponse' },
+            },
+          },
+        },
+        '400': {
+          description: '좌표 쌍 또는 결과 수 오류',
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/ErrorResponse' },
             },
           },
         },

@@ -4,7 +4,7 @@
  * 다이소몰 API를 사용하여 매장별 재고를 확인합니다.
  */
 
-import { parseInventoryQuantity } from '../../inventoryQuantity.js';
+import { parseInventoryQuantity, recordInventoryQuantity } from '../../inventoryQuantity.js';
 import * as z from 'zod';
 import {
   positiveIntegerSchema,
@@ -61,6 +61,8 @@ export async function fetchOnlineStock(productNo: string): Promise<number | null
   });
 
   if (data.success === false) throw new Error('다이소 온라인 재고 조회에 실패했습니다.');
+  // 일부 응답은 상품 코드를 생략합니다. 명시된 코드가 다르면 요청 상품의 수량으로 쓰지 않습니다.
+  if (data.data?.pdNo !== undefined && String(data.data.pdNo).trim() !== productNo) return null;
   return parseInventoryQuantity(data.data?.stck);
 }
 
@@ -119,9 +121,13 @@ export async function fetchStoreInventory(
 
     if (inventoryResponse.success === false)
       throw new Error('다이소 매장 재고 조회에 실패했습니다.');
-    const quantities = new Map(
-      (inventoryResponse.data || []).map((item) => [item.strCd, parseInventoryQuantity(item.stck)]),
-    );
+    const quantities = new Map<string, number | null>();
+    if (Array.isArray(inventoryResponse.data)) {
+      for (const row of inventoryResponse.data) {
+        if (!row?.strCd || (row.pdNo !== undefined && String(row.pdNo).trim() !== productNo)) continue;
+        recordInventoryQuantity(quantities, row.strCd, row.stck);
+      }
+    }
 
     const stores: StoreInventory[] = searchedStores.map((store) => ({
       storeCode: store.strCd,

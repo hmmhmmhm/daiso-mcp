@@ -4,14 +4,14 @@ import { geocodeLocation } from '../../utils/geocode.js';
  * CU API 클라이언트
  */
 
-import { fetchJson } from '../../utils/http.js';
+import { fetchJson, HttpError } from '../../utils/http.js';
 import { fetchJsonWithZyteFallback } from '../../utils/zyteJsonFallback.js';
 import { CU_API } from './api.js';
-import { cuStockUnavailableReason } from './upstreamError.js';
+import { cuStockUnavailableReason, isCuConnectTimeout, cuConnectionError } from './upstreamError.js';
 import { parseInventoryQuantity } from '../inventoryQuantity.js';
 import type { CuStockItem, CuStockMainResponse, CuStore, CuStoreResponse } from './types.js';
 
-interface RequestOptions extends ConvenienceTransportOptions {
+export interface CuRequestOptions extends ConvenienceTransportOptions {
   timeout?: number;
   apiKey?: string;
   googleMapsApiKey?: string;
@@ -106,7 +106,7 @@ function toStoreAddress(raw: {
 async function requestCuJson<T>(
   path: string,
   body: Record<string, unknown>,
-  options: RequestOptions = {},
+  options: CuRequestOptions = {},
 ): Promise<T> {
   if (hasConvenienceRelay(options)) {
     const operation = path === CU_API.STORE_PATH ? 'cu-store' : 'cu-stock';
@@ -120,13 +120,8 @@ async function requestCuJson<T>(
     zyteApiKey: options.apiKey,
     zyteTags: { service: 'cu' },
   }).catch((error: unknown) => {
-    if (error instanceof TypeError && error.message === 'fetch failed') {
-      const reason = (error.cause as { code?: string } | undefined)?.code === 'UND_ERR_CONNECT_TIMEOUT'
-        ? '연결 시간 초과' : '연결 실패';
-      const hint = path === CU_API.STORE_PATH
-        ? '좌표를 빼고 매장명으로 검색하세요. 예) daiso cu-stores 강남'
-        : '재고를 확인하지 못했습니다. 포켓CU에서 확인하세요.';
-      throw new Error(`CU ${reason}. ${hint}`, { cause: error });
+    if ((error instanceof TypeError && error.message === 'fetch failed') || isCuConnectTimeout(error)) {
+      throw cuConnectionError(error, path === CU_API.STORE_PATH);
     }
     throw error;
   });
@@ -152,7 +147,7 @@ async function requestCuWebHtml(
     return response.text();
   }
 
-  throw new Error(`API 요청 실패: ${response.status} ${response.statusText}`);
+  throw new HttpError(response.status, response.statusText, '');
 }
 
 /** 점포 상세 주소에서 확인 가능한 도로명·지번 본주소만 위치 검색에 사용합니다. */
@@ -170,7 +165,7 @@ function cuGeocodeAddress(address: string): string {
     : address;
 }
 
-export async function geocodeCuAddress(address: string, options: RequestOptions = {}) {
+export async function geocodeCuAddress(address: string, options: CuRequestOptions = {}) {
   const location = await geocodeLocation(cuGeocodeAddress(address), options);
   return location ? { latitude: location.latitude, longitude: location.longitude } : null;
 }
@@ -211,7 +206,7 @@ function parseCuWebStores(html: string): CuStore[] {
       address: sanitizeHtmlText(addressMatch?.[1] || ''),
       latitude: 0,
       longitude: 0,
-      distanceM: 0,
+      distanceM: null,
       stock: null,
       deliveryYn: false,
       pickupYn: false,
@@ -222,6 +217,12 @@ function parseCuWebStores(html: string): CuStore[] {
   return stores;
 }
 
+function parseDistance(value: number | string | undefined): number | null {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !/^\d+(?:\.\d+)?$/.test(value.trim()))) return null;
+  const distance = Number(value);
+  return Number.isFinite(distance) && distance >= 0 ? distance : null;
+}
+
 function normalizeCuStore(raw: NonNullable<CuStoreResponse['storeList']>[number]): CuStore {
   return {
     storeCode: raw.storeCd || '',
@@ -230,7 +231,7 @@ function normalizeCuStore(raw: NonNullable<CuStoreResponse['storeList']>[number]
     address: toStoreAddress(raw),
     latitude: toNumber(raw.latVal),
     longitude: toNumber(raw.longVal),
-    distanceM: toNumber(raw.distance),
+    distanceM: parseDistance(raw.distance),
     stock: parseInventoryQuantity(raw.stock),
     deliveryYn: toYnBoolean(raw.deliveryYn) || toYnBoolean(raw.deliveryPickYn),
     pickupYn: toYnBoolean(raw.jumpoPickYn),
@@ -243,7 +244,7 @@ function normalizeCuStore(raw: NonNullable<CuStoreResponse['storeList']>[number]
  */
 export async function fetchCuStores(
   params: FetchCuStoresParams,
-  options: RequestOptions = {},
+  options: CuRequestOptions = {},
 ): Promise<{ totalCount: number; stores: CuStore[] }> {
   const { timeout = 15000, apiKey } = options;
   const searchWord = (params.searchWord || '').trim();
@@ -326,7 +327,7 @@ export async function fetchCuStores(
  * 재고 검색 전 초기 화면 데이터를 조회합니다.
  * 정책 변경 시 사전 호출이 필요한 경우를 대비한 워밍업 요청입니다.
  */
-export async function primeCuStockDisplay(options: RequestOptions = {}): Promise<void> {
+export async function primeCuStockDisplay(options: CuRequestOptions = {}): Promise<void> {
   if (hasConvenienceRelay(options)) {
     await requestConvenienceRelay('cu-prime', {}, options, options.timeout);
     return;
@@ -344,7 +345,7 @@ export async function primeCuStockDisplay(options: RequestOptions = {}): Promise
  */
 export async function fetchCuStock(
   params: FetchCuStockParams,
-  options: RequestOptions = {},
+  options: CuRequestOptions = {},
 ): Promise<{
   available: boolean;
   unavailableReason: string | null;
@@ -354,8 +355,10 @@ export async function fetchCuStock(
 }> {
   try {
     await primeCuStockDisplay(options);
-  } catch {
-    // 사전 워밍업 실패는 본 검색으로 재시도합니다.
+  } catch (error) {
+    // 같은 호스트에 연결할 수 없다면 같은 대기 시간을 다시 쓰지 않습니다.
+    // 초기 화면에만 생기는 오류는 기존처럼 본 검색으로 확인합니다.
+    if (!hasConvenienceRelay(options) && isCuConnectTimeout(error)) throw cuConnectionError(error, false);
   }
 
   const payload = {

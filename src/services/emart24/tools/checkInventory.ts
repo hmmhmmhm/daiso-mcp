@@ -9,6 +9,7 @@ import { lookupEmart24Inventory } from '../inventoryLookup.js';
 
 interface CheckInventoryArgs {
   pluCd?: string;
+  bizNoArr?: string;
   keyword?: string;
   latitude?: number;
   longitude?: number;
@@ -28,6 +29,7 @@ async function checkInventory(
 ): Promise<McpToolResponse> {
   const {
     pluCd,
+    bizNoArr,
     keyword = '',
     latitude,
     longitude,
@@ -43,6 +45,8 @@ async function checkInventory(
 
   const result = await lookupEmart24Inventory({
     pluCd,
+    bizNos: bizNoArr?.split(','),
+    includeRequestedStoresWithoutQty: Boolean(bizNoArr),
     keyword,
     latitude,
     longitude,
@@ -76,6 +80,12 @@ export function createCheckInventoryTool(
       title: '이마트24 재고 확인',
       description: 'PLU 코드 또는 상품 키워드로 매장별 재고 수량을 조회합니다.',
       inputSchema: {
+        bizNoArr: z
+          .string()
+          .max(1800)
+          .regex(/^\d+(,\d+){0,199}$/)
+          .optional()
+          .describe('이마트24 점포 코드 목록. 예: 28339,05015'),
         pluCd: z.string().optional().describe('상품 PLU 코드 (예: 8800244010504)'),
         keyword: z.string().optional().describe('상품 검색어 (pluCd 미입력 시 필수)'),
         latitude: z.number().optional().describe('위도 (선택)'),
@@ -86,7 +96,14 @@ export function createCheckInventoryTool(
         service24h: z.boolean().optional().default(false).describe('24시간 매장만 대상으로 조회'),
         productPage: z.number().optional().default(1).describe('상품 검색 페이지 (기본값: 1)'),
         productPageSize: z.number().optional().default(10).describe('상품 검색 수 (기본값: 10)'),
-        storeLimit: z.number().optional().default(10).describe('조회할 매장 수 (기본값: 10)'),
+        storeLimit: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .default(10)
+          .describe('조회할 매장 수 (1~50, 기본값 10)'),
         timeoutMs: z
           .number()
           .optional()

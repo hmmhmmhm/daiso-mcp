@@ -2,7 +2,8 @@
  * 이마트24 재고 조회 공통 로직
  */
 
-import { parseInventoryQuantity } from '../inventoryQuantity.js';
+import { validKoreanCoordinates } from '../../utils/geocode.js';
+import { matchEmart24Quantities } from './quantities.js';
 import {
   calculateDistanceM,
   fetchEmart24StoreDetail,
@@ -51,6 +52,7 @@ export interface Emart24InventoryLookupResult {
   };
   inventory: {
     goodsInfo: unknown | null;
+    summary: ReturnType<typeof matchEmart24Quantities>['summary'];
     count: number;
     stores: Emart24StoreInventory[];
   };
@@ -168,6 +170,14 @@ export async function lookupEmart24Inventory(
     includeRequestedStoresWithoutQty = false,
   } = args;
 
+  if (
+    (latitude !== undefined || longitude !== undefined) &&
+    (latitude === undefined ||
+      longitude === undefined ||
+      !validKoreanCoordinates(latitude, longitude))
+  ) {
+    throw new Error('국내 위도(latitude)와 경도(longitude)를 함께 입력해주세요.');
+  }
   const resolved = await resolvePluCd(
     pluCd,
     keyword,
@@ -208,7 +218,9 @@ export async function lookupEmart24Inventory(
   }
 
   const requestedBizNos =
-    normalizedBizNos.length > 0 ? normalizedBizNos : nearbyStores.map((store) => store.storeCode);
+    normalizedBizNos.length > 0
+      ? normalizedBizNos
+      : [...new Set(nearbyStores.map((store) => store.storeCode.trim()).filter(Boolean))];
   const stockResult = await searchEmart24StockByStores(
     {
       pluCd: resolved.pluCd,
@@ -220,33 +232,25 @@ export async function lookupEmart24Inventory(
     },
   );
 
-  const qtyByBizNo = new Map(
-    (stockResult.storeGoodsQty || []).map((item) => [
-      String(item.BIZNO || '').trim(),
-      parseInventoryQuantity(item.BIZQTY),
-    ]),
+  const { quantities, summary } = matchEmart24Quantities(
+    requestedBizNos,
+    resolved.pluCd,
+    stockResult,
   );
-
-  const inventoryBizNos =
-    includeRequestedStoresWithoutQty && requestedBizNos.length > 0
-      ? requestedBizNos
-      : (stockResult.storeGoodsQty || [])
-          .map((item) => String(item.BIZNO || '').trim())
-          .filter((value) => value.length > 0);
-
-  const detailResults = await Promise.allSettled(
-    inventoryBizNos.map((bizNo) => fetchEmart24StoreDetail(bizNo, { ...args, timeout: timeoutMs })),
-  );
-
+  // 기존 검색 응답은 원본이 반환한 매장 순서를 유지합니다. 누락된 매장도 요약에 포함합니다.
+  const inventoryBizNos = includeRequestedStoresWithoutQty
+    ? requestedBizNos
+    : [...quantities.keys()];
   const nearbyStoreByCode = new Map(nearbyStores.map((store) => [store.storeCode, store]));
-  const stores: Emart24StoreInventory[] = inventoryBizNos.map((bizNo, index) => {
-    const detail = detailResults[index];
-    const detailInfo = detail.status === 'fulfilled' ? detail.value.storeInfo : undefined;
+  const details = await resolveStoreDetails(inventoryBizNos, nearbyStoreByCode, args, timeoutMs);
+
+  const stores: Emart24StoreInventory[] = inventoryBizNos.map((bizNo) => {
+    const detailInfo = details.get(bizNo);
     const nearby = nearbyStoreByCode.get(bizNo);
 
     return {
       bizNo,
-      bizQty: qtyByBizNo.get(bizNo) ?? null,
+      bizQty: quantities.get(bizNo) ?? null,
       storeName: detailInfo?.storeNm || nearby?.storeName || '',
       address: detailInfo?.storeAddr || nearby?.address || '',
       phone: detailInfo?.tel || nearby?.phone || '',
@@ -278,8 +282,41 @@ export async function lookupEmart24Inventory(
     },
     inventory: {
       goodsInfo: stockResult.storeGoodsInfo || null,
+      summary,
       count: stores.length,
       stores,
     },
   };
+}
+
+/** 매장 목록에 정보가 충분하면 상세 호출을 생략하고 남은 요청도 한 번에 네 개로 제한합니다. */
+async function resolveStoreDetails(
+  codes: string[],
+  nearby: Map<string, Emart24Store>,
+  options: RequestOptions,
+  timeout: number,
+) {
+  type Info = NonNullable<Awaited<ReturnType<typeof fetchEmart24StoreDetail>>['storeInfo']>;
+  const details = new Map<string, Info>();
+  const requested = codes.filter((code) => {
+    const store = nearby.get(code);
+    return !(store?.storeName && store.address && store.phone);
+  });
+  const deadline = Date.now() + timeout;
+  const queue = requested.values();
+  await Promise.all(
+    Array.from({ length: Math.min(4, requested.length) }, async () => {
+      for (const code of queue) {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) break;
+        try {
+          const result = await fetchEmart24StoreDetail(code, { ...options, timeout: remaining });
+          if (result.storeInfo) details.set(code, result.storeInfo);
+        } catch {
+          // 상세 정보 오류가 이미 조회된 재고 수량을 지우지 않도록 매장 목록의 값을 사용합니다.
+        }
+      }
+    }),
+  );
+  return details;
 }

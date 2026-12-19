@@ -13,8 +13,8 @@ import {
   fetchOliveyoungProducts,
   fetchOliveyoungStores,
 } from '../services/oliveyoung/client.js';
-import { fetchCuStock, fetchCuStores, geocodeCuAddress } from '../services/cu/client.js';
-import { selectCuStockItem, cuStockSelectionReason } from '../services/cu/productSelection.js';
+import { CuStoreInputError, lookupCuStores, validCuLocation } from '../services/cu/storeLookup.js';
+import { lookupCuInventory } from '../services/cu/inventoryLookup.js';
 import { ServiceError } from '../core/errors.js';
 import { type ApiContext, errorResponse, serviceErrorResponse, successResponse } from './response.js';
 export {
@@ -155,7 +155,7 @@ export async function handleOliveyoungCheckInventory(c: ApiContext) {
   const size = parseInt(c.req.query('size') || '20');
   const sort = c.req.query('sort') || '01';
   const includeSoldOut = c.req.query('includeSoldOut') === 'true';
-  const storeLimit = parseInt(c.req.query('storeLimit') || '10');
+  const storeLimit = Number(c.req.query('storeLimit') ?? '10');
   const defaultTimeoutMs = c.env?.OY_RELAY_URL ? 60000 : 15000;
   const parsedTimeoutMs = parseInt(c.req.query('timeoutMs') || '', 10);
   const timeoutMs = Number.isFinite(parsedTimeoutMs) && parsedTimeoutMs > 0 ? parsedTimeoutMs : defaultTimeoutMs;
@@ -262,19 +262,16 @@ export async function handleCuFindStores(c: ApiContext) {
   const keyword = c.req.query('keyword') || '';
   const rawLat = c.req.query('lat');
   const rawLng = c.req.query('lng');
-  const limit = parseInt(c.req.query('limit') || '20');
-  const parsedLat = rawLat ? parseFloat(rawLat) : undefined;
-  const parsedLng = rawLng ? parseFloat(rawLng) : undefined;
-  const lat = typeof parsedLat === 'number' && Number.isFinite(parsedLat) ? parsedLat : undefined;
-  const lng = typeof parsedLng === 'number' && Number.isFinite(parsedLng) ? parsedLng : undefined;
+  const limit = Number(c.req.query('limit') ?? 20);
+  const latitude = rawLat === undefined ? undefined : Number(rawLat);
+  const longitude = rawLng === undefined ? undefined : Number(rawLng);
+  // 구형 키워드 요청이 숫자가 아닌 좌표 문자열 두 개를 보낸 경우에만 매장명 검색을 유지합니다.
+  const ignoreCoordinates =
+    keyword.trim().length > 0 && Number.isNaN(latitude) && Number.isNaN(longitude);
 
   try {
-    const result = await fetchCuStores(
-      {
-        latitude: lat,
-        longitude: lng,
-        searchWord: keyword,
-      },
+    const { totalCount, ...data } = await lookupCuStores(
+      { keyword, limit, ...(ignoreCoordinates ? {} : { latitude, longitude }) },
       {
         timeout: 15000,
         ...convenienceTransportFromBindings(c.env),
@@ -283,17 +280,9 @@ export async function handleCuFindStores(c: ApiContext) {
       },
     );
 
-    return successResponse(
-      c,
-      {
-        location:
-          typeof lat === 'number' && typeof lng === 'number' ? { latitude: lat, longitude: lng } : null,
-        keyword,
-        stores: result.stores.slice(0, limit),
-      },
-      { total: result.totalCount, pageSize: limit },
-    );
+    return successResponse(c, data, { total: totalCount, pageSize: limit });
   } catch (error) {
+    if (error instanceof CuStoreInputError) return errorResponse(c, error.code, error.message);
     if (error instanceof ServiceError) return serviceErrorResponse(c, error, 'store_search');
     const message = error instanceof Error ? error.message : '알 수 없는 오류가 발생했습니다.';
     return errorResponse(c, 'CU_STORE_SEARCH_FAILED', message, 500);
@@ -309,138 +298,45 @@ export async function handleCuCheckInventory(c: ApiContext) {
   const storeKeyword = c.req.query('storeKeyword') || '';
   const rawLat = c.req.query('lat');
   const rawLng = c.req.query('lng');
-  const parsedLat = rawLat ? parseFloat(rawLat) : undefined;
-  const parsedLng = rawLng ? parseFloat(rawLng) : undefined;
-  const lat = typeof parsedLat === 'number' && Number.isFinite(parsedLat) ? parsedLat : undefined;
-  const lng = typeof parsedLng === 'number' && Number.isFinite(parsedLng) ? parsedLng : undefined;
-  const size = parseInt(c.req.query('size') || '20');
-  const offset = parseInt(c.req.query('offset') || '0');
+  const latitude = rawLat === undefined ? undefined : Number(rawLat);
+  const longitude = rawLng === undefined ? undefined : Number(rawLng);
+  const size = Number(c.req.query('size') ?? '20');
+  const offset = Number(c.req.query('offset') ?? '0');
   const searchSort = c.req.query('searchSort') || 'recom';
-  const storeLimit = parseInt(c.req.query('storeLimit') || '10');
+  const storeLimit = Number(c.req.query('storeLimit') ?? '10');
   const storeCheck = parseBooleanQuery(c.req.query('storeCheck'), true);
 
   if (!keyword || keyword.trim().length === 0) {
     return errorResponse(c, 'MISSING_QUERY', '검색어(keyword)를 입력해주세요.');
   }
 
+  if (!validCuLocation(latitude, longitude)) {
+    return errorResponse(c, 'INVALID_COORDINATES', '국내 위도(lat)와 경도(lng)를 함께 입력해주세요.');
+  }
+  if (!Number.isInteger(storeLimit) || storeLimit < 0 ||
+      !Number.isInteger(size) || size < 1 || !Number.isInteger(offset) || offset < 0) {
+    return errorResponse(c, 'INVALID_PAGINATION', 'size는 양의 정수, offset과 storeLimit은 0 이상의 정수로 입력해주세요.');
+  }
   try {
-    const stockResult = await fetchCuStock(
+    const result = await lookupCuInventory(
+      { keyword, latitude, longitude, size, offset, searchSort, storeKeyword, storeLimit: storeCheck ? storeLimit : 0 },
       {
-        keyword,
-        limit: size,
-        offset,
-        searchSort,
-      },
-      {
-        timeout: 15000,
         ...convenienceTransportFromBindings(c.env),
+        ...geocodeBindings(c.env),
+        timeout: 15000,
         bypassCache: await isFreshOperationalRequest(c),
         apiKey: c.env?.ZYTE_API_KEY,
       },
     );
-
-    const firstStockItem = selectCuStockItem(stockResult.items, keyword);
-    const hasInputLocation = typeof lat === 'number' && typeof lng === 'number';
-    let resolvedLat = hasInputLocation ? lat : undefined;
-    let resolvedLng = hasInputLocation ? lng : undefined;
-    let storeResult: Awaited<ReturnType<typeof fetchCuStores>> | null = storeCheck
-      ? null
-      : { totalCount: 0, stores: [] };
-
-    // 좌표 미입력 + 매장 키워드 입력 시, 키워드 기반 매장 검색 결과를 우선 사용합니다.
-    if (storeCheck && !hasInputLocation && storeKeyword.trim().length > 0) {
-      const keywordStoreResult = await fetchCuStores(
-        {
-          searchWord: storeKeyword,
-        },
-        {
-          timeout: 15000,
-          ...convenienceTransportFromBindings(c.env),
-        bypassCache: await isFreshOperationalRequest(c),
-        apiKey: c.env?.ZYTE_API_KEY,
-        },
-      );
-      const firstAddress = keywordStoreResult.stores.find((store) => store.address.trim().length > 0)?.address || '';
-      if (firstAddress.length > 0) {
-        const geocoded = await geocodeCuAddress(firstAddress, {
-          timeout: 15000,
-          ...geocodeBindings(c.env),
-        });
-        if (geocoded) {
-          resolvedLat = geocoded.latitude;
-          resolvedLng = geocoded.longitude;
-          const hasStockSeed = !!firstStockItem?.itemCode;
-          storeResult = await fetchCuStores(
-            {
-              latitude: geocoded.latitude,
-              longitude: geocoded.longitude,
-              searchWord: storeKeyword,
-              itemCd: firstStockItem?.itemCode || '',
-              onItemNo: firstStockItem?.onItemNo || '',
-              jipCd: firstStockItem?.itemCode || '',
-              isRecommend: hasStockSeed ? 'Y' : '',
-              recommendId: hasStockSeed ? 'stock' : '',
-              pageType: hasStockSeed ? 'search_improve stock_sch_improve' : 'search_improve',
-            },
-            {
-              timeout: 15000,
-              ...convenienceTransportFromBindings(c.env),
-        bypassCache: await isFreshOperationalRequest(c),
-        apiKey: c.env?.ZYTE_API_KEY,
-            },
-          );
-        }
-      }
-      storeResult ||= keywordStoreResult;
-    }
-
-    if (!storeResult) {
-      const hasStockSeed = !!firstStockItem?.itemCode;
-      storeResult = await fetchCuStores(
-        {
-          latitude: resolvedLat,
-          longitude: resolvedLng,
-          searchWord: storeKeyword,
-          itemCd: firstStockItem?.itemCode || '',
-          onItemNo: firstStockItem?.onItemNo || '',
-          jipCd: firstStockItem?.itemCode || '',
-          isRecommend: hasStockSeed ? 'Y' : '',
-          recommendId: hasStockSeed ? 'stock' : '',
-          pageType: hasStockSeed ? 'search_improve stock_sch_improve' : 'search_improve',
-        },
-        {
-          timeout: 15000,
-          ...convenienceTransportFromBindings(c.env),
-        bypassCache: await isFreshOperationalRequest(c),
-        apiKey: c.env?.ZYTE_API_KEY,
-        },
-      );
-    }
-
+    // storeCheck=false를 쓰는 기존 호출자는 매장 요약 없이 상품 선택 결과만 받습니다.
+    const { totalCount, stockItemCode, stockItemName, selectionReason, stores } = result.nearbyStores;
     return successResponse(
       c,
-      {
-        keyword,
-        location:
-          typeof resolvedLat === 'number' && typeof resolvedLng === 'number'
-            ? { latitude: resolvedLat, longitude: resolvedLng }
-            : null,
-        nearbyStores: {
-          totalCount: storeResult.totalCount,
-          stockItemCode: firstStockItem?.itemCode || null,
-          stockItemName: firstStockItem?.itemName || null,
-          selectionReason: cuStockSelectionReason(firstStockItem, keyword),
-          stores: storeResult.stores.slice(0, storeLimit),
-        },
-        inventory: {
-          available: stockResult.available,
-          unavailableReason: stockResult.unavailableReason,
-          totalCount: stockResult.totalCount,
-          spellModifyYn: stockResult.spellModifyYn,
-          items: stockResult.items,
-        },
+      storeCheck ? result : {
+        ...result,
+        nearbyStores: { totalCount, stockItemCode, stockItemName, selectionReason, stores },
       },
-      { total: stockResult.totalCount, page: Math.floor(offset / Math.max(size, 1)) + 1, pageSize: size },
+      { total: result.inventory.totalCount, page: Math.floor(offset / size) + 1, pageSize: size },
     );
   } catch (error) {
     if (error instanceof ServiceError) return serviceErrorResponse(c, error, 'inventory_check');

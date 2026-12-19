@@ -7,7 +7,11 @@ import { createLocalMcpServer } from '../../src/local/mcp.js';
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Daiso product search uncertainty', () => {
-  it.each([null, {}, { resultSet: { result: [{}] } }, { resultSet: { result: [{ resultDocuments: null }] } }, { resultSet: { result: [{ resultDocuments: {} }] } }])('reports an unconfirmed response instead of zero results: %j', async (body) => {
+  it.each([
+    ...[null, {}, { PD_NO: '  ' }, { PD_NO: 42 }].map((invalid) => ({
+      resultSet: { result: [{ resultDocuments: [{ PD_NO: '1' }, invalid] }] },
+    })),
+    null, {}, { resultSet: { result: [{}] } }, { resultSet: { result: [{ resultDocuments: null }] } }, { resultSet: { result: [{ resultDocuments: {} }] } }])('reports an unconfirmed response instead of zero results: %j', async (body) => {
     vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => Response.json(body)));
     const output: string[] = [];
     const errors: string[] = [];

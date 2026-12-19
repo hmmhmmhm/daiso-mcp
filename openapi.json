@@ -1774,6 +1774,7 @@
           },
           "distanceM": {
             "type": "number",
+            "nullable": true,
             "example": 97
           },
           "stock": {
@@ -1837,6 +1838,7 @@
             "properties": {
               "location": {
                 "type": "object",
+                "nullable": true,
                 "properties": {
                   "latitude": {
                     "type": "number",
@@ -1850,6 +1852,18 @@
               },
               "keyword": {
                 "type": "string"
+              },
+              "locationSource": {
+                "type": "string",
+                "enum": [
+                  "coordinates",
+                  "store_keyword",
+                  "default_seoul"
+                ]
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
               },
               "stores": {
                 "type": "array",
@@ -1888,6 +1902,7 @@
               },
               "location": {
                 "type": "object",
+                "nullable": true,
                 "properties": {
                   "latitude": {
                     "type": "number",
@@ -1899,11 +1914,58 @@
                   }
                 }
               },
+              "locationSource": {
+                "type": "string",
+                "enum": [
+                  "coordinates",
+                  "store_address",
+                  "store_keyword",
+                  "default_seoul",
+                  "skipped",
+                  "unavailable"
+                ]
+              },
               "nearbyStores": {
                 "type": "object",
                 "properties": {
                   "totalCount": {
                     "type": "integer"
+                  },
+                  "available": {
+                    "type": "boolean"
+                  },
+                  "unavailableReason": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "stockItemCode": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "stockItemName": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "selectionReason": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "summary": {
+                    "type": "object",
+                    "properties": {
+                      "confirmedStoreCount": {
+                        "type": "integer"
+                      },
+                      "inStockCount": {
+                        "type": "integer"
+                      },
+                      "outOfStockCount": {
+                        "type": "integer"
+                      },
+                      "unknownStockCount": {
+                        "type": "integer"
+                      }
+                    }
                   },
                   "stores": {
                     "type": "array",
@@ -1918,6 +1980,13 @@
                 "properties": {
                   "totalCount": {
                     "type": "integer"
+                  },
+                  "available": {
+                    "type": "boolean"
+                  },
+                  "unavailableReason": {
+                    "type": "string",
+                    "nullable": true
                   },
                   "spellModifyYn": {
                     "type": "string",
@@ -2178,6 +2247,40 @@
               "goodsInfo": {
                 "type": "object",
                 "nullable": true
+              },
+              "selectionReason": {
+                "type": "string",
+                "enum": [
+                  "explicit_code",
+                  "exact_match",
+                  "first_candidate"
+                ]
+              },
+              "summary": {
+                "type": "object",
+                "properties": {
+                  "requestedStoreCount": {
+                    "type": "integer"
+                  },
+                  "confirmedStoreCount": {
+                    "type": "integer"
+                  },
+                  "inStockCount": {
+                    "type": "integer"
+                  },
+                  "outOfStockCount": {
+                    "type": "integer"
+                  },
+                  "unknownStockCount": {
+                    "type": "integer"
+                  },
+                  "unknownStoreCodes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
               },
               "count": {
                 "type": "integer",

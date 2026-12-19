@@ -23,6 +23,15 @@ describe('createFindNearbyStoresTool', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
+  it('숫자 한쪽만 입력하거나 범위를 넘긴 조회는 원본 요청 전에 차단한다', async () => {
+    const tool = createFindNearbyStoresTool();
+    await expect(tool.handler({ latitude: 37.5 })).rejects.toThrow('함께 입력');
+    await expect(tool.handler({ longitude: 127 })).rejects.toThrow('함께 입력');
+    await expect(tool.handler({ keyword: '강남', limit: 0 })).rejects.toThrow('limit');
+    await expect(tool.handler({ limit: 101 })).rejects.toThrow('limit');
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
   it('올바른 도구 정의를 반환한다', () => {
     const tool = createFindNearbyStoresTool();
 
@@ -64,6 +73,7 @@ describe('createFindNearbyStoresTool', () => {
     expect(parsed.totalCount).toBe(1);
     expect(parsed.count).toBe(1);
     expect(parsed.location).toBeNull();
+    expect(parsed.locationSource).toBe('store_keyword');
     expect(parsed.stores[0].storeCode).toBe('48806');
   });
 

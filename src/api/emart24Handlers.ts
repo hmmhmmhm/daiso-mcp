@@ -1,3 +1,4 @@
+import { validKoreanCoordinates } from '../utils/geocode.js';
 import { ServiceError } from '../core/errors.js';
 import { convenienceTransportFromBindings } from '../utils/convenienceTransport.js';
 import { isFreshOperationalRequest } from './operationalFreshness.js';
@@ -170,12 +171,12 @@ export async function handleEmart24CheckInventory(c: ApiContext) {
   const service24h = c.req.query('service24h') === 'true';
   const productPage = parseInt(c.req.query('page') || '1', 10);
   const productPageSize = parseInt(c.req.query('pageSize') || '10', 10);
-  const storeLimit = parseInt(c.req.query('storeLimit') || '10', 10);
+  const storeLimit = Number(c.req.query('storeLimit') ?? '10');
   const timeoutMs = parseInt(c.req.query('timeoutMs') || '15000', 10);
   const rawLat = c.req.query('lat');
   const rawLng = c.req.query('lng');
-  const parsedLat = rawLat ? parseFloat(rawLat) : undefined;
-  const parsedLng = rawLng ? parseFloat(rawLng) : undefined;
+  const parsedLat = rawLat !== undefined ? Number(rawLat) : undefined;
+  const parsedLng = rawLng !== undefined ? Number(rawLng) : undefined;
   const lat = typeof parsedLat === 'number' && Number.isFinite(parsedLat) ? parsedLat : undefined;
   const lng = typeof parsedLng === 'number' && Number.isFinite(parsedLng) ? parsedLng : undefined;
 
@@ -192,6 +193,21 @@ export async function handleEmart24CheckInventory(c: ApiContext) {
     .map((value) => value.trim())
     .concat(storeCode.trim().length > 0 ? [storeCode.trim()] : [])
     .filter((value, index, array) => value.length > 0 && array.indexOf(value) === index);
+  if (bizNos.some((code) => !/^\d+$/.test(code))) {
+    return errorResponse(c, 'INVALID_BIZ_NO', '숫자로 된 매장 코드를 쉼표로 구분해주세요.');
+  }
+  if (
+    (rawLat !== undefined || rawLng !== undefined) &&
+    (lat === undefined || lng === undefined || !validKoreanCoordinates(lat, lng))
+  ) {
+    return errorResponse(c, 'INVALID_COORDINATES', '국내 위도(lat)와 경도(lng)를 함께 입력해주세요.');
+  }
+  if (!Number.isInteger(storeLimit) || storeLimit < 1 || storeLimit > 50) {
+    return errorResponse(c, 'INVALID_STORE_LIMIT', '조회할 매장 수는 1~50개로 지정해주세요.');
+  }
+  if (bizNos.length > 200) {
+    return errorResponse(c, 'INVALID_BIZ_NO', '매장 코드는 한 번에 200개까지 지정해주세요.');
+  }
   const hasStoreFilters =
     storeKeyword.trim().length > 0 ||
     area1.trim().length > 0 ||
@@ -231,6 +247,8 @@ export async function handleEmart24CheckInventory(c: ApiContext) {
       keyword: result.keyword,
       pluCd: result.pluCd,
       productCandidates: result.productCandidates,
+      selectionReason: result.selectionReason,
+      summary: result.inventory.summary,
       location: result.location,
       storeFilters: result.storeFilters,
       nearbyStores: result.nearbyStores,

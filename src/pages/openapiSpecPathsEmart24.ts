@@ -147,7 +147,7 @@ export const OPENAPI_PATHS_EMART24 = {
           name: 'bizNoArr',
           in: 'query',
           required: false,
-          description: '쉼표 구분 매장 코드 목록',
+          description: '쉼표로 구분한 숫자 매장 코드 목록 (최대 200개)',
           schema: { type: 'string' },
           example: '28339,05015,23233',
         },
