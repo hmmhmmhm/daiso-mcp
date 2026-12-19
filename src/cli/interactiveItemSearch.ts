@@ -2,6 +2,7 @@
  * 인터랙티브 CLI 상품/극장 조회 절차
  */
 
+import { safeMessage } from './apiFailure.js';
 import { pickFromList } from '../cliPicker.js';
 import { isRecord, parseDaisoProducts, toText } from '../utils/cliInteractiveHelpers.js';
 import type { InteractiveCliDeps, InteractivePrompt, InteractiveStore, InteractiveTheater, WriteFn } from './interactiveTypes.js';
@@ -318,6 +319,15 @@ export async function runCuItemSearch(
     deps.writeOut('CU 상품 데이터가 없습니다.');
     return;
   }
+
+  if (inventory.available === false) {
+    deps.writeOut(`CU 재고를 확인할 수 없습니다. ${safeMessage(toText(inventory.unavailableReason))}`);
+    deps.writeOut('포켓CU에서 재고를 확인하세요.');
+    return;
+  }
+  const nearbyStores = payload.data.nearbyStores;
+  if (isRecord(nearbyStores) && nearbyStores.available === false)
+    deps.writeOut(`매장 수량을 확인하지 못했습니다. ${safeMessage(toText(nearbyStores.unavailableReason))}`);
 
   const items: CuInventoryPreview[] = inventory.items
     .filter((entry): entry is Record<string, unknown> => isRecord(entry))

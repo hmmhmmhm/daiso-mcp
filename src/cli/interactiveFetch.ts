@@ -1,3 +1,4 @@
+import { apiFailure, humanFailure } from './apiFailure.js';
 /**
  * 인터랙티브 CLI API 호출 헬퍼
  */
@@ -18,7 +19,8 @@ export async function fetchEnvelope(
 
   const response = await fetchImpl(url.toString());
   if (!response.ok) {
-    throw new Error(`HTTP ${response.status} (${url.pathname})`);
+    const details = await response.json().catch(() => undefined);
+    throw new Error(humanFailure(apiFailure(response.status, details)).join(' '));
   }
 
   return (await response.json()) as unknown;

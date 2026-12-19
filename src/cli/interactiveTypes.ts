@@ -10,6 +10,7 @@ export interface InteractiveCliDeps {
   writeOut: WriteFn;
   writeErr: WriteFn;
   createPrompt?: () => InteractivePrompt;
+  openSettings?: (command: string) => Promise<number>;
 }
 
 export interface InteractivePrompt {

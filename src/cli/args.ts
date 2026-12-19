@@ -6,7 +6,7 @@ import { DEFAULT_BASE_URL } from './constants.js';
 
 export function parseCliArgs(args: string[]): { positionals: string[]; options: Record<string, string> } {
   const positionals: string[] = [];
-  const options: Record<string, string> = {};
+  const options: Record<string, string> = Object.create(null);
 
   for (let index = 0; index < args.length; index += 1) {
     const token = args[index];
@@ -59,7 +59,7 @@ export function applyOptionsToQuery(url: URL, options: Record<string, string>): 
 }
 
 export function toQueryOptions(options: Record<string, string>): Record<string, string> {
-  const queryOptions: Record<string, string> = {};
+  const queryOptions: Record<string, string> = Object.create(null);
   for (const [key, value] of Object.entries(options)) {
     if (key === 'help' || key === 'json') {
       continue;

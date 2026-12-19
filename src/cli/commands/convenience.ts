@@ -188,17 +188,22 @@ export async function handleEmart24Inventory(options: string[], deps: CliDeps): 
     return 1;
   }
 
-  const pluCd = parsed.positionals[0];
-  const bizNoArr = parsed.options.bizNoArr;
-  if (!pluCd || !bizNoArr) {
+  const input = parsed.positionals[0]?.trim();
+  const { bizNoArr, keyword, storeKeyword, area1, area2, lat, lng } = parsed.options;
+  const isPlu = input && /^\d+$/.test(input);
+  if (parsed.positionals.length > 1 || (input && keyword)) {
+    deps.writeErr('상품명 또는 PLU 코드 하나만 입력하세요. 띄어쓰기가 있는 검색어는 따옴표로 묶어주세요.');
+    return 1;
+  }
+  if (!(input || keyword?.trim()) || !(bizNoArr || storeKeyword || area1 || area2 || lat || lng)) {
     deps.writeErr(
-      'emart24-inventory 명령은 pluCd와 --bizNoArr가 필요합니다. 예: daiso emart24-inventory 8800244010504 --bizNoArr 28339,05015',
+      '코드 조회에는 pluCd와 --bizNoArr가 필요합니다. 상품명과 매장명으로도 조회할 수 있습니다. 예: daiso emart24-inventory 커피 --storeKeyword 강남',
     );
     return 1;
   }
 
   const targetUrl = toUrl('/api/emart24/inventory');
-  targetUrl.searchParams.set('pluCd', pluCd);
+  if (input) targetUrl.searchParams.set(isPlu ? 'pluCd' : 'keyword', input);
   applyOptionsToQuery(targetUrl, toQueryOptions(parsed.options));
   return await requestAndPrintResponse(
     deps.fetchImpl,

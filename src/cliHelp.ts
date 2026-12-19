@@ -16,8 +16,8 @@ export function printHelp(writeOut: (message: string) => void): void {
   writeOut('');
   writeOut('기본 실행:');
   writeOut('  daiso setup (선택 사항인 Zyte 설정과 연결 확인)');
-  writeOut('  daiso setup status (서비스별 인증 설정 확인)');
-  writeOut('  daiso (인터랙티브 모드)');
+  writeOut('  daiso setup status [--json] (원본을 조회하지 않고 인증 설정 확인)');
+  writeOut('  daiso (인터랙티브 모드, 5번에서 설정 변경)');
   writeOut('  daiso --non-interactive (도움말 출력)');
   writeOut('');
   writeOut('사용법:');
@@ -56,6 +56,7 @@ export function printHelp(writeOut: (message: string) => void): void {
   writeOut('');
   writeOut('정보가 부족할 때:');
   writeOut('  제품명을 먼저 검색해 productId를 확인: daiso products 수납박스');
+  writeOut('  상품명으로 재고 확인: daiso inventory --name 수납박스 --keyword 강남역');
   writeOut('  productId로 재고 확인: daiso inventory <productId> --keyword 강남역');
   writeOut('  매장을 먼저 검색해 storeName 또는 storeCode를 확인: daiso stores 강남역');
   writeOut('');

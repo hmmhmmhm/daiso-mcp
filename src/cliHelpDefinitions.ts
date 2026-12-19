@@ -104,7 +104,7 @@ export const COMMAND_LIST: CommandName[] = [
 ];
 
 export const COMMAND_SUMMARY: Record<CommandName, string> = {
-  setup: 'Zyte 설정과 연결 확인',
+  setup: 'Zyte 및 서비스별 인증 설정과 상태 확인',
   'jp-products': '일본 다이소 온라인 상품 검색 (JPY)',
   'jp-product': '일본 다이소 온라인 상품 상세',
   'jp-stores': '일본 다이소 매장 검색 (재고 미지원)',
@@ -157,7 +157,7 @@ export const COMMAND_SUMMARY: Record<CommandName, string> = {
 };
 
 export const COMMAND_DETAIL: Record<CommandName, string[]> = {
-  setup: ['사용법: daiso setup [status|kakao|naver|opinet|gs25]', 'status는 설정 여부만 확인합니다. kakao는 CGV 주변 검색, naver는 장소, opinet은 유가, gs25는 재고 세션 파일을 설정합니다.', 'Zyte 키를 선택적으로 설정하고 연결을 확인합니다. 상품 검색에 비용이 발생할 수 있습니다.'],
+  setup: ['사용법: daiso setup [status|zyte|kakao|naver|opinet|gs25]', 'status [--json]은 설정 여부만 확인하며 원본을 호출하지 않습니다. kakao는 CGV 주변 검색, naver는 장소, opinet은 유가, gs25는 재고 세션 파일을 설정합니다.', 'Zyte 키를 선택적으로 설정하고 연결을 확인합니다. 상품 검색에 비용이 발생할 수 있습니다.'],
   codex: ['사용법: daiso codex [--exec] (daiso-local 등록 명령 출력 또는 실행)'],
   'opinet-average': ['사용법: daiso opinet-average [--json]'],
   'opinet-lowest': ['사용법: daiso opinet-lowest [--fuelCode 코드] [--areaCode 코드] [--count N] [--json]'],
@@ -187,7 +187,7 @@ export const COMMAND_DETAIL: Record<CommandName, string[]> = {
   health: [
     '명령: health',
     '설명: 로컬 실행 준비 상태를 확인합니다. 원본 서비스 연결은 확인하지 않습니다.',
-    '사용법: daiso health',
+    '사용법: daiso health [--json]',
     '출력: status, mode, upstreamChecked, checkedAt(JSON)',
   ],
   claude: [
@@ -236,9 +236,9 @@ export const COMMAND_DETAIL: Record<CommandName, string[]> = {
   ],
   inventory: [
     '명령: inventory',
-    '설명: 다이소 재고 API를 호출합니다.',
+    '설명: 다이소 재고를 확인합니다. --name은 후보 중 한 상품만 선택합니다. Zyte 설정 시 상품 검색 비용이 발생할 수 있습니다.',
     '사용법: daiso inventory <productId> [--keyword 값] [--lat 값] [--lng 값] [--page N] [--pageSize N] [--json]',
-    '필수: <productId>',
+    '사용법: daiso inventory --name 수납박스 --keyword 강남역 [--productLimit N] [--json]',
     '옵션: --keyword, --lat, --lng, --page, --pageSize, --json',
     '예시: daiso inventory 1034604 --keyword 강남역',
   ],
@@ -278,7 +278,7 @@ export const COMMAND_DETAIL: Record<CommandName, string[]> = {
   ],
   'cu-inventory': [
     '명령: cu-inventory',
-    '설명: CU 재고 검색 API를 호출합니다.',
+    '설명: 매장명을 지정하지 않으면 서울 기본 위치를 사용합니다. --storeLimit 0은 매장 조회를 생략합니다.',
     '사용법: daiso cu-inventory <keyword> [--storeKeyword 값] [--lat 값] [--lng 값] [--size N] [--offset N] [--json]',
     '필수: <keyword>',
     '옵션: --storeKeyword, --lat, --lng, --size, --offset, --searchSort, --storeLimit, --json',
@@ -378,11 +378,12 @@ export const COMMAND_DETAIL: Record<CommandName, string[]> = {
   ],
   'emart24-inventory': [
     '명령: emart24-inventory',
-    '설명: 이마트24 매장별 재고 API를 호출합니다.',
-    '사용법: daiso emart24-inventory <pluCd> --bizNoArr 코드1,코드2 [--json]',
-    '필수: <pluCd>, --bizNoArr',
-    '옵션: --bizNoArr, --json',
-    '예시: daiso emart24-inventory 8800244010504 --bizNoArr 28339,05015,23233',
+    '설명: 상품과 매장을 지정해 확인된 수량과 미확인 매장을 구분합니다.',
+    '사용법: daiso emart24-inventory <상품명 또는 PLU 코드> --storeKeyword 매장명 [--storeLimit N] [--json]',
+    '상품: 숫자로만 입력하면 PLU 코드로 조회합니다. 숫자 상품명은 --keyword로 지정하세요.',
+    '매장: --bizNoArr 코드1,코드2 또는 --storeKeyword, --area1, --area2, --lat과 --lng. --service24h true로 24시간 매장만 검색합니다.',
+    '예시: daiso emart24-inventory 커피 --storeKeyword 강남',
+    '예시: daiso emart24-inventory 8800244010504 --bizNoArr 28339,05015',
   ],
   'gs25-stores': [
     '명령: gs25-stores',

@@ -151,7 +151,8 @@ function selectProductCandidate(
   );
 }
 
-async function findInventoryByName(args: FindInventoryByNameArgs): Promise<McpToolResponse> {
+// 로컬 CLI와 MCP가 같은 후보를 한 번만 선택하며 재고를 조회합니다.
+export async function lookupDaisoInventoryByName(args: FindInventoryByNameArgs) {
   const {
     query,
     storeQuery = '',
@@ -174,7 +175,7 @@ async function findInventoryByName(args: FindInventoryByNameArgs): Promise<McpTo
   const selectedProduct = selectProductCandidate(query, productCandidates);
 
   if (!selectedProduct) {
-    return buildTextResponse({
+    return {
       query,
       storeQuery,
       summary: buildEmptySummary(query, storeQuery),
@@ -187,7 +188,7 @@ async function findInventoryByName(args: FindInventoryByNameArgs): Promise<McpTo
         inventoryTool: 'daiso_check_inventory',
         note: '상품 후보가 없어서 재고 조회를 진행하지 않았습니다.',
       },
-    });
+    };
   }
 
   const resolvedLocation = await resolveInventoryLocation({
@@ -244,7 +245,11 @@ async function findInventoryByName(args: FindInventoryByNameArgs): Promise<McpTo
     },
   };
 
-  return buildTextResponse(result);
+  return result;
+}
+
+async function findInventoryByName(args: FindInventoryByNameArgs): Promise<McpToolResponse> {
+  return buildTextResponse(await lookupDaisoInventoryByName(args));
 }
 
 const inventoryByNameOutputSchema = {

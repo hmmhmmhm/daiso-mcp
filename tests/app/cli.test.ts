@@ -201,7 +201,7 @@ describe('CLI', () => {
     [
       '/api/emart24/inventory',
       'MISSING_PLU_CD',
-      '이마트24 상품명만 알면 daiso emart24-products <상품명>',
+      '이마트24 상품명으로 daiso emart24-inventory 커피 --storeKeyword 강남',
       '다음 명령 예시: daiso emart24-inventory <pluCd> --storeKeyword 강남',
     ],
     [

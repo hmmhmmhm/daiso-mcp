@@ -124,11 +124,11 @@ function formatCollection(title: string, items: unknown): string[] {
       entry.brand,
       entry.hours,
       entry.address ?? entry.storeAddress,
-      entry.distance !== undefined ? `${toText(entry.distance)}km` : undefined,
-      entry.distanceKm !== undefined ? `${toText(entry.distanceKm)}km` : undefined,
+      entry.distance !== undefined && entry.distance !== null ? `${toText(entry.distance)}km` : undefined,
+      entry.distanceKm !== undefined && entry.distanceKm !== null ? `${toText(entry.distanceKm)}km` : undefined,
       entry.distanceMeters !== undefined && entry.distanceMeters !== null ? `${toText(entry.distanceMeters)}m` : undefined,
       entry.tradeDate ? `기준일 ${toText(entry.tradeDate)}` : undefined,
-      entry.distanceM !== undefined ? `${toText(entry.distanceM)}m` : undefined,
+      entry.distanceM !== undefined && entry.distanceM !== null ? `${toText(entry.distanceM)}m` : undefined,
       entry.quantity !== undefined ? `수량 ${inventoryText(entry.quantity)}` : undefined,
       entry.stock !== undefined ? `수량 ${inventoryText(entry.stock)}` : undefined,
       entry.stockQuantity !== undefined ? `수량 ${inventoryText(entry.stockQuantity)}` : undefined,
@@ -221,6 +221,16 @@ function formatProductDetail(data: Record<string, unknown>): string[] {
 function formatInventory(data: Record<string, unknown>): string[] {
   const lines: string[] = [];
 
+  if (data.selectedProduct === null) {
+    return ['상품 후보가 없어 재고 조회를 생략했습니다. 상품명을 확인하세요.'];
+  }
+  const product = data.selectedProduct ?? data.product;
+  if (isRecord(product)) lines.push(`조회 상품: ${toText(product.name)} [${toText(product.id)}]`);
+  if (Array.isArray(data.productCandidates) && data.productCandidates.length > 1)
+    lines.push(`후보 ${data.productCandidates.length}개 중 위 상품만 조회했습니다. 다른 상품은 ID로 지정하세요.`);
+  if (isRecord(data.location) && data.location.source === 'default')
+    lines.push('서울 기본 위치를 사용했습니다. --keyword로 매장을 지정하세요.');
+
   const onlineStock = data.onlineStock;
   if (onlineStock !== undefined) {
     lines.push(`온라인 재고: ${inventoryText(onlineStock)}`);
@@ -278,8 +288,15 @@ export function renderApiEnvelope(command: string, url: URL, payload: unknown): 
   const partialSeven = sevenData && (sevenData.stockAvailable === false || isRecord(sevenData.stockError) ||
     (Array.isArray(sevenStores) && sevenStores.some((store) => isRecord(store) &&
       (store.stockQuantity === null || (typeof store.stockQuantity === 'number' && store.stockQuantity < 0)))));
+  const emart = command === 'emart24-inventory' && isRecord(envelope.data) ? envelope.data : undefined;
+  const cu = command === 'cu-inventory' && isRecord(envelope.data) ? envelope.data : undefined;
+  const cuStores = cu && isRecord(cu.nearbyStores) ? cu.nearbyStores : undefined;
+  const partialCu = (cu && isRecord(cu.inventory) && cu.inventory.available === false) ||
+    cuStores?.available === false ||
+    (isRecord(cuStores?.summary) && Number(cuStores.summary.unknownStockCount) > 0);
+  const partialEmart = emart && isRecord(emart.summary) && Number(emart.summary.unknownStockCount) > 0;
   const lines: string[] = [
-    `${partialCompare ? '일부 서비스 조회 실패' : partialSeven ? '재고 일부 또는 전체 미확인' : '요청 성공'}: ${url.pathname}`,
+    `${partialCompare ? '일부 서비스 조회 실패' : partialSeven || partialEmart || partialCu ? '재고 일부 또는 전체 미확인' : '요청 성공'}: ${url.pathname}`,
   ];
   lines.push(...formatMeta(envelope.meta));
 
@@ -301,7 +318,42 @@ export function renderApiEnvelope(command: string, url: URL, payload: unknown): 
     lines.push(...formatDisplayLocation(data));
   } else if (command === 'compare') {
     lines.push(...formatCompare(data));
+  } else if (command === 'emart24-inventory') {
+    const candidates = Array.isArray(data.productCandidates) ? data.productCandidates : [];
+    const chosen = candidates.find((item) => isRecord(item) && item.pluCd === data.pluCd);
+    const name = (isRecord(data.goodsInfo) && data.goodsInfo.goodsNm) ||
+      (isRecord(chosen) && chosen.goodsName) || data.keyword || '상품';
+    lines.push(`선택 상품: ${toText(name)} [${toText(data.pluCd)}]`);
+    if (data.selectionReason === 'first_candidate') {
+      lines.push('일치하는 상품명이 없어 첫 번째 후보를 선택했습니다. 상품 코드를 확인하세요.');
+    }
+    if (isRecord(data.summary)) {
+      const { requestedStoreCount, confirmedStoreCount, inStockCount, outOfStockCount, unknownStockCount, unknownStoreCodes } = data.summary;
+      lines.push(`요청 ${toText(requestedStoreCount)}곳 중 수량 확인 ${toText(confirmedStoreCount)}곳 (재고 있음 ${toText(inStockCount)}곳, 0개 ${toText(outOfStockCount)}곳), 미확인 ${toText(unknownStockCount)}곳`);
+      if (Array.isArray(unknownStoreCodes) && unknownStoreCodes.length > 0)
+        lines.push(`미확인 매장 코드: ${unknownStoreCodes.map(toText).join(', ')}`);
+    }
+    lines.push(...formatCollection('매장별 재고', data.stores));
   } else if (command === 'cu-inventory') {
+    if (isRecord(data.inventory) && data.inventory.available === false)
+      lines.push(`재고 조회 불가: ${toText(data.inventory.unavailableReason)} 포켓CU에서 확인하세요.`);
+    if (cuStores?.available === false)
+      lines.push(`매장 조회 불가: ${toText(cuStores.unavailableReason)}`);
+    if (cuStores?.stockItemCode) {
+      lines.push(`선택 상품: ${toText(cuStores.stockItemName)} [${toText(cuStores.stockItemCode)}]`);
+      if (cuStores.selectionReason === 'first_candidate')
+        lines.push('일치하는 상품명이 없어 첫 번째 후보를 선택했습니다. 상품 코드를 확인하세요.');
+    }
+    if (data.locationSource === 'default_seoul')
+      lines.push('지정한 위치가 없어 서울 기본 위치를 사용했습니다. --storeKeyword로 매장을 지정하세요.');
+    if (data.locationSource === 'store_keyword' && Number(cuStores?.count) > 0)
+      lines.push('매장 주소를 좌표로 확인하지 못해 매장 정보만 표시합니다. --lat과 --lng로 위치를 지정하세요.');
+    if (data.locationSource === 'skipped')
+      lines.push('매장 조회를 생략했습니다. 지점별 재고 수량은 확인하지 않았습니다.');
+    if (isRecord(cuStores?.summary) && Number(cuStores.count) > 0) {
+      const { inStockCount, outOfStockCount, unknownStockCount } = cuStores.summary;
+      lines.push(`재고 있음 ${toText(inStockCount)}곳, 0개 ${toText(outOfStockCount)}곳, 미확인 ${toText(unknownStockCount)}곳`);
+    }
     lines.push(
       ...formatCollection(
         '매장 목록',
@@ -321,6 +373,8 @@ export function renderApiEnvelope(command: string, url: URL, payload: unknown): 
     }
   } else {
     if (command === 'products' && data.totalCount === null && typeof data.note === 'string') lines.push(`안내: ${data.note}`);
+    if (command === 'cu-stores' && data.locationSource === 'default_seoul')
+      lines.push('서울 기본 위치에서 찾았습니다. 다른 지역은 매장명이나 --lat과 --lng를 함께 입력하세요.');
     lines.push(...formatCollection('유가 목록', data.prices));
     lines.push(...formatCollection('주유소 목록', data.stations));
     if (isRecord(data.station)) {

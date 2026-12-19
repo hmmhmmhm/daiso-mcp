@@ -2,26 +2,14 @@
  * HTTP 요청 및 응답 처리 유틸리티
  */
 
+import { apiFailure, humanFailure, safeMessage } from './apiFailure.js';
 import { renderApiEnvelope } from '../cliRenderer.js';
 import { buildDaisoStoreKeywordVariants } from '../utils/daisoKeyword.js';
 import type { FetchLike, WriteFn } from './types.js';
 import { applyOptionsToQuery, toUrl } from './args.js';
 
-function parseErrorCode(bodyText: string): string {
-  try {
-    const parsed = JSON.parse(bodyText) as { error?: { code?: unknown } };
-    return typeof parsed.error?.code === 'string' ? parsed.error.code : '';
-  } catch {
-    return '';
-  }
-}
-
-function buildCliHint(command: string, url: URL, bodyText: string): string[] {
-  if (command !== 'get') {
-    return [];
-  }
-
-  const code = parseErrorCode(bodyText);
+function buildCliHint(command: string, url: URL, code: string): string[] {
+  if (command !== 'get') return [];
   if (url.pathname === '/api/daiso/inventory' || code === 'MISSING_PRODUCT_ID') {
     return [
       '힌트: 제품명만 알면 먼저 daiso products <상품명> 명령으로 productId를 확인하세요.',
@@ -56,7 +44,7 @@ function buildCliHint(command: string, url: URL, bodyText: string): string[] {
 
   if (url.pathname === '/api/emart24/inventory') {
     return [
-      '힌트: 이마트24 상품명만 알면 daiso emart24-products <상품명> 명령으로 pluCd를 확인하세요.',
+      '힌트: 이마트24 상품명으로 daiso emart24-inventory 커피 --storeKeyword 강남을 실행할 수 있습니다.',
       '다음 명령 예시: daiso emart24-inventory <pluCd> --storeKeyword 강남',
     ];
   }
@@ -71,6 +59,44 @@ function buildCliHint(command: string, url: URL, bodyText: string): string[] {
   return [];
 }
 
+async function writeApiFailure(
+  response: Response, writeErr: WriteFn, url: URL, command: string, asJson: boolean,
+): Promise<number> {
+  let details: unknown;
+  try {
+    details = JSON.parse(await response.text());
+  } catch {
+    // HTML, 응답 본문 읽기 실패와 잘못된 JSON은 원문을 출력하지 않습니다.
+  }
+  return writeFailure(response.status, details, writeErr, url, command, asJson);
+}
+
+function failedEnvelope(payload: unknown): boolean {
+  return typeof payload === 'object' && payload !== null && 'success' in payload && payload.success === false;
+}
+
+function writeFailure(
+  status: number, details: unknown, writeErr: WriteFn, url: URL, command: string, asJson: boolean,
+): number {
+  const failure = apiFailure(status, details);
+  const hints = buildCliHint(command, url, failure.error.code);
+  if (asJson) {
+    writeErr(JSON.stringify(hints.length ? { ...failure, hints } : failure));
+  } else {
+    for (const line of [...humanFailure(failure), ...hints]) writeErr(line);
+  }
+  return 1;
+}
+
+function writeRequestError(error: unknown, writeErr: WriteFn, asJson: boolean) {
+  const message = error instanceof SyntaxError ? '응답 형식을 확인할 수 없습니다.'
+    : safeMessage(error instanceof Error ? error.message : String(error));
+  writeErr(asJson
+    ? JSON.stringify({ success: false, error: { code: 'LOCAL_REQUEST_FAILED', message } })
+    : `요청 중 오류 발생: ${message}`);
+  return 1;
+}
+
 export async function requestAndPrintResponse(
   fetchImpl: FetchLike,
   writeOut: WriteFn,
@@ -82,19 +108,10 @@ export async function requestAndPrintResponse(
   try {
     const response = await fetchImpl(url.toString());
 
-    if (!response.ok) {
-      const bodyText = await response.text();
-      writeErr(`요청 실패: HTTP ${response.status}`);
-      if (bodyText) {
-        writeErr(bodyText);
-        for (const hint of buildCliHint(command, url, bodyText)) {
-          writeErr(hint);
-        }
-      }
-      return 1;
-    }
+    if (!response.ok) return await writeApiFailure(response, writeErr, url, command, asJson);
 
     const payload = (await response.json()) as unknown;
+    if (failedEnvelope(payload)) return writeFailure(response.status, payload, writeErr, url, command, asJson);
     if (asJson) {
       writeOut(JSON.stringify(payload, null, 2));
     } else {
@@ -102,9 +119,7 @@ export async function requestAndPrintResponse(
     }
     return 0;
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    writeErr(`요청 중 오류 발생: ${message}`);
-    return 1;
+    return writeRequestError(error, writeErr, asJson);
   }
 }
 
@@ -147,16 +162,10 @@ export async function requestAndPrintStoresWithKeywordFallback(
       lastUrl = targetUrl;
 
       const response = await fetchImpl(targetUrl.toString());
-      if (!response.ok) {
-        const bodyText = await response.text();
-        writeErr(`요청 실패: HTTP ${response.status}`);
-        if (bodyText) {
-          writeErr(bodyText);
-        }
-        return 1;
-      }
+      if (!response.ok) return await writeApiFailure(response, writeErr, targetUrl, 'stores', asJson);
 
       const payload = (await response.json()) as unknown;
+      if (failedEnvelope(payload)) return writeFailure(response.status, payload, writeErr, targetUrl, 'stores', asJson);
       lastPayload = payload;
 
       if (toStoreCount(payload) > 0) {
@@ -180,8 +189,6 @@ export async function requestAndPrintStoresWithKeywordFallback(
     }
     return 0;
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    writeErr(`요청 중 오류 발생: ${message}`);
-    return 1;
+    return writeRequestError(error, writeErr, asJson);
   }
 }

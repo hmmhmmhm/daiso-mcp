@@ -6,6 +6,7 @@
 
 import { createInterface } from 'node:readline/promises';
 import process from 'node:process';
+import { settingsCommand, openSettings } from './cli/interactiveSettings.js';
 import { pickFromList } from './cliPicker.js';
 import { fetchEnvelope, fetchStoresWithKeywordFallback } from './cli/interactiveFetch.js';
 import {
@@ -74,10 +75,10 @@ async function askServiceChoice(
     const answer = await prompt.ask('서비스 번호를 선택하세요 (0: 종료): ');
     const picked = Number.parseInt(answer, 10);
     if (!Number.isNaN(picked) && String(picked) === answer.trim()) {
-      if (picked >= 0 && picked <= 4) {
+      if (picked >= 0 && picked <= 5) {
         return picked;
       }
-      writeOut('번호로 입력하세요. 0부터 4 사이에서 선택할 수 있습니다.');
+      writeOut('번호로 입력하세요. 0부터 5 사이에서 선택할 수 있습니다.');
       continue;
     }
 
@@ -85,12 +86,12 @@ async function askServiceChoice(
       return answer.trim();
     }
 
-    writeOut('번호로 입력하세요. 0부터 4 사이에서 선택할 수 있습니다.');
+    writeOut('번호로 입력하세요. 0부터 5 사이에서 선택할 수 있습니다.');
   }
 }
 
 function createPrompt(): InteractivePrompt {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const rl = createInterface({ input: process.stdin, output: process.stdout, historySize: 0 });
 
   return {
     ask: async (question: string) => {
@@ -127,7 +128,8 @@ export const cliInteractiveTestables = {
 };
 
 export async function runInteractiveCli(deps: InteractiveCliDeps): Promise<number> {
-  const prompt = deps.createPrompt ? deps.createPrompt() : createPrompt();
+  const startPrompt = deps.createPrompt ?? createPrompt;
+  let prompt = startPrompt();
 
   try {
     deps.writeOut('daiso 인터랙티브 모드');
@@ -140,9 +142,22 @@ export async function runInteractiveCli(deps: InteractiveCliDeps): Promise<numbe
       deps.writeOut('2. 올리브영');
       deps.writeOut('3. CU');
       deps.writeOut('4. 롯데시네마');
+      deps.writeOut('5. 설정과 연결 확인 (Zyte 및 서비스별 인증)');
+      deps.writeOut('키를 입력하려면 5번을 선택하세요. 일반 입력은 다이소 검색어로 사용합니다.');
 
       const serviceChoice = await askServiceChoice(prompt, deps.writeOut);
 
+      const setting = settingsCommand(serviceChoice);
+      if (setting) {
+        // 키 입력을 일반 프롬프트가 에코하거나 입력 기록으로 남기지 않도록 먼저 닫습니다.
+        prompt.close();
+        try {
+          await (deps.openSettings ?? openSettings)(setting);
+        } finally {
+          prompt = startPrompt();
+        }
+        continue;
+      }
       if (typeof serviceChoice === 'string') {
         const intent = inferDaisoFreeTextIntent(serviceChoice);
         deps.writeOut('자유 입력을 다이소 조회로 처리합니다.');

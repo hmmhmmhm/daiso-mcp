@@ -20,7 +20,14 @@ export async function handleGet(options: string[], deps: CliDeps): Promise<numbe
     return 1;
   }
 
-  const targetUrl = toUrl(targetPath);
+  let targetUrl: URL;
+  try {
+    targetUrl = toUrl(targetPath);
+    if (targetUrl.username || targetUrl.password) throw new Error();
+  } catch {
+    deps.writeErr('get 경로를 확인하세요. 사용자 이름이나 비밀번호가 포함된 주소는 사용할 수 없습니다.');
+    return 1;
+  }
   applyOptionsToQuery(targetUrl, toQueryOptions(parsed.options));
   return await requestAndPrintResponse(
     deps.fetchImpl,
@@ -130,15 +137,28 @@ export async function handleInventory(options: string[], deps: CliDeps): Promise
   }
 
   const productId = parsed.positionals[0];
-  if (!productId) {
+  const { name, productLimit } = parsed.options;
+  if (parsed.positionals.length > 1 || (name !== undefined && productId !== undefined)) {
+    deps.writeErr('제품 ID와 --name 상품명 중 하나만 지정하세요. 공백이 있는 상품명은 따옴표로 묶어주세요.');
+    return 1;
+  }
+  if (name !== undefined && (!name.trim() || name === 'true')) {
+    deps.writeErr('--name 다음에 상품명을 입력하세요. 예: daiso inventory --name 수납박스 --keyword 강남역');
+    return 1;
+  }
+  if (productLimit !== undefined && !name) {
+    deps.writeErr('--productLimit은 --name으로 상품명을 검색할 때만 사용할 수 있습니다.');
+    return 1;
+  }
+  if (!productId && !name) {
     deps.writeErr(
-      'inventory 명령은 제품 ID가 필요합니다. 제품명만 알면 먼저 daiso products 수납박스 명령으로 productId를 확인하세요. 예: daiso inventory 1034604 --keyword 강남역',
+      'inventory 명령은 제품 ID가 필요합니다. 제품명만 알면 먼저 daiso products 수납박스로 ID를 찾거나 daiso inventory --name 수납박스 --keyword 강남역을 실행하세요.',
     );
     return 1;
   }
 
-  const targetUrl = toUrl('/api/daiso/inventory');
-  targetUrl.searchParams.set('productId', productId);
+  const targetUrl = toUrl(name ? '/api/daiso/inventory-by-name' : '/api/daiso/inventory');
+  if (productId) targetUrl.searchParams.set('productId', productId);
   applyOptionsToQuery(targetUrl, toQueryOptions(parsed.options));
   return await requestAndPrintResponse(
     deps.fetchImpl,

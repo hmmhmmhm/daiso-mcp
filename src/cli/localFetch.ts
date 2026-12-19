@@ -1,3 +1,5 @@
+import { handleLocalDaisoInventoryByName } from './inventoryByName.js';
+import { loadProviders } from '../local/providers.js';
 import { Hono } from 'hono';
 import { registerDaisoRoutes } from '../api/routes/daisoRoutes.js';
 import { registerDaisoJpRoutes } from '../api/routes/daisoJpRoutes.js';
@@ -26,9 +28,10 @@ const LOCAL_API_PREFIXES = [
 ];
 
 /** Run supported CLI API routes in process; never fall back to the hosted API. */
-export function createLocalCliFetch(): typeof fetch {
+export function createLocalCliFetch(readSettings = () => process.env): typeof fetch {
   const app = new Hono<{ Bindings: AppBindings }>();
   registerDaisoRoutes(app);
+  app.get('/api/daiso/inventory-by-name', handleLocalDaisoInventoryByName);
   registerDaisoJpRoutes(app);
   registerMegaboxRoutes(app);
   registerLotteCinemaRoutes(app);
@@ -55,13 +58,23 @@ export function createLocalCliFetch(): typeof fetch {
         { status: 501 },
       );
     }
+    const settings = readSettings();
     return app.fetch(request, {
-      GS25_API_KEY: process.env.GS25_API_KEY,
-      GS25_LOCAL_STOCK_FETCH: localGs25SessionFromEnvironment(),
-      NAVER_CLIENT_ID: process.env.NAVER_CLIENT_ID,
-      NAVER_CLIENT_SECRET: process.env.NAVER_CLIENT_SECRET,
-      KAKAO_REST_API_KEY: process.env.KAKAO_REST_API_KEY,
-      OPINET_API_KEY: process.env.OPINET_API_KEY,
+      GS25_API_KEY: settings.GS25_API_KEY,
+      GS25_LOCAL_STOCK_FETCH: localGs25SessionFromEnvironment(settings),
+      NAVER_CLIENT_ID: settings.NAVER_CLIENT_ID,
+      NAVER_CLIENT_SECRET: settings.NAVER_CLIENT_SECRET,
+      KAKAO_REST_API_KEY: settings.KAKAO_REST_API_KEY,
+      OPINET_API_KEY: settings.OPINET_API_KEY,
     });
   };
+}
+
+/** 메뉴에서 변경한 인증 설정은 다음 조회부터 사용하며 파일 값을 환경변수로 고정하지 않습니다. */
+export function createInteractiveCliFetch() {
+  return createLocalCliFetch(() => {
+    const settings = { ...process.env };
+    loadProviders(false, settings);
+    return settings;
+  });
 }

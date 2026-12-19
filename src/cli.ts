@@ -14,6 +14,7 @@ import { createDefaultDeps } from './cli/deps.js';
 import type { CliDeps } from './cli/types.js';
 import { DEFAULT_BASE_URL, DEFAULT_MCP_URL } from './cli/constants.js';
 import { parseCliArgs } from './cli/args.js';
+import { jsonCommandError, safeMessage } from './cli/apiFailure.js';
 import { validateCommandOptions, type CliOptionCommand } from './cli/commandOptions.js';
 import {
   handleGet,
@@ -80,6 +81,14 @@ export async function runCli(argv: string[], deps?: Partial<CliDeps>): Promise<n
     ...deps,
   } satisfies CliDeps;
 
+  if (parseCliArgs(argv).options.json !== 'true') return dispatchCli(argv, resolvedDeps);
+  const errors: string[] = [];
+  const code = await dispatchCli(argv, { ...resolvedDeps, writeErr: (line) => errors.push(line) });
+  if (errors.length) resolvedDeps.writeErr(jsonCommandError(errors));
+  return code;
+}
+
+async function dispatchCli(argv: string[], resolvedDeps: CliDeps): Promise<number> {
   const nonInteractive = argv.includes('--non-interactive');
   const normalizedArgv = argv.filter((arg) => arg !== '--non-interactive');
   const [command, ...options] = normalizedArgv;
@@ -167,7 +176,7 @@ export async function runCli(argv: string[], deps?: Partial<CliDeps>): Promise<n
       );
       return 0;
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = safeMessage(error instanceof Error ? error.message : String(error));
       resolvedDeps.writeErr(`서버 상태 확인 중 오류 발생: ${message}`);
       return 1;
     }
@@ -177,13 +186,17 @@ export async function runCli(argv: string[], deps?: Partial<CliDeps>): Promise<n
     if (rejectTopLevelUnknownOptions(options, command, resolvedDeps)) {
       return 1;
     }
+    if (options.length && (options.length !== 1 || options[0] !== '--exec')) {
+      resolvedDeps.writeErr(`사용법: daiso ${command} [--exec]`);
+      return 1;
+    }
     const cliArgs = ['mcp', 'add', ...(command === 'claude' ? ['--transport', 'stdio'] : []), 'daiso-local', '--', resolvedDeps.mcpExecutable.node, resolvedDeps.mcpExecutable.entrypoint, 'mcp', '--stdio'];
 
     if (options.includes('--exec')) {
       try {
         return await resolvedDeps.runCommand(command, cliArgs);
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = safeMessage(error instanceof Error ? error.message : String(error));
         resolvedDeps.writeErr(`${command === 'claude' ? 'Claude' : 'Codex'} CLI 실행 실패: ${message}`);
         return 1;
       }
