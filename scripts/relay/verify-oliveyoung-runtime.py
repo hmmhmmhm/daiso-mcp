@@ -12,7 +12,11 @@ ENTRYPOINT = ('scripts', 'relay', 'start.ts')
 FILES = (
     ('scripts', 'relay', 'oliveyoung-safari.py'),
     ('scripts', 'relay', 'safari-lifecycle.ts'),
+    ('scripts', 'relay', 'safari-stop-ownership.py'),
+    ('scripts', 'relay', 'oliveyoung-http.py'),
 )
+BOOTSTRAP_FILES = frozenset({('scripts', 'relay', 'safari-stop-ownership.py')})
+ABSENT_MARKER = ('scripts', 'relay', '.safari-stop-ownership.absent')
 MAX_PLIST_BYTES = 1024 * 1024
 MAX_SOURCE_BYTES = 1024 * 1024
 NOFOLLOW = getattr(os, 'O_NOFOLLOW', None)
@@ -127,11 +131,45 @@ def _read_relative(root_fd, parts):
         os.close(descriptor)
 
 
+def _target_absent(root_fd, parts):
+    descriptor = os.dup(root_fd)
+    try:
+        for part in parts[:-1]:
+            try:
+                child = os.open(part, os.O_RDONLY | NOFOLLOW | NONBLOCK | DIRECTORY, dir_fd=descriptor)
+            except (OSError, ValueError):
+                raise Rejected('runtime-file-invalid') from None
+            os.close(descriptor)
+            descriptor = child
+        try:
+            os.stat(parts[-1], dir_fd=descriptor, follow_symlinks=False)
+        except FileNotFoundError:
+            return True
+        except (OSError, ValueError):
+            raise Rejected('runtime-file-invalid') from None
+        return False
+    finally:
+        os.close(descriptor)
+
+
+def _read_absent_marker(root_fd):
+    descriptor = _open_relative_file(root_fd, ABSENT_MARKER)
+    try:
+        info = os.fstat(descriptor)
+        if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600:
+            raise Rejected('rollback-marker-invalid')
+        return _read_regular(descriptor, 32)
+    finally:
+        os.close(descriptor)
+
+
 def _verify(phase, plist_path, runtime_candidate, source_root):
-    if phase not in ('plan', 'exact'):
+    if phase not in ('plan', 'exact', 'rollback-absent'):
         raise Rejected('phase-invalid')
     if (NOFOLLOW is None or NONBLOCK is None or DIRECTORY is None
-            or os.open not in getattr(os, 'supports_dir_fd', set())):
+            or os.open not in getattr(os, 'supports_dir_fd', set())
+            or os.stat not in getattr(os, 'supports_dir_fd', set())
+            or os.stat not in getattr(os, 'supports_follow_symlinks', set())):
         raise Rejected('platform-unsupported')
     try:
         plist_data = _read_absolute(plist_path, MAX_PLIST_BYTES)
@@ -179,7 +217,19 @@ def _verify(phase, plist_path, runtime_candidate, source_root):
         except Rejected:
             raise Rejected('source-invalid') from None
         try:
+            if phase == 'rollback-absent':
+                try:
+                    marker = _read_absent_marker(source_fd)
+                except Rejected:
+                    raise Rejected('rollback-marker-invalid') from None
+                if marker != b'absent\n':
+                    raise Rejected('rollback-marker-invalid')
+                for relative in BOOTSTRAP_FILES:
+                    if not _target_absent(source_fd, relative) or not _target_absent(runtime_fd, relative):
+                        raise Rejected('rollback-unexpected-file')
             for relative in FILES:
+                if phase == 'rollback-absent' and relative in BOOTSTRAP_FILES:
+                    continue
                 try:
                     source_data = _read_relative(source_fd, relative)
                 except Rejected:
@@ -187,8 +237,10 @@ def _verify(phase, plist_path, runtime_candidate, source_root):
                 try:
                     runtime_data = _read_relative(runtime_fd, relative)
                 except Rejected:
+                    if phase == 'plan' and relative in BOOTSTRAP_FILES and _target_absent(runtime_fd, relative):
+                        continue
                     raise Rejected('runtime-file-invalid') from None
-                if (phase == 'exact'
+                if (phase in ('exact', 'rollback-absent')
                         and hashlib.sha256(source_data).digest() != hashlib.sha256(runtime_data).digest()):
                     raise Rejected('file-mismatch')
         finally:
@@ -204,7 +256,8 @@ def verify(phase, plist_path, runtime_candidate, source_root):
         return 'reject:' + error.code
     except Exception:
         return 'reject:internal-error'
-    return 'target-ready' if phase == 'plan' else 'files-match'
+    return {'plan': 'target-ready', 'exact': 'files-match',
+            'rollback-absent': 'rollback-verified'}[phase]
 
 
 def main(arguments=None):
@@ -214,7 +267,7 @@ def main(arguments=None):
         return 2
     result = verify(values[0], values[1], values[2], values[3])
     print('oy-runtime-preflight=' + result)
-    return 0 if result in ('target-ready', 'files-match') else 1
+    return 0 if result in ('target-ready', 'files-match', 'rollback-verified') else 1
 
 
 if __name__ == '__main__':
