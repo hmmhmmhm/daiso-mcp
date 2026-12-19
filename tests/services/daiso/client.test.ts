@@ -60,10 +60,16 @@ describe('Zyte 상품 검색', () => {
     await expect(fetchDaisoJson(url)).rejects.toThrow('Zyte API 응답이 올바른 JSON');
     mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({ statusCode: 200, httpResponseBody: 'bm90LWpzb24=' })));
     await expect(fetchDaisoJson(url)).rejects.toThrow('Zyte 대상 응답이 올바른 JSON');
-    mockFetch.mockRejectedValueOnce(new Error('network'));
-    await expect(fetchDaisoJson(url)).rejects.toThrow('network');
-    mockFetch.mockRejectedValueOnce('network error');
-    await expect(fetchDaisoJson(url)).rejects.toBe('network error');
+    for (const cause of [new Error('network example-key'), 'network example-key']) {
+      mockFetch.mockRejectedValueOnce(cause);
+      await expect(fetchDaisoJson(url)).rejects.toThrow(
+        /^Zyte API에 연결하지 못했습니다. 네트워크 상태를 확인하세요\.$/,
+      );
+    }
+    mockFetch.mockRejectedValueOnce(new DOMException('example-key', 'AbortError'));
+    await expect(fetchDaisoJson(url)).rejects.toMatchObject({
+      name: 'AbortError', message: 'Zyte API 요청을 취소했습니다.',
+    });
     mockFetch.mockResolvedValueOnce(new Response('', { status: 503 }));
     await expect(fetchDaisoJson(url)).rejects.toThrow('요청 실패: HTTP 503');
   });
@@ -89,8 +95,10 @@ describe('Zyte 상품 검색', () => {
   it('process가 없는 환경에서는 직접 조회한다', async () => {
     mockFetch.mockResolvedValue(new Response('{}'));
     vi.stubGlobal('process', undefined);
-    const result = fetchDaisoJson('https://example.com/api');
+    const url = 'https://prdm.daisomall.co.kr/ssn/search/FindStoreGoods';
+    const result = fetchDaisoJson(url);
     vi.unstubAllGlobals();
+    expect(mockFetch.mock.calls[0][0]).toBe(url);
     await expect(result).resolves.toEqual({});
   });
 });

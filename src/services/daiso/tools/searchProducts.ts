@@ -27,6 +27,7 @@ export async function fetchProducts(
   query: string,
   page: number = 1,
   pageSize: number = 30,
+  setupKey?: string,
 ): Promise<{ products: Product[]; totalCount: number | null }> {
   validatePagination(page, pageSize);
   const url = new URL(DAISOMALL_API.SEARCH_PRODUCTS);
@@ -34,7 +35,7 @@ export async function fetchProducts(
   url.searchParams.set('cntPerPage', pageSize.toString());
   url.searchParams.set('pageNum', page.toString());
 
-  const data = await fetchDaisoJson<ProductSearchResponse>(url.toString());
+  const data = await fetchDaisoJson<ProductSearchResponse>(url.toString(), {}, setupKey);
 
   const result = requireProductSearchResult(data);
   const totalCount = Number.isSafeInteger(result.totalSize) && result.totalSize >= result.resultDocuments.length

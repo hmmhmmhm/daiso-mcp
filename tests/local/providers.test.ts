@@ -19,12 +19,16 @@ const mocks = vi.hoisted(() => ({
   oil: vi.fn(),
   session: vi.fn(),
 }));
-vi.mock('../../src/utils/geocode.js', () => ({ searchKakaoPlaces: mocks.kakao }));
+vi.mock('../../src/utils/geocode.js', async (source) => ({
+  ...(await source<typeof import('../../src/utils/geocode.js')>()),
+  searchKakaoPlaces: mocks.kakao,
+}));
 vi.mock('../../src/services/places/client.js', () => ({ searchNaverLocalPlaces: mocks.naver }));
 vi.mock('../../src/services/opinet/client.js', () => ({ fetchOpinetAveragePrices: mocks.oil }));
 vi.mock('../../src/local/gs25SessionFile.js', () => ({ readLocalGs25Session: mocks.session }));
 vi.mock('node:readline/promises', () => ({
   createInterface: ({ output }: { output: NodeJS.WritableStream }) => ({
+    once: vi.fn(),
     question: async () => {
       output.write('never-echo');
       return mocks.answers.shift();
@@ -74,9 +78,9 @@ afterEach(() => {
 it('확인 뒤 원자 저장하고 값 없이 상태를 보여준다', async () => {
   expect(await setupProvider('status')).toBe(0);
   mocks.answers = ['test-k', 'test-id', 'test-secret', 'test-o', '/tmp/private file'];
-  mocks.kakao.mockResolvedValue([{}]);
-  mocks.naver.mockResolvedValue({ count: 1 });
-  mocks.oil.mockResolvedValue({ count: 1 });
+  mocks.kakao.mockResolvedValue([{ place_name: '강남역', x: '127.02', y: '37.5' }]);
+  mocks.naver.mockResolvedValue({ places: [{ name: '카페' }] });
+  mocks.oil.mockResolvedValue({ prices: [{ productCode: 'B027', price: 1500 }] });
   mocks.session.mockResolvedValue({ deviceId: 'test-device' });
   for (const name of ['kakao', 'naver', 'opinet', 'gs25']) {
     expect(await setupProvider(name)).toBe(0);
@@ -101,7 +105,7 @@ it('잘못된 설정, 불완전한 쌍과 환경변수 우선을 구분한다', 
   writeFileSync(config('gs25.json'), '["relative"]', { mode: 0o600 });
   writeFileSync(config('opinet.json'), '[]', { mode: 0o600 });
   await setupProvider('status');
-  expect(console.log).toHaveBeenCalledWith('zyte: 파일 확인 필요');
+  expect(console.log).toHaveBeenCalledWith('zyte: 파일 확인 필요 (daiso setup)');
   vi.stubEnv('NAVER_CLIENT_ID', 'other');
   vi.stubEnv('GS25_LOCAL_ACCESS_TOKEN', 'token');
   loadProviders();
@@ -122,7 +126,7 @@ it('잘못된 설정, 불완전한 쌍과 환경변수 우선을 구분한다', 
 it('저장 실패와 지원하지 않는 입력을 안전하게 처리한다', async () => {
   mkdirSync(config('opinet.json'), { recursive: true });
   mocks.answers = ['do-not-log'];
-  mocks.oil.mockResolvedValue({ count: 1 });
+  mocks.oil.mockResolvedValue({ prices: [{ productCode: 'B027', price: 1500 }] });
   expect(await setupProvider('opinet')).toBe(1);
   expect(await setupProvider('__proto__')).toBe(1);
   Object.defineProperty(process.stdin, 'isTTY', { value: false, configurable: true });
@@ -135,4 +139,72 @@ it('저장 실패와 지원하지 않는 입력을 안전하게 처리한다', a
     Object.defineProperty(process, 'getuid', { value: getuid, configurable: true });
   }
   expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('do-not-log');
+});
+
+it('상태 확인은 잘못된 Zyte 환경변수와 파일 문제를 구별한다', async () => {
+  vi.stubEnv('ZYTE_API_KEY', 'invalid key');
+  expect(await setupProvider('status')).toBe(0);
+  expect(console.log).toHaveBeenCalledWith('zyte: 환경변수 확인 필요 (ZYTE_API_KEY)');
+  expect(JSON.stringify(vi.mocked(console.log).mock.calls)).not.toContain('invalid key');
+});
+
+it('JSON 상태에는 인증 출처와 충돌 여부만 포함하고 키나 파일 경로는 포함하지 않는다', async () => {
+  mkdirSync(config(''), { recursive: true });
+  writeFileSync(config('zyte-api-key'), 'test-zyte', { mode: 0o600 });
+  writeFileSync(config('opinet.json'), '["test-opinet"]', { mode: 0o600 });
+  vi.stubEnv('NAVER_CLIENT_ID', 'test-nav');
+  vi.stubEnv('KAKAO_REST_API_KEY', 'bad key');
+  vi.stubEnv('GS25_LOCAL_SESSION_FILE', '/private/session');
+  vi.stubEnv('GS25_LOCAL_ACCESS_TOKEN', 'test-token');
+  await setupProvider('status', true);
+  const lines = vi.mocked(console.log).mock.calls;
+  expect(lines).toHaveLength(1);
+  const payload = lines[0][0];
+  expect(JSON.parse(payload)).toEqual({
+    mode: 'local',
+    upstreamChecked: false,
+    providers: {
+      zyte: 'file',
+      opinet: 'file',
+      naver: 'incomplete',
+      kakao: 'invalid_environment',
+      gs25: 'conflict',
+    },
+  });
+  expect(payload).not.toMatch(/test-|private|bad key/);
+  expect(process.env.OPINET_API_KEY).toBeUndefined();
+  vi.stubEnv('GS25_LOCAL_ACCESS_TOKEN', undefined);
+  await setupProvider('status', true);
+  expect(JSON.parse(lines[1][0]).providers.gs25).toBe('environment');
+  vi.stubEnv('GS25_LOCAL_SESSION_FILE', 'relative');
+  await setupProvider('status', true);
+  expect(JSON.parse(lines[2][0]).providers.gs25).toBe('invalid_environment');
+  vi.stubEnv('GS25_LOCAL_SESSION_FILE', undefined);
+  vi.stubEnv('GS25_API_KEY', 'test-gs25-key');
+  await setupProvider('status', true);
+  expect(JSON.parse(lines[3][0]).providers.gs25).toBe('environment');
+  expect(lines[3][0]).not.toContain('test-gs25-key');
+});
+
+
+it('원본 응답에 쓸 수 있는 항목이 없으면 기존 설정을 보존한다', async () => {
+  mkdirSync(config(''), { recursive: true });
+  mocks.kakao.mockResolvedValue([{ place_name: '강남역' }, { x: '127', y: '37.5' }]);
+  mocks.naver.mockResolvedValue({ places: [{ name: ' ' }] });
+  mocks.oil.mockResolvedValue({
+    prices: [
+      { productCode: 'B027', price: null },
+      { productCode: '', price: 1500 },
+      { productCode: 'B034', price: 0 },
+    ],
+  });
+  mocks.answers = ['new-k', 'new-id', 'new-secret', 'new-o'];
+  for (const provider of ['kakao', 'naver', 'opinet']) {
+    const path = config(provider + '.json');
+    const saved = provider === 'naver' ? '["old-id","old-secret"]' : '["old-key"]';
+    writeFileSync(path, saved, { mode: 0o600 });
+    expect(await setupProvider(provider)).toBe(1);
+    expect(readFileSync(path, 'utf8')).toBe(saved);
+  }
+  expect(mocks.answers).toEqual([]);
 });

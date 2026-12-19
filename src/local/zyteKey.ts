@@ -1,29 +1,32 @@
-import { constants, closeSync, fstatSync, openSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { readPrivateText } from './privateFile.js';
 
 export function zyteKeyPath(): string {
   return join(homedir(), '.config', 'daiso', 'zyte-api-key');
 }
 
-/** 비공개 파일을 읽으며 키나 파일 내용을 출력하지 않습니다. */
+export function validZyteKey(key: string): boolean {
+  return key.length > 0 && Buffer.byteLength(key) <= 1024 && !/[\s:\p{Cc}]/u.test(key);
+}
+
+/** 환경변수가 있으면 파일과 섞지 않습니다. 키나 경로는 오류에 포함하지 않습니다. */
 export function loadZyteKey(): string | undefined {
-  if (process.env.ZYTE_API_KEY) return process.env.ZYTE_API_KEY;
-  let fd: number | undefined;
+  const fromEnv = process.env.ZYTE_API_KEY;
+  let key: string | undefined;
   try {
-    if (typeof process.getuid !== 'function' || !constants.O_NOFOLLOW) return undefined;
-    fd = openSync(zyteKeyPath(), constants.O_RDONLY | constants.O_NOFOLLOW);
-    const stat = fstatSync(fd);
-    if (!stat.isFile() || stat.uid !== process.getuid() || (stat.mode & 0o077) !== 0 || stat.size > 1024) {
-      throw new Error('Zyte 키 파일은 본인 소유의 비공개 일반 파일이어야 합니다.');
-    }
-    const key = readFileSync(fd, 'utf8').trim();
-    if (!key || /\s/.test(key)) throw new Error('Zyte 키 파일의 형식이 올바르지 않습니다.');
-    return key;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw error;
-  } finally {
-    if (fd !== undefined) closeSync(fd);
+    key = fromEnv || readPrivateText(zyteKeyPath(), 1024)?.trim();
+  } catch {
+    throw new Error(
+      'Zyte 키 파일은 본인 소유의 비공개 일반 파일이어야 합니다. daiso setup status로 확인하세요.',
+    );
   }
+  if (key === undefined) return;
+  if (!validZyteKey(key))
+    throw new Error(
+      fromEnv
+        ? 'ZYTE_API_KEY 환경변수의 형식을 확인하세요.'
+        : 'Zyte 키 파일의 형식이 올바르지 않습니다. daiso setup으로 다시 설정하세요.',
+    );
+  return key;
 }

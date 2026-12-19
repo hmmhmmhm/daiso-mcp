@@ -39,10 +39,10 @@ export function createLocalGs25SessionFetch(
 }
 
 /** Read only explicit local settings. Never writes or refreshes a session. */
-export function localGs25SessionFromEnvironment(): typeof fetch | undefined {
-  const token = process.env.GS25_LOCAL_ACCESS_TOKEN;
-  const device = process.env.GS25_LOCAL_DEVICE_ID;
-  const file = process.env.GS25_LOCAL_SESSION_FILE;
+export function localGs25SessionFromEnvironment(environment = process.env): typeof fetch | undefined {
+  const token = environment.GS25_LOCAL_ACCESS_TOKEN;
+  const device = environment.GS25_LOCAL_DEVICE_ID;
+  const file = environment.GS25_LOCAL_SESSION_FILE;
   if (file !== undefined) return async (input, init) => {
     if (token !== undefined || device !== undefined) throw new Error('로컬 GS25 세션 설정을 하나만 지정하세요.');
     const session = await readLocalGs25Session(file);
