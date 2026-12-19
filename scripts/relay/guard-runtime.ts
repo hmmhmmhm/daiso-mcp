@@ -1,5 +1,5 @@
 /** 독립 감시 프로세스의 마커·실행·회수를 연결합니다. */
-import { open, unlink, mkdir, rm, realpath } from 'node:fs/promises';
+import { open, unlink, mkdir, rm, realpath, lstat } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import type { EventEmitter } from 'node:events';
 import { bounded } from './lifecycle.js';
@@ -24,11 +24,25 @@ export async function runGuard(
   snapshot = processSnapshot,
 ) {
   const marker = await open(markerPath, 'wx', 0o600);
-  const crashPath = `${markerPath}.${randomUUID()}.crashpad`;
-  await mkdir(crashPath, { mode: 0o700 });
-  const crashDir = await realpath(crashPath);
-  await marker.writeFile(JSON.stringify({ guardPid: pid, state: 'launching', crashDir }));
-  await marker.sync();
+  let crashDir: string;
+  let owned: { dev: number; ino: number };
+  try {
+    owned = await marker.stat();
+    const crashPath = `${markerPath}.${randomUUID()}.crashpad`;
+    await mkdir(crashPath, { mode: 0o700 });
+    crashDir = await realpath(crashPath);
+    await marker.writeFile(JSON.stringify({ guardPid: pid, state: 'launching', crashDir }));
+    await marker.sync();
+  } catch (error) {
+    await marker.close();
+    throw error;
+  }
+  const checkMarker = async () => {
+    const current = await lstat(markerPath);
+    if (current.dev !== owned.dev || current.ino !== owned.ino) {
+      throw new Error('Guard marker ownership changed');
+    }
+  };
   let cleanupDeadline = 0;
   const guard = createGuardController(
     async () => {
@@ -37,6 +51,7 @@ export async function runGuard(
         const root = (await snapshot()).find((row) => row.pid === server.process().pid);
         if (!root || root.pid !== root.pgid) throw new Error('Browser ownership unavailable');
         root.crashDir = crashDir;
+        await checkMarker();
         await marker.truncate(0);
         await marker.write(JSON.stringify({ guardPid: pid, browser: root }), 0);
         await marker.sync();
@@ -58,9 +73,11 @@ export async function runGuard(
       }
     },
     async () => {
-      await marker.close();
+      await checkMarker();
       await rm(crashDir, { recursive: true, force: true });
+      await checkMarker();
       await unlink(markerPath);
+      await marker.close();
     },
   );
   let stopping = false;
@@ -74,8 +91,10 @@ export async function runGuard(
         disposeListeners();
         channel.exit(0);
       })
-      .catch(() => {
+      .catch(async () => {
+        // 브라우저 회수 실패 시 소유권 마커를 보존하되 파일은 열린 채로 두지 않습니다.
         disposeListeners();
+        await marker.close().catch(() => undefined);
         channel.exit(1);
       });
   };

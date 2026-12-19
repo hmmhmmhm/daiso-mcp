@@ -67,25 +67,41 @@ it('시간이 뒤로 가도 예산을 복원하지 않는다', async () => {
 it('상태 조회는 원장을 쓰지 않고 현재 창과 재시도 시간을 계산한다', async () => {
   const path = await file();
   let now = Date.UTC(2026, 8, 15) + 1000;
-  const take = await createFileQuota(path, () => now);
-  expect(take.status()).toMatchObject({
+  const fresh = await createFileQuota(path, () => now);
+  expect(fresh.status()).toMatchObject({
     dailyRemaining: 300000,
     minuteRemaining: 300,
     blockedBy: null,
     retryAfter: 0,
   });
   await expect(readFile(path)).rejects.toThrow();
-  await Promise.all(Array.from({ length: 300 }, () => take()));
+  // 상태 조회는 읽기 전용입니다. 299회 사용한 원장에서 실제 마지막 1회를 기록합니다.
+  await writeFile(
+    path,
+    JSON.stringify({
+      day: Math.floor(now / 86400000),
+      minute: Math.floor(now / 60000),
+      dayCount: 299,
+      minuteCount: 299,
+    }),
+  );
+  const take = await createFileQuota(path, () => now);
+  expect(take.status().minuteRemaining).toBe(1);
+  expect(await take()).toBe(true);
+  const persisted = await readFile(path, 'utf8');
+  expect(JSON.parse(persisted)).toMatchObject({ dayCount: 300, minuteCount: 300 });
   expect(take.status()).toMatchObject({
     dailyRemaining: 299700,
     minuteRemaining: 0,
     blockedBy: 'minute',
     retryAfter: 59,
   });
+  expect((await createFileQuota(path, () => now)).status()).toEqual(take.status());
   now += 60000;
   expect(take.status().minuteRemaining).toBe(300);
   now += 86400000;
   expect(take.status().dailyRemaining).toBe(300000);
+  expect(await readFile(path, 'utf8')).toBe(persisted);
 });
 it('일일 상한과 시계 역행에도 정확한 상태를 제공한다', async () => {
   const path = await file();

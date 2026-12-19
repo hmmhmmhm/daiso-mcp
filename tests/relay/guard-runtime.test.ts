@@ -1,7 +1,11 @@
 import { EventEmitter } from 'node:events';
-import { mkdtemp, readFile, access, rm, rename, mkdir } from 'node:fs/promises';
+import { mkdtemp, readFile, access, rm, rename, mkdir, open, writeFile } from 'node:fs/promises';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runGuard } from '../../scripts/relay/guard-runtime.js';
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs/promises')>();
+  return { ...fs, open: vi.fn(fs.open), mkdir: vi.fn(fs.mkdir) };
+});
 const dirs: string[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -127,7 +131,9 @@ it('종료가 멈추고 소유 그룹도 남으면 마커를 보존하고 실패
   const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
   f.channel.emit('message', { type: 'close', deadline: Date.now() + 8000 });
   await vi.advanceTimersByTimeAsync(7600);
-  expect(f.channel.exit).toHaveBeenCalledWith(1);
+  vi.useRealTimers();
+  await vi.waitFor(() => expect(f.channel.exit).toHaveBeenCalledWith(1));
+  expect((await vi.mocked(open).mock.results.at(-1)!.value).fd).toBe(-1);
   expect(f.channel.send).not.toHaveBeenCalledWith({ type: 'closed' });
   expect(kill).toHaveBeenCalledExactlyOnceWith(-123, 'SIGKILL');
   await access(f.marker);
@@ -144,5 +150,40 @@ it('소멸이 확인되어도 마커 파일 해제 실패는 실패 종료로 �
   await vi.waitFor(() => expect(f.channel.exit).toHaveBeenCalledWith(1));
   expect(f.channel.send).not.toHaveBeenCalledWith({ type: 'closed' });
   expect(await readFile(preserved, 'utf8')).toBe(original);
+  await access(f.marker);
+});
+
+it('마커 준비가 중단되어도 열린 핸들을 닫고 기록을 보존한다', async () => {
+  const f = await fixture();
+  vi.mocked(mkdir).mockRejectedValueOnce(new Error('mkdir failed'));
+  await expect(runGuard(f.marker, async () => f.server, f.channel, 1, f.snapshot))
+    .rejects.toThrow('mkdir failed');
+  expect((await vi.mocked(open).mock.results.at(-1)!.value).fd).toBe(-1);
+  await access(f.marker);
+  expect(f.server.kill).not.toHaveBeenCalled();
+});
+it('회수 도중 같은 경로에 다른 일반 파일이 생기면 그대로 보존한다', async () => {
+  const f = await fixture();
+  await runGuard(f.marker, async () => f.server, f.channel, 1, f.snapshot);
+  await rename(f.marker, f.marker + '.original');
+  await writeFile(f.marker, 'new-owner');
+  f.channel.emit('message', 'close');
+  await vi.waitFor(() => expect(f.channel.exit).toHaveBeenCalledWith(1));
+  expect(await readFile(f.marker, 'utf8')).toBe('new-owner');
+  expect((await vi.mocked(open).mock.results.at(-1)!.value).fd).toBe(-1);
+});
+it('종료 실패 처리에서 파일 닫기까지 실패해도 실패 상태를 보고한다', async () => {
+  const f = await fixture();
+  await runGuard(f.marker, async () => f.server, f.channel, 1, f.snapshot);
+  const handle = await vi.mocked(open).mock.results.at(-1)!.value;
+  const close = handle.close.bind(handle);
+  vi.spyOn(handle, 'close').mockImplementationOnce(async () => {
+    await close();
+    throw new Error('close failed');
+  });
+  f.snapshot.mockResolvedValue([{ ...f.root, pid: 124 }]);
+  f.channel.emit('SIGINT');
+  await vi.waitFor(() => expect(f.channel.exit).toHaveBeenCalledWith(1));
+  expect(handle.fd).toBe(-1);
   await access(f.marker);
 });
