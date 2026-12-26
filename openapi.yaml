@@ -178,6 +178,15 @@ paths:
           description: 주변 장소 검색 지역/역/주소 키워드
           schema:
             type: string
+        - name: start
+          in: query
+          required: false
+          description: placesSearchNearby의 검색 시작 위치는 1만 지원합니다.
+          schema:
+            type: integer
+            enum:
+              - 1
+            default: 1
         - name: category
           in: query
           required: false

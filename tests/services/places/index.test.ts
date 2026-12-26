@@ -19,6 +19,14 @@ describe('createPlacesService', () => {
     expect(service.getTools().map((tool) => tool.name)).toEqual(['places_search_nearby']);
   });
 
+  it('MCP에서 지역 검색 시작 위치는 생략하거나 1만 입력할 수 있다', () => {
+    const [tool] = createPlacesService().getTools();
+    const schema = tool.metadata.inputSchema.start;
+    expect(schema.parse(undefined)).toBe(1);
+    expect(schema.parse(1)).toBe(1);
+    expect(() => schema.parse(2)).toThrow('시작 위치(start)');
+  });
+
   it('MCP 도구 핸들러가 장소 검색 결과를 반환한다', async () => {
     vi.stubGlobal(
       'fetch',

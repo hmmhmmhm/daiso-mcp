@@ -104,12 +104,8 @@ function clampDisplay(value: number | undefined): number {
   return Math.min(Math.max(Math.trunc(value), 1), 5);
 }
 
-function clampStart(value: number | undefined): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return 1;
-  }
-  return Math.min(Math.max(Math.trunc(value), 1), 1000);
-}
+export const NAVER_START_ERROR =
+  '네이버 지역 검색은 시작 위치(start)로 1만 지원합니다. start를 생략하거나 1을 지정하세요.';
 
 export function buildNaverLocalQuery({
   location = '',
@@ -139,6 +135,7 @@ function normalizePlace(item: NaverLocalItem): NearbyPlace {
 export async function searchNaverLocalPlaces(
   args: SearchNaverLocalPlacesArgs,
 ): Promise<PlacesSearchResult> {
+  if (args.start !== undefined && args.start !== 1) throw new Error(NAVER_START_ERROR);
   const naverClientId = args.naverClientId?.trim() || getProcessEnvValue('NAVER_CLIENT_ID')?.trim();
   const naverClientSecret =
     args.naverClientSecret?.trim() || getProcessEnvValue('NAVER_CLIENT_SECRET')?.trim();
@@ -162,7 +159,7 @@ export async function searchNaverLocalPlaces(
   const url = new URL('https://openapi.naver.com/v1/search/local.json');
   url.searchParams.set('query', query);
   url.searchParams.set('display', String(clampDisplay(args.limit)));
-  url.searchParams.set('start', String(clampStart(args.start)));
+  url.searchParams.set('start', '1');
   url.searchParams.set('sort', args.sort ?? 'random');
 
   const parsed = await fetchProviderJson<NaverLocalResponse>('네이버 지역 검색', url, {

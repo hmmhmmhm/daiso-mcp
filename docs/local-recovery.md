@@ -67,6 +67,10 @@ Zyte 설정 시 상품 검색 외에 상품 정보 확인을 포함하는 가격
 
 MCP에서는 상품과 매장, 재고를 각각 `search_products`, `find_stores`, `check_inventory`로 조회합니다. CGV는 `find_places`와 `get_showtimes`에 `service=cgv`를 전달합니다. 응답의 `isError`, 요청한 지점과 상품 코드, 실제 수량을 함께 확인하세요. 접근 거부나 타임아웃은 재고 0개로 집계하지 않습니다.
 
+### 네이버 지역 검색
+
+[네이버 지역 검색](https://developers.naver.com/docs/serviceapi/search/local/local.md)은 최대 5건을 제공합니다. `daiso places 강남역 --category cafe --limit 5`처럼 조회하세요. CLI의 `--start`와 MCP의 `start`는 생략하거나 1을 지정하세요. 다른 숫자를 입력하면 검색어를 전송하기 전에 오류를 표시합니다. 다른 결과를 찾으려면 지역이나 검색어를 구체적으로 지정하세요.
+
 ### 오피넷 전국 평균 유가
 
 `daiso opinet-average --json` 또는 MCP `get_fuel_info`의 `operation=average`로 확인합니다. API 키가 없으면 한국석유공사 오피넷의 [전국 평균판매가격](https://www.opinet.co.kr/user/dopttot/doptTotSelect.do)에 공시된 고급휘발유, 보통휘발유, 자동차용경유와 실내등유 가격을 읽습니다. 응답에서 `sourceType=official_website`와 `tradeDate`를 확인하세요. 이 값은 공시된 날짜의 원/L 단위 평균 가격으로, 한국 날짜 기준 어제와 오늘만 허용합니다.

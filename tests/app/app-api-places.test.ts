@@ -29,7 +29,7 @@ describe('GET /api/places/search', () => {
     );
 
     const res = await app.request(
-      '/api/places/search?location=강남역&category=cafe&limit=5&sort=comment',
+      '/api/places/search?location=강남역&category=cafe&limit=5&start=1&sort=comment',
       undefined,
       {
         NAVER_CLIENT_ID: 'client-id',
@@ -42,6 +42,19 @@ describe('GET /api/places/search', () => {
     expect(data.success).toBe(true);
     expect(data.data.query).toBe('강남역 카페');
     expect(data.data.places[0].name).toBe('강남 카페');
+    expect(data.meta.page).toBe(1);
+  });
+
+  it.each(['2', '1.5', '1x', '-1', ''])('시작 위치 %s를 네이버에 보내지 않는다', async (start) => {
+    const res = await app.request(`/api/places/search?location=강남역&start=${start}`, undefined, {
+      NAVER_CLIENT_ID: 'test-client',
+      NAVER_CLIENT_SECRET: 'test-secret',
+    });
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.error.code).toBe('INVALID_START');
+    expect(data.error.message).toContain('시작 위치(start)');
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 
   it('location과 keyword가 모두 없으면 오류를 반환한다', async () => {

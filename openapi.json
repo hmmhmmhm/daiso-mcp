@@ -231,6 +231,19 @@
             }
           },
           {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "description": "placesSearchNearby의 검색 시작 위치는 1만 지원합니다.",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1
+              ],
+              "default": 1
+            }
+          },
+          {
             "name": "category",
             "in": "query",
             "required": false,

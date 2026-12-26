@@ -2,6 +2,14 @@
  * OpenAPI 경로 정의 (장소 검색)
  */
 
+export const PLACES_START_PARAMETER = {
+  name: 'start',
+  in: 'query',
+  required: false,
+  description: 'placesSearchNearby의 검색 시작 위치는 1만 지원합니다.',
+  schema: { type: 'integer', enum: [1], default: 1 },
+} as const;
+
 export const OPENAPI_PATHS_PLACES = {
   '/api/places/search': {
     get: {
@@ -42,6 +50,7 @@ export const OPENAPI_PATHS_PLACES = {
           description: '최대 결과 수',
           schema: { type: 'integer', default: 5, minimum: 1, maximum: 5 },
         },
+        PLACES_START_PARAMETER,
         {
           name: 'sort',
           in: 'query',
@@ -74,7 +83,7 @@ export const OPENAPI_PATHS_PLACES = {
           },
         },
         '400': {
-          description: '잘못된 요청 (위치/검색어 누락)',
+          description: '위치와 검색어가 모두 없거나 검색 시작 위치가 잘못된 요청',
           content: {
             'application/json': {
               schema: { $ref: '#/components/schemas/ErrorResponse' },

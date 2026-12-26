@@ -20,6 +20,20 @@ describe('buildNaverLocalQuery', () => {
 });
 
 describe('searchNaverLocalPlaces', () => {
+  it.each([-5, 0, 1.5, 2, Number.NaN])('시작 위치 %s는 외부 요청 전에 거절한다', async (start) => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    await expect(
+      searchNaverLocalPlaces({
+        naverClientId: 'client-id',
+        naverClientSecret: 'client-secret',
+        keyword: '강남역 카페',
+        start,
+        fetchImpl,
+      }),
+    ).rejects.toThrow('시작 위치(start)');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('네이버 지역 검색 응답을 주변 장소 결과로 정규화한다', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(
@@ -164,7 +178,7 @@ describe('searchNaverLocalPlaces', () => {
       naverClientSecret: 'client-secret',
       keyword: '카페',
       limit: 99,
-      start: -5,
+      start: 1,
       sort: 'comment',
       fetchImpl: successFetch,
     });

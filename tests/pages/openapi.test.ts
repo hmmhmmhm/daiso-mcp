@@ -28,6 +28,18 @@ describe('OpenAPI 페이지', () => {
     expect(actionParameter?.schema.enum).toEqual(ACTION_QUERY_ACTIONS);
   });
 
+  it('장소 검색의 시작 위치는 전체 스펙과 Actions 모두 1만 허용한다', () => {
+    const full = generateFullOpenApiSpec('https://example.com') as {
+      paths: Record<string, { get: { parameters: Array<{ name: string }> } }>;
+    };
+    const places = full.paths['/api/places/search'].get.parameters;
+    for (const parameters of [places, ACTION_QUERY_PARAMETERS]) {
+      expect(parameters.filter((parameter) => parameter.name === 'start')).toEqual([
+        expect.objectContaining({ required: false, schema: { type: 'integer', enum: [1], default: 1 } }),
+      ]);
+    }
+  });
+
   it('OpenAI Actions용 OpenAPI 스펙 객체를 생성한다', () => {
     const spec = generateOpenApiSpec('https://example.com') as {
       openapi: string;

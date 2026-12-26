@@ -2,7 +2,7 @@
  * 장소 검색 GET API 핸들러
  */
 import { type ApiContext, errorResponse, successResponse } from './response.js';
-import { searchNaverLocalPlaces } from '../services/places/client.js';
+import { NAVER_START_ERROR, searchNaverLocalPlaces } from '../services/places/client.js';
 import type { PlaceCategory } from '../services/places/types.js';
 import { getErrorMessage } from '../core/errors.js';
 
@@ -19,12 +19,16 @@ export async function handlePlacesSearch(c: ApiContext) {
   const location = c.req.query('location') || '';
   const keyword = c.req.query('keyword') || '';
   const limit = Number.parseInt(c.req.query('limit') || '5', 10);
-  const start = Number.parseInt(c.req.query('start') || '1', 10);
+  const start = c.req.query('start');
   const sort = c.req.query('sort') === 'comment' ? 'comment' : 'random';
   const category = parseCategory(c.req.query('category'));
 
   if (location.trim().length === 0 && keyword.trim().length === 0) {
     return errorResponse(c, 'MISSING_QUERY', '위치(location) 또는 검색어(keyword)를 입력해주세요.');
+  }
+
+  if (start !== undefined && start !== '1') {
+    return errorResponse(c, 'INVALID_START', NAVER_START_ERROR);
   }
 
   try {
@@ -35,13 +39,12 @@ export async function handlePlacesSearch(c: ApiContext) {
       keyword,
       category,
       limit,
-      start,
       sort,
     });
 
     return successResponse(c, result, {
       total: result.totalCount,
-      page: start,
+      page: 1,
       pageSize: result.count,
     });
   } catch (error) {

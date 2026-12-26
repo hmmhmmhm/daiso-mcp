@@ -232,6 +232,7 @@ export const COMMAND_DETAIL: Record<CommandName, string[]> = {
     '사용법: daiso places <location> [--category cafe|restaurant|food|dessert|all] [--keyword 검색어] [--limit N] [--json]',
     '필수: <location> 또는 --keyword',
     '옵션: --category, --keyword, --limit, --start, --sort, --json',
+    '네이버 지역 검색은 최대 5건까지 제공합니다. --start는 생략하거나 1을 지정하세요.',
     '예시: daiso places 강남역 --category cafe --limit 5',
     '예시: daiso places 성수동 --keyword 브런치 --limit 5',
   ],

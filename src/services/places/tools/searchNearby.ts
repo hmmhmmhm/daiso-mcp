@@ -3,7 +3,7 @@
  */
 import * as z from 'zod';
 import type { McpToolResponse, ToolRegistration } from '../../../core/types.js';
-import { searchNaverLocalPlaces } from '../client.js';
+import { NAVER_START_ERROR, searchNaverLocalPlaces } from '../client.js';
 import type { PlaceCategory } from '../types.js';
 
 interface SearchNearbyPlacesArgs {
@@ -55,7 +55,11 @@ export function createSearchNearbyPlacesTool(
           .optional()
           .default(5)
           .describe('반환할 최대 장소 수 (네이버 지역 검색 최대 5)'),
-        start: z.number().optional().default(1).describe('검색 시작 위치 (기본값: 1)'),
+        start: z
+          .literal(1, { error: NAVER_START_ERROR })
+          .optional()
+          .default(1)
+          .describe('검색 시작 위치는 1만 지원합니다.'),
         sort: z
           .enum(['random', 'comment'])
           .optional()

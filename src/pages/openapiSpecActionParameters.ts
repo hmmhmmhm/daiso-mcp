@@ -2,6 +2,7 @@
  * OpenAI Actions용 축약 OpenAPI 스펙
  */
 import { ACTION_FUEL_PARAMETERS } from './openapiSpecFuelParameters.js';
+import { PLACES_START_PARAMETER } from './openapiSpecPathsPlaces.js';
 import { ACTION_QUERY_ACTIONS } from '../api/actionsProxy.js';
 
 export const ACTION_QUERY_PARAMETERS = [
@@ -94,6 +95,7 @@ export const ACTION_QUERY_PARAMETERS = [
     description: '주변 장소 검색 지역/역/주소 키워드',
     schema: { type: 'string' },
   },
+  PLACES_START_PARAMETER,
   {
     name: 'category',
     in: 'query',
