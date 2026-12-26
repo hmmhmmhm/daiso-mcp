@@ -14,7 +14,7 @@ export interface FetchOptions extends RequestInit {
   expectedStatus?: number;
   retries?: number;
   retryDelayMs?: number;
-  retryStatusCodes?: number[];
+  retryStatusCodes?: readonly number[];
   retryUnsafeMethods?: boolean;
   retryMethods?: string[];
   onRetry?: (event: FetchRetryEvent) => void;
@@ -81,10 +81,12 @@ export function createTimeoutController(timeout: number): {
   return { controller, timeoutId };
 }
 
-const DEFAULT_RETRY_STATUS_CODES = [408, 429, 500, 502, 503, 504, 522, 524];
+// 접근 거절과 한도 초과를 즉시 전달하는 조회에서 사용합니다.
+export const TRANSIENT_READ_STATUS_CODES = Object.freeze([408, 500, 502, 503, 504, 522, 524]);
+const DEFAULT_RETRY_STATUS_CODES = [...TRANSIENT_READ_STATUS_CODES, 429];
 const DEFAULT_RETRY_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
-function isRetryableStatus(status: number, retryStatusCodes: number[]): boolean {
+function isRetryableStatus(status: number, retryStatusCodes: readonly number[]): boolean {
   return retryStatusCodes.includes(status);
 }
 

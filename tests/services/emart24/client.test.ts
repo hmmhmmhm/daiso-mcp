@@ -22,6 +22,25 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('이마트24 접근 거절', () => {
+  it.each([401, 403, 429])('재고 요청이 %i이면 반복하지 않는다', async (status) => {
+    mockFetch.mockResolvedValueOnce(new Response('private', { status }));
+    await expect(searchEmart24StockByStores({ pluCd: '8800244010504', bizNos: ['28339'] }))
+      .rejects.toMatchObject({ status, ...(status === 403 ? { bodyText: '' } : {}) });
+    expect(mockFetch).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['상품', () => searchEmart24Products({ keyword: '두바이' })],
+    ['매장', () => fetchEmart24Stores({ keyword: '안산 중앙역' })],
+    ['매장 상세', () => fetchEmart24StoreDetail('28339')],
+  ] as const)('%s 조회가 403이면 다른 검색어로 다시 보내지 않는다', async (_, request) => {
+    mockFetch.mockResolvedValueOnce(new Response('private', { status: 403 }));
+    await expect(request()).rejects.toMatchObject({ status: 403 });
+    expect(mockFetch).toHaveBeenCalledOnce();
+  });
+});
+
 describe('fetchEmart24Stores', () => {
   it('일시적 GET 실패는 기본 재시도로 복구한다', async () => {
     mockFetch

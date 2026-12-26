@@ -2,6 +2,8 @@
  * 이마트24 재고 조회 공통 로직
  */
 
+import { ServiceError } from '../../core/errors.js';
+import { HttpError } from '../../utils/http.js';
 import { validKoreanCoordinates } from '../../utils/geocode.js';
 import { matchEmart24Quantities } from './quantities.js';
 import {
@@ -311,15 +313,20 @@ async function resolveStoreDetails(
   });
   const deadline = Date.now() + timeout;
   const queue = requested.values();
+  let blocked = false;
   await Promise.all(
     Array.from({ length: Math.min(4, requested.length) }, async () => {
       for (const code of queue) {
         const remaining = deadline - Date.now();
-        if (remaining <= 0) break;
+        if (blocked || remaining <= 0) break;
         try {
           const result = await fetchEmart24StoreDetail(code, { ...options, timeout: remaining });
           if (result.storeInfo) details.set(code, result.storeInfo);
-        } catch {
+        } catch (error) {
+          // 거절된 뒤에는 이미 진행 중인 요청만 마치고 대기 중인 점포를 건너뜁니다.
+          const status = error instanceof HttpError ? error.status :
+            error instanceof ServiceError ? error.upstreamStatus ?? error.status : undefined;
+          if (status === 401 || status === 403 || status === 429) blocked = true;
           // 상세 정보 오류가 이미 조회된 재고 수량을 지우지 않도록 매장 목록의 값을 사용합니다.
         }
       }

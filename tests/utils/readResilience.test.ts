@@ -80,16 +80,17 @@ it('GS Retry-After가 남은 예산보다 길면 즉시 실패한다', async () 
   expect(fetcher).toHaveBeenCalledOnce();
 });
 
-it('이마트24 공개 매장 읽기는 403을 한 번 재시도한다', async () => {
+it('이마트24 매장 조회가 거절되면 즉시 중단하고 다음 조회는 정상 처리한다', async () => {
   vi.useFakeTimers();
   const fetcher = vi
     .fn()
     .mockResolvedValueOnce(new Response('', { status: 403 }))
     .mockResolvedValueOnce(Response.json({ error: 0, count: 0, data: [] }));
   vi.stubGlobal('fetch', fetcher);
-  const result = fetchEmart24Stores({ keyword: '강남' });
-  await vi.advanceTimersByTimeAsync(250);
-  expect((await result).stores).toEqual([]);
+  await expect(fetchEmart24Stores({ keyword: '강남' })).rejects.toMatchObject({ status: 403 });
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
+  expect((await fetchEmart24Stores({ keyword: '강남' })).stores).toEqual([]);
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
@@ -177,7 +178,7 @@ it('GS 멈춘 연결은 두 번 시도해도 전체 15초를 넘기지 않는다
   expect(vi.getTimerCount()).toBe(0);
 });
 
-it.each([401, 429])('이마트24 HTTP %i는 재시도하지 않는다', async (status) => {
+it.each([401, 403, 429])('이마트24 HTTP %i는 재시도하지 않는다', async (status) => {
   const fetcher = vi.fn(async () => new Response('', { status }));
   vi.stubGlobal('fetch', fetcher);
   await expect(fetchEmart24Stores()).rejects.toMatchObject({ status });

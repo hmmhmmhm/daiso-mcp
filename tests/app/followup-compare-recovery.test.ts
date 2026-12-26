@@ -3,7 +3,7 @@ import app from '../../src/index.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('이마트24 403 이후 같은 검색의 원본을 재호출해 정상 가격을 복구한다', async () => {
+it('이마트24 403은 자동 재시도하거나 캐시하지 않고 사용자가 다시 조회할 때 가격을 복구한다', async () => {
   const entries = new Map<string, Response>();
   const put = vi.fn(async (request: Request, response: Response) => { entries.set(request.url, response.clone()); });
   vi.stubGlobal('caches', { default: {
@@ -24,7 +24,7 @@ it('이마트24 403 이후 같은 검색의 원본을 재호출해 정상 가격
     results: [{ service: 'daiso' }], errors: [{ service: 'emart24', message: expect.stringContaining('403') }],
   } });
   const emartCalls = () => fetcher.mock.calls.filter(([input]) => String(input).includes('everse.emart24.co.kr')).length;
-  expect(emartCalls()).toBe(2);
+  expect(emartCalls()).toBe(1);
   expect(put).not.toHaveBeenCalled();
   recovering = true;
   const recovered = await app.request(url);
@@ -32,10 +32,10 @@ it('이마트24 403 이후 같은 검색의 원본을 재호출해 정상 가격
     results: [{ service: 'emart24', name: '복구 콜라' }, { service: 'daiso' }], errors: [], bestPrice: { price: 1300 },
   } });
   expect(first.headers.get('Cache-Control')).toBe('no-store');
-  expect(fetcher).toHaveBeenCalledTimes(5);
-  expect(emartCalls()).toBe(3);
+  expect(fetcher).toHaveBeenCalledTimes(4);
+  expect(emartCalls()).toBe(2);
   expect(put).toHaveBeenCalledTimes(1);
   await app.request(url);
-  expect(fetcher).toHaveBeenCalledTimes(5);
-  expect(emartCalls()).toBe(3);
+  expect(fetcher).toHaveBeenCalledTimes(4);
+  expect(emartCalls()).toBe(2);
 });

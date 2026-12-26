@@ -4,6 +4,8 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createLocalMcpServer } from '../../src/local/mcp.js';
 import { runCli } from '../../src/cli.js';
 import { lookupEmart24Inventory } from '../../src/services/emart24/inventoryLookup.js';
+import { ServiceError } from '../../src/core/errors.js';
+import { HttpError } from '../../src/utils/http.js';
 import * as api from '../../src/services/emart24/client.js';
 
 afterEach(() => {
@@ -155,6 +157,27 @@ it('상세 요청은 4개 이하로 제한하고 주어진 시간 이후 남은 
   await vi.advanceTimersByTimeAsync(100);
   expect((await request).inventory.summary.unknownStockCount).toBe(5);
   expect(detail).toHaveBeenCalledTimes(4);
+});
+
+it.each([
+  [new HttpError(401, 'Unauthorized', ''), 4],
+  [new HttpError(403, 'Forbidden', ''), 4],
+  [new ServiceError('LIMIT', '한도 도달', 429, true), 4],
+  [new ServiceError('DENIED', '접근 거부', 502, false, 403), 4],
+  [new Error('일시적인 장애'), 5],
+] as const)('상세 조회 중 %s이면 후속 요청 수를 제한하고 수량을 유지한다', async (error, count) => {
+  vi.spyOn(api, 'searchEmart24StockByStores').mockResolvedValue({
+    storeGoodsInfo: { pluCd: '123' },
+    storeGoodsQty: [{ BIZNO: '5', BIZQTY: '7' }],
+  });
+  const detail = vi.spyOn(api, 'fetchEmart24StoreDetail').mockRejectedValue(error);
+  const result = await lookupEmart24Inventory({
+    pluCd: '123',
+    bizNos: ['1', '2', '3', '4', '5'],
+    includeRequestedStoresWithoutQty: true,
+  });
+  expect(detail).toHaveBeenCalledTimes(count);
+  expect(result.inventory.stores[4]).toMatchObject({ bizNo: '5', bizQty: 7 });
 });
 
 it('재고 도구에서 좌표 한쪽만 받으면 임의의 점포를 조회하지 않는다', async () => {

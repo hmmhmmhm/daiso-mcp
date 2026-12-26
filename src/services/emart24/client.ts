@@ -2,7 +2,7 @@
  * 이마트24 API 클라이언트
  */
 
-import { fetchJson, HttpError } from '../../utils/http.js';
+import { fetchJson, HttpError, TRANSIENT_READ_STATUS_CODES } from '../../utils/http.js';
 import { EMART24_API } from './api.js';
 import {
   hasConvenienceRelay,
@@ -48,7 +48,7 @@ function emart24FetchOptions(totalTimeout: number) {
   return {
     timeout: Math.max(1, Math.floor((totalTimeout - 250) / 2)),
     totalTimeout,
-    retryStatusCodes: [403, 408, 500, 502, 503, 504, 522, 524],
+    retryStatusCodes: TRANSIENT_READ_STATUS_CODES,
     retries: 1,
     retryDelayMs: 250,
   };
