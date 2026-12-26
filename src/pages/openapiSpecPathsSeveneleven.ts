@@ -44,7 +44,7 @@ export const OPENAPI_PATHS_SEVENELEVEN = {
           description: '검색 성공',
           content: {
             'application/json': {
-              schema: { $ref: '#/components/schemas/ProductSearchResponse' },
+              schema: { $ref: '#/components/schemas/SevenElevenProductSearchResponse' },
             },
           },
         },
@@ -86,7 +86,7 @@ export const OPENAPI_PATHS_SEVENELEVEN = {
           description: '검색 성공',
           content: {
             'application/json': {
-              schema: { $ref: '#/components/schemas/StoreSearchResponse' },
+              schema: { $ref: '#/components/schemas/SevenElevenStoreSearchResponse' },
             },
           },
         },
@@ -185,7 +185,7 @@ export const OPENAPI_PATHS_SEVENELEVEN = {
           description: '조회 성공',
           content: {
             'application/json': {
-              schema: { $ref: '#/components/schemas/ProductSearchResponse' },
+              schema: { $ref: '#/components/schemas/SevenElevenPopwordsResponse' },
             },
           },
         },
@@ -225,7 +225,7 @@ export const OPENAPI_PATHS_SEVENELEVEN = {
           description: '조회 성공',
           content: {
             'application/json': {
-              schema: { $ref: '#/components/schemas/ProductSearchResponse' },
+              schema: { $ref: '#/components/schemas/SevenElevenCatalogResponse' },
             },
           },
         },

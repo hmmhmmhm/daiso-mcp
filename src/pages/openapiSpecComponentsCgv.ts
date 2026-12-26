@@ -11,6 +11,7 @@ export const OPENAPI_CGV_COMPONENT_SCHEMAS = {
       regionCode: { type: 'string', example: '01' },
       latitude: { type: 'number', nullable: true, example: 37.5016 },
       longitude: { type: 'number', nullable: true, example: 127.0264 },
+      coordinateSource: { type: 'string', description: '서울시 인허가 좌표를 사용한 경우 자료 출처와 기준일' },
       distanceKm: { type: 'number', nullable: true, example: 0.8 },
       address: { type: 'string', nullable: true, example: '서울특별시 강남구 강남대로 438' },
     },

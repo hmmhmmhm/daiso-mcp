@@ -775,6 +775,7 @@ components:
           example: false
         o2oRemainQuantity:
           type: integer
+          nullable: true
           example: 0
     OliveyoungProduct:
       type: object
@@ -800,15 +801,17 @@ components:
           example: 37
         o2oStockFlag:
           type: boolean
+          nullable: true
           description: 올리브영 원본 재고 가능 플래그
           example: true
         o2oRemainQuantity:
           type: integer
+          nullable: true
           description: 올리브영 원본 잔여 수량 필드. 0이어도 재고가 있을 수 있음
           example: 0
         inStock:
           type: boolean
-          description: 현재 조회한 주변 매장 기준 재고 여부. storeInventory가 있으면 그 결과를 우선 반영
+          description: 재고가 확인된 경우에만 true. 미확인, 품절, 미판매는 stockStatus로 구분
           example: true
         stockStatus:
           type: string
@@ -991,6 +994,9 @@ components:
                   type: integer
                 stockUncheckedCount:
                   type: integer
+                unknownStockCount:
+                  type: integer
+                  description: 매장 재고를 조회했지만 판단할 수 없는 상품 수
                 inStockCount:
                   type: integer
                 outOfStockCount:
@@ -1260,12 +1266,15 @@ components:
           example: 10
         deliveryYn:
           type: boolean
+          nullable: true
           example: true
         pickupYn:
           type: boolean
+          nullable: true
           example: false
         reserveYn:
           type: boolean
+          nullable: true
           example: false
     CuInventoryItem:
       type: object
@@ -1310,6 +1319,19 @@ components:
                   format: float
             keyword:
               type: string
+            storeSource:
+              type: string
+              example: official_website
+            storeNotice:
+              type: string
+            coordinateSource:
+              type: string
+              example: seoul_oa_16483
+            coordinateDate:
+              type: string
+              format: date
+            partial:
+              type: boolean
             locationSource:
               type: string
               enum:
@@ -1633,6 +1655,30 @@ components:
                     type: number
                     nullable: true
                     example: 120
+            missingStores:
+              type: array
+              description: 매장 검색 결과 중 재고 응답에서 누락된 점포입니다. bizQty는 null입니다.
+              items:
+                type: object
+                properties:
+                  bizNo:
+                    type: string
+                    example: 28339
+                  bizQty:
+                    type: integer
+                    nullable: true
+                    example: 3
+                  storeName:
+                    type: string
+                    example: 강남스퀘어점
+                  address:
+                    type: string
+                  phone:
+                    type: string
+                  distanceM:
+                    type: number
+                    nullable: true
+                    example: 120
     Gs25Store:
       type: object
       properties:
@@ -1780,9 +1826,166 @@ components:
                   type: array
                   items:
                     $ref: "#/components/schemas/Gs25Store"
+    SevenElevenProductSearchResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            query:
+              type: string
+            count:
+              type: integer
+            totalCount:
+              type: integer
+            collectionIds:
+              type: array
+              items:
+                type: string
+            products:
+              type: array
+              items:
+                $ref: "#/components/schemas/SevenElevenProduct"
+    SevenElevenStoreSearchResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            keyword:
+              type: string
+            count:
+              type: integer
+            totalCount:
+              type: integer
+            storeSource:
+              type: string
+              enum:
+                - official_website
+            storeNotice:
+              type: string
+              description: 공식 점포찾기에서 확인 가능한 정보와 제한
+            stores:
+              type: array
+              items:
+                type: object
+                properties:
+                  storeCode:
+                    type: string
+                    description: 웹 점포찾기에는 앱용 코드가 없어 빈 문자열입니다.
+                  storeName:
+                    type: string
+                    example: 안산중앙일번가점
+                  address:
+                    type: string
+                    example: 경기 안산시 단원구 중앙대로 907 2동 2121호
+                  latitude:
+                    type: number
+                    format: float
+                    example: 37.317371500357
+                  longitude:
+                    type: number
+                    format: float
+                    example: 126.837004318586
+                  pickupEnabled:
+                    type: boolean
+                  deliveryEnabled:
+                    type: boolean
+                    nullable: true
+                  closeYn:
+                    type: string
+    SevenElevenPopwordsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            label:
+              type: string
+            count:
+              type: integer
+            available:
+              type: boolean
+            keywords:
+              type: array
+              items:
+                type: string
+            reason:
+              type: string
+              enum:
+                - upstream_empty
+            note:
+              type: string
+    SevenElevenCatalogResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            options:
+              type: object
+              properties:
+                includeIssues:
+                  type: boolean
+                includeExhibition:
+                  type: boolean
+                limit:
+                  type: integer
+            pages:
+              type: object
+              properties:
+                totalCount:
+                  type: integer
+                items:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/SevenElevenProduct"
+            issues:
+              type: object
+              properties:
+                totalCount:
+                  type: integer
+                items:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/SevenElevenProduct"
+            exhibitions:
+              type: object
+              properties:
+                totalCount:
+                  type: integer
+                items:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      exhibitionIdx:
+                        type: integer
+                      exhibitionName:
+                        type: string
+                      startDate:
+                        type: string
+                      endDate:
+                        type: string
+                      productCount:
+                        type: integer
     SevenElevenProduct:
       type: object
       properties:
+        productNo:
+          type: string
         itemCode:
           type: string
           example: 8801056252243
@@ -1823,7 +2026,7 @@ components:
       properties:
         storeCode:
           type: string
-          example: 54928
+          description: 웹 점포찾기에는 앱용 코드가 없어 빈 문자열입니다.
         storeName:
           type: string
           example: 안산중앙일번가점
@@ -1840,6 +2043,8 @@ components:
           example: 126.837004318586
         stockQuantity:
           type: integer
+          minimum: -1
+          description: -1은 수량 미확인, 0은 품절입니다.
           example: 14
         isSoldOut:
           type: boolean
@@ -1867,6 +2072,13 @@ components:
               anyOf:
                 - $ref: "#/components/schemas/SevenElevenProduct"
                 - type: null
+            storeSource:
+              type: string
+              enum:
+                - official_website
+            storeNotice:
+              type: string
+              description: 공식 점포찾기에서 확인 가능한 정보와 제한
             stockAvailable:
               type: boolean
               example: true
@@ -2173,6 +2385,9 @@ components:
           type: number
           nullable: true
           example: 127.0264
+        coordinateSource:
+          type: string
+          description: 서울시 인허가 좌표를 사용한 경우 자료 출처와 기준일
         distanceKm:
           type: number
           nullable: true

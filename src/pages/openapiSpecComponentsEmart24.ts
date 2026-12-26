@@ -2,6 +2,18 @@
  * OpenAPI 컴포넌트 스키마 정의 (이마트24)
  */
 
+const inventoryRow = {
+  type: 'object',
+  properties: {
+    bizNo: { type: 'string', example: '28339' },
+    bizQty: { type: 'integer', nullable: true, example: 3 },
+    storeName: { type: 'string', example: '강남스퀘어점' },
+    address: { type: 'string' },
+    phone: { type: 'string' },
+    distanceM: { type: 'number', nullable: true, example: 120 },
+  },
+} as const;
+
 export const OPENAPI_EMART24_COMPONENT_SCHEMAS = {
   Emart24Store: {
     type: 'object',
@@ -138,17 +150,12 @@ export const OPENAPI_EMART24_COMPONENT_SCHEMAS = {
           count: { type: 'integer', example: 1 },
           stores: {
             type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                bizNo: { type: 'string', example: '28339' },
-                bizQty: { type: 'integer', nullable: true, example: 3 },
-                storeName: { type: 'string', example: '강남스퀘어점' },
-                address: { type: 'string' },
-                phone: { type: 'string' },
-                distanceM: { type: 'number', nullable: true, example: 120 },
-              },
-            },
+            items: inventoryRow,
+          },
+          missingStores: {
+            type: 'array',
+            description: '매장 검색 결과 중 재고 응답에서 누락된 점포입니다. bizQty는 null입니다.',
+            items: inventoryRow,
           },
         },
       },
