@@ -73,3 +73,34 @@ it('fresh inventory rejects a missing identifier rather than returning unchecked
     enrichOliveyoungProductsWithNearbyStoreInventory(products, enrichParams, { bypassCache: true }),
   ).rejects.toThrow('상품 식별자');
 });
+
+it('빈 매장 목록과 수량이 없는 상품을 품절로 해석하지 않는다', async () => {
+  request
+    .mockResolvedValueOnce({ data: { searchList: [
+      { goodsNumber: 'A' },
+      { goodsNumber: 'B', o2oStockFlag: false, o2oRemainQuantity: -1 },
+      { goodsNumber: 'C', o2oStockFlag: false, o2oRemainQuantity: 0 },
+      { goodsNumber: 'D', o2oRemainQuantity: 0 },
+    ] } })
+    .mockResolvedValueOnce({ data: { goodsInfo: { masterGoodsNumber: 'M' } } })
+    .mockResolvedValueOnce({ data: { storeList: [] } });
+  const { products } = await fetchOliveyoungProducts(productsParams);
+  expect(products.map((item) => item.stockStatus)).toEqual(['unknown', 'unknown', 'out_of_stock', 'unknown']);
+  expect(products[0]).toMatchObject({ o2oStockFlag: null, o2oRemainQuantity: null });
+  const result = await enrichOliveyoungProductsWithNearbyStoreInventory([products[2]], enrichParams);
+  expect(result.products[0]).toMatchObject({ stockStatus: 'unknown', stockSource: 'nearby_store' });
+});
+
+it('이전 매장 목록이나 상품 정보를 보여줄 때 잔여 수량을 재사용하지 않는다', async () => {
+  request
+    .mockResolvedValueOnce({ data: { storeList: [{ o2oRemainQuantity: 3 }] } })
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ data: { searchList: [{ o2oRemainQuantity: 1 }] } })
+    .mockRejectedValueOnce(new Error('offline'));
+  expect((await fetchOliveyoungStores(storesParams)).stores[0].o2oRemainQuantity).toBe(3);
+  expect((await fetchOliveyoungStores(storesParams)).stores[0].o2oRemainQuantity).toBeNull();
+  expect((await fetchOliveyoungProducts(productsParams)).products[0].inStock).toBe(true);
+  expect((await fetchOliveyoungProducts(productsParams)).products[0]).toMatchObject({
+    o2oRemainQuantity: null, o2oStockFlag: null, stockStatus: 'unknown',
+  });
+});

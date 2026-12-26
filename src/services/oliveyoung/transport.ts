@@ -34,7 +34,16 @@ function waitForBusy(delay: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+export type OliveyoungLocalRead = (
+  path: string,
+  body: Record<string, unknown>,
+  timeout: number,
+  signal?: AbortSignal,
+) => Promise<OliveyoungApiResponse>;
+
 export interface OliveyoungRequestOptions {
+  /** 명시적으로 선택한 로컬 조회만 사용합니다. 릴레이에는 전송하지 않습니다. */
+  localRead?: OliveyoungLocalRead;
   /** 기존 호출부와의 호환용이며 유료 요청에는 사용하지 않습니다. */
   apiKey?: string;
   bypassCache?: boolean;
@@ -65,7 +74,7 @@ export function isValidOliveyoungRelayUrl(value: string | undefined): boolean {
   );
 }
 
-const operationKeys: Record<string, RouteKey> = {
+export const oliveyoungOperationKeys: Readonly<Record<string, RouteKey>> = {
   [OLIVEYOUNG_API.STORE_FINDER_PATH]: 'oy-find-store',
   [OLIVEYOUNG_API.PRODUCT_SEARCH_PATH]: 'oy-product-search',
   [OLIVEYOUNG_API.STOCK_GOODS_INFO_PATH]: 'oy-goods-info',
@@ -76,7 +85,9 @@ export async function requestOliveyoung(
   body: Record<string, unknown>,
   options: OliveyoungRequestOptions = {},
 ): Promise<OliveyoungApiResponse> {
-  const key = operationKeys[path];
+  if (!options.relayUrl && options.localRead)
+    return options.localRead(path, body, options.timeout ?? 60000, options.signal);
+  const key = oliveyoungOperationKeys[path];
   if (!options.relayUrl || !key) return requestOliveyoungRaw(path, body, options);
   validateRelay(options);
   return routeOperation(

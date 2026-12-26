@@ -119,7 +119,7 @@ export function parseOliveyoungTodayDeals(html: string, section?: string): Olive
   for (const card of cards) {
     const impression = card.slice(0, card.indexOf('"')).split('^');
     if (section && !impression[1]?.endsWith(`_${section}`)) continue;
-    const goodsNo = card.match(/data-ref-goodsNo="([A-Z]\d{12})"/)?.[1];
+    const goodsNo = card.match(/data-ref-goods[Nn]o="([A-Z]\d{12})"/)?.[1];
     const name = text(card.match(/class="prod-name[^"]*">([\s\S]*?)<\/span>/)?.[1]);
     const total = card.match(/class="total">([\s\S]*?)<\/strong>/)?.[1];
     const price = amount(total);
@@ -251,7 +251,10 @@ export async function fetchOliveyoungTodayDeals(
       seen.add(item.goodsNo);
       todayDeals.push(item);
     }
-    if (items.length < LIST_PAGE_SIZE) break;
+    if (items.length < LIST_PAGE_SIZE) {
+      truncated = list.data?.truncated === true;
+      break;
+    }
     truncated = pageIdx === OLIVEYOUNG_TODAY_DEALS_MAX_PAGE;
   }
   return {

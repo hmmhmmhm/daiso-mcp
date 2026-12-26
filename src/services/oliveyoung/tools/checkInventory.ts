@@ -1,3 +1,4 @@
+import { summarizeOliveyoungInventory } from '../inventorySummary.js';
 import type { OliveyoungRequestOptions } from '../transport.js';
 /**
  * 올리브영 재고 파악 도구
@@ -90,8 +91,6 @@ async function checkInventory(args: CheckInventoryArgs, transport: OliveyoungReq
     }
   );
 
-  const checkedProducts = enrichedInventory.products.filter((product) => product.stockSource === 'nearby_store');
-  const inStockProducts = checkedProducts.filter((product) => product.stockStatus === 'in_stock');
 
   const result = {
     keyword,
@@ -111,16 +110,7 @@ async function checkInventory(args: CheckInventoryArgs, transport: OliveyoungReq
       count: Math.min(storeLimit, storeResult.stores.length),
       stores: storeResult.stores.slice(0, storeLimit),
     },
-    inventory: {
-      totalCount: productResult.totalCount,
-      nextPage: productResult.nextPage,
-      stockCheckedCount: enrichedInventory.checkedCount,
-      stockUncheckedCount: Math.max(0, productResult.products.length - enrichedInventory.checkedCount),
-      inStockCount: inStockProducts.length,
-      outOfStockCount: checkedProducts.filter((product) => product.stockStatus === 'out_of_stock').length,
-      notSoldCount: checkedProducts.filter((product) => product.stockStatus === 'not_sold').length,
-      products: enrichedInventory.products,
-    },
+    inventory: summarizeOliveyoungInventory(productResult, enrichedInventory),
   };
 
   return {

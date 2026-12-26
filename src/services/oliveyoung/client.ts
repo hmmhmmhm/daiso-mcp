@@ -14,6 +14,7 @@ import {
   resolveOliveyoungImageUrl,
   resolveOliveyoungInStock,
   resolveOliveyoungStoreStock,
+  resolveOliveyoungStoreQuantity,
 } from './normalize.js';
 import { requestOliveyoung, type OliveyoungRequestOptions as RequestOptions } from './transport.js';
 
@@ -132,7 +133,7 @@ export async function fetchOliveyoungStores(
       latitude: store.latitude || 0,
       longitude: store.longitude || 0,
       pickupYn: Boolean(store.pickupYn),
-      o2oRemainQuantity: store.o2oRemainQuantity || 0,
+      o2oRemainQuantity: resolveOliveyoungStoreQuantity(store.o2oRemainQuantity),
     }));
 
     const result = {
@@ -145,7 +146,7 @@ export async function fetchOliveyoungStores(
     if (options.bypassCache || options.signal?.aborted) throw error;
     const staleResult = readStaleResult(oliveyoungStoreSearchCache, cacheKey, cloneOliveyoungStoreSearchResult);
     if (staleResult) {
-      return staleResult;
+      return { ...staleResult, stores: staleResult.stores.map((store) => ({ ...store, o2oRemainQuantity: null })) };
     }
     throw error;
   }
@@ -169,10 +170,12 @@ export async function fetchOliveyoungProducts(
     const list = body.data?.serachList || body.data?.searchList || [];
 
     const products = list.map((product) => {
-      const o2oStockFlag = Boolean(product.o2oStockFlag);
-      const o2oRemainQuantity = product.o2oRemainQuantity || 0;
-      const inStock = resolveOliveyoungInStock(o2oStockFlag, o2oRemainQuantity);
-      const stockStatus: OliveyoungProduct['stockStatus'] = inStock ? 'in_stock' : 'out_of_stock';
+      const o2oStockFlag = typeof product.o2oStockFlag === 'boolean' ? product.o2oStockFlag : null;
+      const o2oRemainQuantity = resolveOliveyoungStoreQuantity(product.o2oRemainQuantity);
+      const inStock = resolveOliveyoungInStock(o2oStockFlag === true, o2oRemainQuantity ?? 0);
+      const stockStatus: OliveyoungProduct['stockStatus'] = inStock
+        ? 'in_stock'
+        : o2oRemainQuantity === null || o2oStockFlag === null ? 'unknown' : 'out_of_stock';
       const stockSource: OliveyoungProduct['stockSource'] = 'global_search';
 
       return {
@@ -205,8 +208,8 @@ export async function fetchOliveyoungProducts(
         ...staleResult,
         products: staleResult.products.map((product) => ({
           ...product,
-          o2oStockFlag: false,
-          o2oRemainQuantity: 0,
+          o2oStockFlag: null,
+          o2oRemainQuantity: null,
           inStock: false,
           stockStatus: 'unknown',
           storeInventory: undefined,
@@ -349,7 +352,7 @@ export async function enrichOliveyoungProductsWithNearbyStoreInventory(
             ? 'in_stock'
             : storeInventory.stores.length > 0 && storeInventory.notSoldCount === storeInventory.stores.length
               ? 'not_sold'
-              : storeInventory.stores.some((store) => store.stockStatus === 'unknown')
+              : storeInventory.stores.length === 0 || storeInventory.stores.some((store) => store.stockStatus === 'unknown')
                 ? 'unknown'
                 : 'out_of_stock';
           const stockSource: OliveyoungProduct['stockSource'] = 'nearby_store';

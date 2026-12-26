@@ -1,3 +1,4 @@
+import { summarizeOliveyoungInventory } from '../services/oliveyoung/inventorySummary.js';
 import { isFreshOperationalRequest } from './operationalFreshness.js';
 import { convenienceTransportFromBindings } from '../utils/convenienceTransport.js';
 import { geocodeBindings } from '../utils/geocode.js';
@@ -49,7 +50,7 @@ export async function handleOliveyoungSearchProducts(c: ApiContext) {
   const size = parseInt(c.req.query('size') || '20');
   const sort = c.req.query('sort') || '01';
   const includeSoldOut = c.req.query('includeSoldOut') === 'true';
-  const defaultTimeoutMs = c.env?.OY_RELAY_URL ? 60000 : 15000;
+  const defaultTimeoutMs = c.env?.OY_RELAY_URL || c.env?.OY_LOCAL_READ ? 60000 : 15000;
   const parsedTimeoutMs = parseInt(c.req.query('timeoutMs') || '', 10);
   const timeoutMs = Number.isFinite(parsedTimeoutMs) && parsedTimeoutMs > 0 ? parsedTimeoutMs : defaultTimeoutMs;
 
@@ -67,7 +68,8 @@ export async function handleOliveyoungSearchProducts(c: ApiContext) {
         includeSoldOut,
       },
       {
-        bypassCache: await isFreshOperationalRequest(c),
+        bypassCache: Boolean(c.env?.OY_LOCAL_READ) || await isFreshOperationalRequest(c),
+        localRead: c.env?.OY_LOCAL_READ,
         signal: c.req.raw.signal,
         relayUrl: c.env?.OY_RELAY_URL,
         relayToken: c.env?.OY_RELAY_TOKEN,
@@ -105,7 +107,7 @@ export async function handleOliveyoungFindStores(c: ApiContext) {
   const lng = parseFloat(c.req.query('lng') || '126.978');
   const pageIdx = parseInt(c.req.query('pageIdx') || '1');
   const limit = parseInt(c.req.query('limit') || '20');
-  const defaultTimeoutMs = c.env?.OY_RELAY_URL ? 60000 : 15000;
+  const defaultTimeoutMs = c.env?.OY_RELAY_URL || c.env?.OY_LOCAL_READ ? 60000 : 15000;
   const parsedTimeoutMs = parseInt(c.req.query('timeoutMs') || '', 10);
   const timeoutMs = Number.isFinite(parsedTimeoutMs) && parsedTimeoutMs > 0 ? parsedTimeoutMs : defaultTimeoutMs;
 
@@ -118,7 +120,8 @@ export async function handleOliveyoungFindStores(c: ApiContext) {
         searchWords: keyword,
       },
       {
-        bypassCache: await isFreshOperationalRequest(c),
+        bypassCache: Boolean(c.env?.OY_LOCAL_READ) || await isFreshOperationalRequest(c),
+        localRead: c.env?.OY_LOCAL_READ,
         signal: c.req.raw.signal,
         relayUrl: c.env?.OY_RELAY_URL,
         relayToken: c.env?.OY_RELAY_TOKEN,
@@ -156,7 +159,7 @@ export async function handleOliveyoungCheckInventory(c: ApiContext) {
   const sort = c.req.query('sort') || '01';
   const includeSoldOut = c.req.query('includeSoldOut') === 'true';
   const storeLimit = Number(c.req.query('storeLimit') ?? '10');
-  const defaultTimeoutMs = c.env?.OY_RELAY_URL ? 60000 : 15000;
+  const defaultTimeoutMs = c.env?.OY_RELAY_URL || c.env?.OY_LOCAL_READ ? 60000 : 15000;
   const parsedTimeoutMs = parseInt(c.req.query('timeoutMs') || '', 10);
   const timeoutMs = Number.isFinite(parsedTimeoutMs) && parsedTimeoutMs > 0 ? parsedTimeoutMs : defaultTimeoutMs;
   const parsedStockCheckLimit = parseInt(c.req.query('stockCheckLimit') || '5', 10);
@@ -177,7 +180,8 @@ export async function handleOliveyoungCheckInventory(c: ApiContext) {
           searchWords: storeKeyword,
         },
         {
-          bypassCache: await isFreshOperationalRequest(c),
+          bypassCache: Boolean(c.env?.OY_LOCAL_READ) || await isFreshOperationalRequest(c),
+          localRead: c.env?.OY_LOCAL_READ,
           signal: c.req.raw.signal,
           relayUrl: c.env?.OY_RELAY_URL,
           relayToken: c.env?.OY_RELAY_TOKEN,
@@ -195,7 +199,8 @@ export async function handleOliveyoungCheckInventory(c: ApiContext) {
           includeSoldOut,
         },
         {
-          bypassCache: await isFreshOperationalRequest(c),
+          bypassCache: Boolean(c.env?.OY_LOCAL_READ) || await isFreshOperationalRequest(c),
+          localRead: c.env?.OY_LOCAL_READ,
           signal: c.req.raw.signal,
           relayUrl: c.env?.OY_RELAY_URL,
           relayToken: c.env?.OY_RELAY_TOKEN,
@@ -214,7 +219,8 @@ export async function handleOliveyoungCheckInventory(c: ApiContext) {
         maxProducts: Math.min(productResult.products.length, stockCheckLimit),
       },
       {
-        bypassCache: await isFreshOperationalRequest(c),
+        bypassCache: Boolean(c.env?.OY_LOCAL_READ) || await isFreshOperationalRequest(c),
+        localRead: c.env?.OY_LOCAL_READ,
         signal: c.req.raw.signal,
         relayUrl: c.env?.OY_RELAY_URL,
         relayToken: c.env?.OY_RELAY_TOKEN,
@@ -223,7 +229,6 @@ export async function handleOliveyoungCheckInventory(c: ApiContext) {
         timeout: timeoutMs,
       }
     );
-    const inStockCount = enrichedInventory.products.filter((product) => product.stockSource === 'nearby_store' && product.stockStatus === 'in_stock').length;
 
     return successResponse(
       c,
@@ -234,16 +239,7 @@ export async function handleOliveyoungCheckInventory(c: ApiContext) {
           totalCount: storeResult.totalCount,
           stores: storeResult.stores.slice(0, storeLimit),
         },
-        inventory: {
-          totalCount: productResult.totalCount,
-          nextPage: productResult.nextPage,
-          stockCheckedCount: enrichedInventory.checkedCount,
-          stockUncheckedCount: Math.max(0, productResult.products.length - enrichedInventory.checkedCount),
-          inStockCount,
-          outOfStockCount: enrichedInventory.products.filter((product) => product.stockSource === 'nearby_store' && product.stockStatus === 'out_of_stock').length,
-          notSoldCount: enrichedInventory.products.filter((product) => product.stockSource === 'nearby_store' && product.stockStatus === 'not_sold').length,
-          products: enrichedInventory.products,
-        },
+        inventory: summarizeOliveyoungInventory(productResult, enrichedInventory),
       },
       { total: productResult.totalCount, page, pageSize: size }
     );
@@ -274,6 +270,7 @@ export async function handleCuFindStores(c: ApiContext) {
       { keyword, limit, ...(ignoreCoordinates ? {} : { latitude, longitude }) },
       {
         timeout: 15000,
+        localCuDirectory: c.env?.CU_LOCAL_DIRECTORY,
         ...convenienceTransportFromBindings(c.env),
         bypassCache: await isFreshOperationalRequest(c),
         apiKey: c.env.ZYTE_API_KEY,

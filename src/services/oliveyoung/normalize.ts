@@ -36,9 +36,9 @@ export function resolveOliveyoungImageUrl(imagePath?: string): string | undefine
   return `${OLIVEYOUNG_IMAGE_HOST}${OLIVEYOUNG_IMAGE_PATH_PREFIX}${normalizedPath}`;
 }
 
-function resolveOliveyoungStoreQuantity(quantity: unknown): number | null {
+export function resolveOliveyoungStoreQuantity(quantity: unknown): number | null {
   // 미관측 수량과 유효하지 않은 수량은 실제 0개 관측과 구분합니다.
-  return typeof quantity === 'number' && Number.isInteger(quantity) && quantity >= 0
+  return typeof quantity === 'number' && Number.isSafeInteger(quantity) && quantity >= 0
     ? quantity
     : null;
 }

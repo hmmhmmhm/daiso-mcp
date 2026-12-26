@@ -24,6 +24,7 @@ export interface AppBindings {
   DTRYX_RELAY_TOKEN?: string;
   DTRYX_ACCESS_CLIENT_ID?: string;
   DTRYX_ACCESS_CLIENT_SECRET?: string;
+  OY_LOCAL_READ?: import('../services/oliveyoung/transport.js').OliveyoungLocalRead;
   OY_RELAY_URL?: string;
   OY_RELAY_TOKEN?: string;
   OY_ACCESS_CLIENT_ID?: string;
@@ -32,6 +33,8 @@ export interface AppBindings {
   CONVENIENCE_RELAY_TOKEN?: string;
   CONVENIENCE_ACCESS_CLIENT_ID?: string;
   CONVENIENCE_ACCESS_CLIENT_SECRET?: string;
+  CU_LOCAL_DIRECTORY?: import('../services/cu/types.js').CuLocalDirectory;
+  SEVEN_LOCAL_DIRECTORY?: import('../services/seveneleven/types.js').SevenElevenStoreDirectory;
   GS25_API_KEY?: string;
   GS25_LOCAL_STOCK_FETCH?: typeof fetch;
   GOOGLE_MAPS_API_KEY?: string;
@@ -39,6 +42,7 @@ export interface AppBindings {
   NAVER_CLIENT_ID?: string;
   NAVER_CLIENT_SECRET?: string;
   OPINET_API_KEY?: string;
+  OPINET_LOCAL_AVERAGE?: import('../services/opinet/types.js').OpinetLocalAverage;
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   FEEDBACK_RETENTION_ENABLED?: string;

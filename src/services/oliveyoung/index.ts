@@ -2,6 +2,7 @@
  * 올리브영 서비스 프로바이더
  */
 
+import type { OliveyoungRequestOptions } from './transport.js';
 import type { ServiceProvider } from '../../core/interfaces.js';
 import type { ServiceMetadata, ToolRegistration } from '../../core/types.js';
 import { createFindNearbyStoresTool } from './tools/findNearbyStores.js';
@@ -17,12 +18,8 @@ const OLIVEYOUNG_METADATA: ServiceMetadata = {
     '올리브영 상품 검색, 주변 매장 탐색, 재고 파악 및 오특(오늘의 특가) 조회 서비스 (무료 직접 요청 및 브라우저 릴레이)',
 };
 
-interface OliveyoungServiceOptions {
+interface OliveyoungServiceOptions extends OliveyoungRequestOptions {
   zyteApiKey?: string;
-  relayUrl?: string;
-  relayToken?: string;
-  accessClientId?: string;
-  accessClientSecret?: string;
 }
 
 class OliveyoungService implements ServiceProvider {

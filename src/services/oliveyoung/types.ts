@@ -9,7 +9,7 @@ export interface OliveyoungStore {
   latitude: number;
   longitude: number;
   pickupYn: boolean;
-  o2oRemainQuantity: number;
+  o2oRemainQuantity: number | null;
 }
 
 export interface OliveyoungProduct {
@@ -19,8 +19,8 @@ export interface OliveyoungProduct {
   priceToPay: number;
   originalPrice: number;
   discountRate: number;
-  o2oStockFlag: boolean;
-  o2oRemainQuantity: number;
+  o2oStockFlag: boolean | null;
+  o2oRemainQuantity: number | null;
   inStock: boolean;
   stockStatus: 'in_stock' | 'out_of_stock' | 'not_sold' | 'unknown';
   stockSource?: 'global_search' | 'nearby_store';
@@ -54,6 +54,7 @@ export interface OliveyoungProductStoreInventory {
 interface OliveyoungApiData {
   /** 오특 HTML 조회의 원문입니다. */
   html?: string;
+  truncated?: boolean;
   totalCount?: number;
   nextPage?: boolean;
   goodsInfo?: {

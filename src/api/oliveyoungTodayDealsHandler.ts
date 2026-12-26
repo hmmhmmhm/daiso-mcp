@@ -20,14 +20,15 @@ import {
  * GET /api/oliveyoung/today-deals
  */
 export async function handleOliveyoungGetTodayDeals(c: ApiContext) {
-  const defaultTimeoutMs = c.env?.OY_RELAY_URL ? 60000 : 15000;
+  const defaultTimeoutMs = c.env?.OY_RELAY_URL || c.env?.OY_LOCAL_READ ? 60000 : 15000;
   const parsedTimeoutMs = parseInt(c.req.query('timeoutMs') || '', 10);
   const timeoutMs =
     Number.isFinite(parsedTimeoutMs) && parsedTimeoutMs > 0 ? parsedTimeoutMs : defaultTimeoutMs;
 
   try {
     const result = await fetchOliveyoungTodayDeals({
-      bypassCache: await isFreshOperationalRequest(c),
+      bypassCache: Boolean(c.env?.OY_LOCAL_READ) || await isFreshOperationalRequest(c),
+      localRead: c.env?.OY_LOCAL_READ,
       signal: c.req.raw.signal,
       relayUrl: c.env?.OY_RELAY_URL,
       relayToken: c.env?.OY_RELAY_TOKEN,
