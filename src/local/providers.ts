@@ -122,6 +122,8 @@ function showSetupStatus(asJson: boolean): void {
   const hint = state === 'invalid_environment' ? 'ZYTE_API_KEY' : 'daiso setup';
   console.log(`zyte: ${stateNames[state]} (${hint})`);
   loadProviders(true);
+  console.log('키 없이도 전국 평균 유가와 서울 일부 CGV 지점의 좌표 검색을 이용할 수 있습니다.');
+  console.log('올리브영 조회 방식은 daiso setup oliveyoung으로 확인하세요.');
 }
 
 async function verify(name: Provider, [first, second]: string[]) {
@@ -158,7 +160,7 @@ export async function setupProvider(arg: string, asJson = false): Promise<number
     return 0;
   }
   if (!Object.hasOwn(fields, arg)) {
-    console.error('사용법: daiso setup [status|zyte|kakao|naver|opinet|gs25]');
+    console.error('사용법: daiso setup [status|zyte|kakao|naver|opinet|gs25|oliveyoung]');
     return 1;
   }
   const name = arg as Provider;
@@ -170,6 +172,13 @@ export async function setupProvider(arg: string, asJson = false): Promise<number
     console.error('환경변수가 우선합니다. 기존 설정을 해제한 뒤 다시 실행하세요.');
     return 1;
   }
+  const guide = {
+    kakao: '카카오 로컬 API의 앱 REST API 키를 준비하세요. https://developers.kakao.com/docs/ko/local/dev-guide',
+    naver: '검색 API 권한이 있는 앱의 Client ID와 Secret을 준비하세요. https://developers.naver.com/docs/serviceapi/search/local/local.md',
+    opinet: '오피넷에서 일반 API 키를 신청하세요. https://www.opinet.co.kr/user/custapi/custApiInfo.do',
+    gs25: '우리동네GS 본인 로그인으로 발급받은 세션이 필요합니다. 세션은 자동으로 갱신되지 않습니다.',
+  };
+  console.log(guide[name]);
   console.log(
     name === 'gs25'
       ? 'GS25 로그인 세션 JSON의 절대 경로를 입력하세요. 파일 형식과 만료를 확인하고 경로만 저장합니다.'

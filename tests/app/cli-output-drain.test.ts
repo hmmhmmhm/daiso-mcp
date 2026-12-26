@@ -18,6 +18,10 @@ it('CLI는 큰 JSON 파이프 출력을 완전히 전달하고 반환된 종료 
       join(directory, 'local', 'providers.js'),
       'export function loadProviders() {} export async function setupProvider() { return 0; }',
     );
+    await writeFile(
+      join(directory, 'local', 'oliveyoungMode.js'),
+      'export function loadOliveyoungMode() {} export function setupOliveyoungMode() { return 0; }',
+    );
     await writeFile(join(directory, 'local', 'setup.js'), 'export async function runSetup() { return 0; }');
     await writeFile(join(directory, 'cli.js'), `export async function runCli(args) {
       console.log(JSON.stringify({ data: 'x'.repeat(256 * 1024) }));

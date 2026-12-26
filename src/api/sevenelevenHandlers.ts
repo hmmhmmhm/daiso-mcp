@@ -1,3 +1,4 @@
+import { sevenElevenPopwordResult } from '../services/seveneleven/popwords.js';
 import { isFreshOperationalRequest } from './operationalFreshness.js';
 import { ServiceError } from '../core/errors.js';
 import { convenienceTransportFromBindings } from '../utils/convenienceTransport.js';
@@ -110,6 +111,7 @@ export async function handleSevenElevenSearchStores(c: ApiContext) {
         ...convenienceTransportFromBindings(c.env),
         bypassCache: await isFreshOperationalRequest(c),
         zyteApiKey: c.env?.ZYTE_API_KEY,
+        localStoreDirectory: c.env?.SEVEN_LOCAL_DIRECTORY,
       },
     );
 
@@ -117,6 +119,8 @@ export async function handleSevenElevenSearchStores(c: ApiContext) {
       c,
       {
         keyword: result.query,
+        storeSource: result.storeSource,
+        storeNotice: result.storeNotice,
         count: result.stores.length,
         totalCount: result.totalCount,
         stores: result.stores,
@@ -162,6 +166,7 @@ export async function handleSevenElevenCheckInventory(c: ApiContext) {
         ...convenienceTransportFromBindings(c.env),
         bypassCache: await isFreshOperationalRequest(c),
         zyteApiKey: c.env?.ZYTE_API_KEY,
+        localStoreDirectory: c.env?.SEVEN_LOCAL_DIRECTORY,
       },
     );
 
@@ -183,6 +188,8 @@ export async function handleSevenElevenCheckInventory(c: ApiContext) {
         keyword,
         storeKeyword,
         product: result.product,
+        storeSource: result.storeSource,
+        storeNotice: result.storeNotice,
         stockAvailable: result.stockAvailable,
         stockError: result.stockError,
         note,
@@ -219,16 +226,7 @@ export async function handleSevenElevenGetSearchPopwords(c: ApiContext) {
       zyteApiKey: c.env?.ZYTE_API_KEY,
     });
 
-    return successResponse(c, {
-      label,
-      available: keywords.length > 0,
-      count: keywords.length,
-      keywords,
-      note:
-        keywords.length === 0
-          ? '현재 응답에서 인기 검색어 목록을 찾지 못했습니다.'
-          : '홈 인기 검색어를 조회했습니다.',
-    });
+    return successResponse(c, sevenElevenPopwordResult(label, keywords));
   } catch (error) {
     if (error instanceof ServiceError) return serviceErrorResponse(c, error, 'seveneleven_request');
     const message = error instanceof Error ? error.message : '알 수 없는 오류가 발생했습니다.';

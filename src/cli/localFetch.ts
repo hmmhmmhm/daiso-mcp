@@ -1,4 +1,9 @@
 import { handleLocalDaisoInventoryByName } from './inventoryByName.js';
+import { readOpinetAverage } from '../local/opinetAverage.js';
+import { localCuDirectory } from '../local/cuStoreDirectory.js';
+import { localSevenDirectory } from '../local/sevenStoreDirectory.js';
+import { withOliveyoungWindow } from '../local/oliveyoungSafari.js';
+import { loadOliveyoungMode } from '../local/oliveyoungMode.js';
 import { loadProviders } from '../local/providers.js';
 import { Hono } from 'hono';
 import { registerDaisoRoutes } from '../api/routes/daisoRoutes.js';
@@ -29,6 +34,10 @@ const LOCAL_API_PREFIXES = [
 
 /** Run supported CLI API routes in process; never fall back to the hosted API. */
 export function createLocalCliFetch(readSettings = () => process.env): typeof fetch {
+  const cuAuto = localCuDirectory(false);
+  const cuWebsite = localCuDirectory(true);
+  const auto = localSevenDirectory(false);
+  const website = localSevenDirectory(true);
   const app = new Hono<{ Bindings: AppBindings }>();
   registerDaisoRoutes(app);
   app.get('/api/daiso/inventory-by-name', handleLocalDaisoInventoryByName);
@@ -59,14 +68,20 @@ export function createLocalCliFetch(readSettings = () => process.env): typeof fe
       );
     }
     const settings = readSettings();
-    return app.fetch(request, {
+    const bindings: AppBindings = {
+      CU_LOCAL_DIRECTORY: settings.DAISO_CU_STORE_SOURCE === 'website' ? cuWebsite : cuAuto,
+      SEVEN_LOCAL_DIRECTORY: settings.DAISO_SEVEN_STORE_SOURCE === 'website' ? website : auto,
       GS25_API_KEY: settings.GS25_API_KEY,
       GS25_LOCAL_STOCK_FETCH: localGs25SessionFromEnvironment(settings),
       NAVER_CLIENT_ID: settings.NAVER_CLIENT_ID,
       NAVER_CLIENT_SECRET: settings.NAVER_CLIENT_SECRET,
       KAKAO_REST_API_KEY: settings.KAKAO_REST_API_KEY,
       OPINET_API_KEY: settings.OPINET_API_KEY,
-    });
+      OPINET_LOCAL_AVERAGE: readOpinetAverage,
+    };
+    if (url.pathname.startsWith('/api/oliveyoung/') && settings.DAISO_OLIVEYOUNG_SAFARI === '1')
+      return withOliveyoungWindow((read) => app.fetch(request, { ...bindings, OY_LOCAL_READ: read }));
+    return app.fetch(request, bindings);
   };
 }
 
@@ -75,6 +90,7 @@ export function createInteractiveCliFetch() {
   return createLocalCliFetch(() => {
     const settings = { ...process.env };
     loadProviders(false, settings);
+    loadOliveyoungMode(settings);
     return settings;
   });
 }

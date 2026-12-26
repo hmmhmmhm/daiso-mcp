@@ -113,11 +113,11 @@ describe('local CLI requests', () => {
     }
   });
 
-  it('does not contact Opinet when the user has not configured a key', async () => {
+  it.each(['lowest', 'station?stationId=A000001', 'stations/around?x=300000&y=550000'])('skips the keyed Opinet %s API without a key', async (operation) => {
     vi.stubEnv('OPINET_API_KEY', '');
-    const network = vi.spyOn(globalThis, 'fetch');
+    const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('키 없는 API 요청'));
     try {
-      const response = await createLocalCliFetch()('https://daiso.local.invalid/api/opinet/average');
+      const response = await createLocalCliFetch()(`https://daiso.local.invalid/api/opinet/${operation}`);
       expect(response.ok).toBe(false);
       expect(JSON.stringify(await response.json())).toContain('OPINET_API_KEY');
       expect(network).not.toHaveBeenCalled();

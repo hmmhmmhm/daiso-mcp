@@ -24,6 +24,7 @@ function parseInteger(value: string | undefined): number | undefined {
 export async function handleOpinetAveragePrices(c: ApiContext) {
   try {
     const result = await fetchOpinetAveragePrices({
+      localAverage: c.env?.OPINET_LOCAL_AVERAGE,
       apiKey: c.env?.OPINET_API_KEY,
       timeoutMs: parseInteger(c.req.query('timeoutMs')),
     });

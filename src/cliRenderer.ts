@@ -1,3 +1,5 @@
+import { responseTitle } from './cli/responseTitle.js';
+import { oliveyoungProducts } from './cli/oliveyoungRenderer.js';
 /**
  * CLI 응답 렌더러
  */
@@ -60,6 +62,7 @@ function detectName(item: Record<string, unknown>): string {
     'theaterName',
     'cinemaName',
     'movieName',
+    'exhibitionName',
   ];
   for (const key of keys) {
     if (typeof item[key] === 'string' && item[key].trim().length > 0) {
@@ -92,6 +95,7 @@ function formatCollection(title: string, items: unknown): string[] {
       entry.itemCode ??
       entry.pluCd ??
       entry.goodsNumber ??
+      entry.goodsNo ??
       entry.productNo ??
       entry.stationId ??
       entry.storeCode ??
@@ -105,11 +109,12 @@ function formatCollection(title: string, items: unknown): string[] {
       entry.prc ??
       entry.PD_PRC ??
       entry.viewPrice ??
+      entry.salePrice ??
       entry.priceToPay ??
       entry.searchItemSellPrice;
 
     let detail = `- ${name}`;
-    if (id !== undefined) {
+    if (id !== undefined && id !== '') {
       detail += ` [${toText(id)}]`;
     }
     if (entry.price === null && (title === '유가 목록' || title === '주유소 목록' || title === '주유소')) {
@@ -119,6 +124,8 @@ function formatCollection(title: string, items: unknown): string[] {
     }
 
     const detailParts = [
+      entry.priceFrom ? '옵션별 최저가' : undefined,
+      entry.soldOut ? '일시품절' : undefined,
       entry.startTime !== undefined ? `시작 ${toText(entry.startTime)}` : undefined,
       entry.remainingSeats === null ? '잔여 좌석 확인 불가' : entry.remainingSeats !== undefined ? `잔여 좌석 ${toText(entry.remainingSeats)}` : undefined,
       entry.brand,
@@ -281,23 +288,7 @@ export function renderApiEnvelope(command: string, url: URL, payload: unknown): 
     return JSON.stringify(payload, null, 2);
   }
 
-  const partialCompare = command === 'compare' && isRecord(envelope.data) &&
-    Array.isArray(envelope.data.errors) && envelope.data.errors.length > 0;
-  const sevenData = command === 'seveneleven-inventory' && isRecord(envelope.data) ? envelope.data : undefined;
-  const sevenStores = sevenData && isRecord(sevenData.inventory) ? sevenData.inventory.stores : undefined;
-  const partialSeven = sevenData && (sevenData.stockAvailable === false || isRecord(sevenData.stockError) ||
-    (Array.isArray(sevenStores) && sevenStores.some((store) => isRecord(store) &&
-      (store.stockQuantity === null || (typeof store.stockQuantity === 'number' && store.stockQuantity < 0)))));
-  const emart = command === 'emart24-inventory' && isRecord(envelope.data) ? envelope.data : undefined;
-  const cu = command === 'cu-inventory' && isRecord(envelope.data) ? envelope.data : undefined;
-  const cuStores = cu && isRecord(cu.nearbyStores) ? cu.nearbyStores : undefined;
-  const partialCu = (cu && isRecord(cu.inventory) && cu.inventory.available === false) ||
-    cuStores?.available === false ||
-    (isRecord(cuStores?.summary) && Number(cuStores.summary.unknownStockCount) > 0);
-  const partialEmart = emart && isRecord(emart.summary) && Number(emart.summary.unknownStockCount) > 0;
-  const lines: string[] = [
-    `${partialCompare ? '일부 서비스 조회 실패' : partialSeven || partialEmart || partialCu ? '재고 일부 또는 전체 미확인' : '요청 성공'}: ${url.pathname}`,
-  ];
+  const lines = [`${responseTitle(command, url.pathname, envelope.data)}: ${url.pathname}`];
   lines.push(...formatMeta(envelope.meta));
 
   if (!isRecord(envelope.data)) {
@@ -307,8 +298,30 @@ export function renderApiEnvelope(command: string, url: URL, payload: unknown): 
   }
 
   const data = envelope.data;
+  const oy = url.pathname.startsWith('/api/oliveyoung/');
+  if (data.sourceType === 'official_website') lines.push('한국석유공사 오피넷 전국 평균판매가격 공시 기준 (원/L)');
+  if (data.storeSource === 'official_website') lines.push(toText(data.storeNotice));
+  const theater = Array.isArray(data.theaters) ? data.theaters[0] : data.resolvedTheater;
+  if (isRecord(theater) && typeof theater.coordinateSource === 'string')
+    lines.push('거리 계산에 ' + theater.coordinateSource + '를 사용했습니다.');
 
-  if (command === 'jp-product') {
+  if (oy && (url.pathname.endsWith('/products') || url.pathname.endsWith('/inventory'))) {
+    lines.push(...oliveyoungProducts(data));
+  } else if (oy && url.pathname.endsWith('/today-deals')) {
+    lines.push(`${toText(data.date)} 오특`);
+    if (data.truncated) lines.push('목록을 끝까지 확인하지 못했습니다.');
+    lines.push(...formatCollection('브랜드 특가', data.brandDeals));
+    lines.push(...formatCollection('오늘의 특가', data.todayDeals));
+    if (data.upcomingDeals === null) lines.push('다음 특가 예고를 확인하지 못했습니다.');
+    else lines.push(...formatCollection('다음 특가 예고', data.upcomingDeals));
+  } else if (url.pathname === '/api/seveneleven/popwords') {
+    if (data.available === false) lines.push(toText(data.note));
+    else lines.push(...formatCollection('인기 검색어', data.keywords));
+  } else if (url.pathname === '/api/seveneleven/catalog') {
+    if (isRecord(data.pages)) lines.push(...formatCollection('카탈로그 상품', data.pages.items));
+    if (isRecord(data.issues)) lines.push(...formatCollection('이슈 상품', data.issues.items));
+    if (isRecord(data.exhibitions)) lines.push(...formatCollection('기획전', data.exhibitions.items));
+  } else if (command === 'jp-product') {
     lines.push(`제품 상세: ${toText(data.name)}`, `가격: ${toText(data.price)} JPY`, `온라인 판매 가능: ${toText(data.onlineAvailable)}`, '매장 재고 미지원');
   } else if (command === 'product') {
     lines.push(...formatProductDetail(data));
@@ -334,7 +347,10 @@ export function renderApiEnvelope(command: string, url: URL, payload: unknown): 
         lines.push(`미확인 매장 코드: ${unknownStoreCodes.map(toText).join(', ')}`);
     }
     lines.push(...formatCollection('매장별 재고', data.stores));
+    if (Array.isArray(data.missingStores) && data.missingStores.length)
+      lines.push(...formatCollection('수량 응답이 없는 매장', data.missingStores));
   } else if (command === 'cu-inventory') {
+    const cuStores = isRecord(data.nearbyStores) ? data.nearbyStores : undefined;
     if (isRecord(data.inventory) && data.inventory.available === false)
       lines.push(`재고 조회 불가: ${toText(data.inventory.unavailableReason)} 포켓CU에서 확인하세요.`);
     if (cuStores?.available === false)

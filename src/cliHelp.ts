@@ -17,6 +17,7 @@ export function printHelp(writeOut: (message: string) => void): void {
   writeOut('기본 실행:');
   writeOut('  daiso setup (선택 사항인 Zyte 설정과 연결 확인)');
   writeOut('  daiso setup status [--json] (원본을 조회하지 않고 인증 설정 확인)');
+  writeOut('  daiso setup oliveyoung (올리브영 직접 조회 또는 macOS Safari 설정 안내)');
   writeOut('  daiso (인터랙티브 모드, 5번에서 설정 변경)');
   writeOut('  daiso --non-interactive (도움말 출력)');
   writeOut('');

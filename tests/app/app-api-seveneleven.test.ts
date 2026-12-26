@@ -92,6 +92,7 @@ describe('GET /api/seveneleven/popwords', () => {
     const data = await res.json();
     expect(data.success).toBe(true);
     expect(data.data.available).toBe(false);
+    expect(data.data.reason).toBe('upstream_empty');
     expect(data.data.note).toContain('찾지 못했습니다');
   });
 });

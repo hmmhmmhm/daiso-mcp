@@ -1,58 +1,6 @@
 /** CLI 도움말 정의 */
 
-export type CommandName =
-  | 'setup'
-  | 'jp-products'
-  | 'jp-product'
-  | 'jp-stores'
-  | 'help'
-  | 'version'
-  | 'mcp'
-  | 'url'
-  | 'health'
-  | 'claude'
-  | 'codex'
-  | 'get'
-  | 'products'
-  | 'product'
-  | 'stores'
-  | 'inventory'
-  | 'display-location'
-  | 'compare'
-  | 'places'
-  | 'cu-stores'
-  | 'cu-inventory'
-  | 'opinet-average'
-  | 'opinet-lowest'
-  | 'opinet-around'
-  | 'opinet-station'
-  | 'dtryx-cinemas'
-  | 'dtryx-movies'
-  | 'dtryx-seats'
-  | 'cgv-theaters'
-  | 'cgv-movies'
-  | 'cgv-timetable'
-  | 'lottecinema-theaters'
-  | 'lottecinema-movies'
-  | 'lottecinema-seats'
-  | 'megabox-theaters'
-  | 'megabox-movies'
-  | 'megabox-seats'
-  | 'lottemart-stores'
-  | 'lottemart-products'
-  | 'emart24-stores'
-  | 'emart24-products'
-  | 'emart24-inventory'
-  | 'gs25-stores'
-  | 'gs25-products'
-  | 'gs25-inventory'
-  | 'seveneleven-products'
-  | 'seveneleven-stores'
-  | 'seveneleven-inventory'
-  | 'seveneleven-popwords'
-  | 'seveneleven-catalog';
-
-export const COMMAND_LIST: CommandName[] = [
+const commands = [
   'setup',
   'jp-products',
   'jp-product',
@@ -72,6 +20,10 @@ export const COMMAND_LIST: CommandName[] = [
   'display-location',
   'compare',
   'places',
+  'oliveyoung-products',
+  'oliveyoung-stores',
+  'oliveyoung-inventory',
+  'oliveyoung-today-deals',
   'cu-stores',
   'cu-inventory',
   'opinet-average',
@@ -101,10 +53,13 @@ export const COMMAND_LIST: CommandName[] = [
   'seveneleven-inventory',
   'seveneleven-popwords',
   'seveneleven-catalog',
-];
+] as const;
+
+export type CommandName = (typeof commands)[number] | 'lottemart-stores' | 'lottemart-products';
+export const COMMAND_LIST: CommandName[] = [...commands];
 
 export const COMMAND_SUMMARY: Record<CommandName, string> = {
-  setup: 'Zyte 및 서비스별 인증 설정과 상태 확인',
+  setup: 'Zyte, 서비스별 인증과 올리브영 조회 방식 설정',
   'jp-products': '일본 다이소 온라인 상품 검색 (JPY)',
   'jp-product': '일본 다이소 온라인 상품 상세',
   'jp-stores': '일본 다이소 매장 검색 (재고 미지원)',
@@ -149,6 +104,10 @@ export const COMMAND_SUMMARY: Record<CommandName, string> = {
   'gs25-stores': 'GS25 매장 검색',
   'gs25-products': 'GS25 상품 검색',
   'gs25-inventory': 'GS25 재고 조회',
+  'oliveyoung-products': '올리브영 상품 검색',
+  'oliveyoung-stores': '올리브영 매장 검색',
+  'oliveyoung-inventory': '올리브영 상품별 매장 재고 확인',
+  'oliveyoung-today-deals': '올리브영 오특과 다음 특가 예고',
   'seveneleven-products': '세븐일레븐 상품 검색',
   'seveneleven-stores': '세븐일레븐 매장 검색',
   'seveneleven-inventory': '세븐일레븐 재고 조회',
@@ -157,9 +116,17 @@ export const COMMAND_SUMMARY: Record<CommandName, string> = {
 };
 
 export const COMMAND_DETAIL: Record<CommandName, string[]> = {
-  setup: ['사용법: daiso setup [status|zyte|kakao|naver|opinet|gs25]', 'status [--json]은 설정 여부만 확인하며 원본을 호출하지 않습니다. kakao는 CGV 주변 검색, naver는 장소, opinet은 유가, gs25는 재고 세션 파일을 설정합니다.', 'Zyte 키를 선택적으로 설정하고 연결을 확인합니다. 상품 검색에 비용이 발생할 수 있습니다.'],
+  setup: [
+    '사용법: daiso setup [status|zyte|kakao|naver|opinet|gs25|oliveyoung]',
+    'daiso setup oliveyoung [safari|direct]로 macOS의 올리브영 조회 방식을 확인하거나 변경합니다.',
+    'status [--json]은 설정 여부만 확인하며 원본을 호출하지 않습니다. kakao는 CGV 주변 검색, naver는 장소, opinet은 유가, gs25는 재고 세션 파일을 설정합니다.',
+    'Zyte 키를 선택적으로 설정하고 연결을 확인합니다. 상품 검색에 비용이 발생할 수 있습니다.',
+  ],
   codex: ['사용법: daiso codex [--exec] (daiso-local 등록 명령 출력 또는 실행)'],
-  'opinet-average': ['사용법: daiso opinet-average [--json]'],
+  'opinet-average': [
+    '사용법: daiso opinet-average [--json]',
+    '오피넷 키가 없으면 전국 평균판매가격 공시표를 읽습니다. 유종별 기준일을 확인하세요.',
+  ],
   'opinet-lowest': ['사용법: daiso opinet-lowest [--fuelCode 코드] [--areaCode 코드] [--count N] [--json]'],
   'opinet-around': ['사용법: daiso opinet-around <위치명> | --lat 위도 --lng 경도 | --x X --y Y [--radiusMeters N] [--fuelCode 코드] [--sort price|distance] [--json]'],
   'opinet-station': ['사용법: daiso opinet-station <주유소ID> [--json]'],
@@ -408,6 +375,27 @@ export const COMMAND_DETAIL: Record<CommandName, string[]> = {
     '필수: <keyword> 또는 --itemCode',
     '옵션: --itemCode, --storeKeyword, --lat, --lng, --serviceCode, --storeLimit, --json',
     '예시: daiso gs25-inventory 오감자 --storeKeyword 강남',
+  ],
+  'oliveyoung-products': [
+    'daiso oliveyoung-products <상품명> [--page N] [--size N] [--sort 값] [--includeSoldOut true|false] [--json]',
+    '예) daiso oliveyoung-products 선크림 --size 3',
+    '검색 결과는 전체 상품 기준입니다. 주변 매장 재고는 oliveyoung-inventory로 확인하세요.',
+  ],
+  'oliveyoung-stores': [
+    'daiso oliveyoung-stores [매장명] [--lat 위도 --lng 경도] [--pageIdx N] [--limit N] [--json]',
+    '예) daiso oliveyoung-stores 강남 --lat 37.4979 --lng 127.0276 --limit 3',
+    '좌표를 생략하면 서울시청을 기준으로 검색합니다.',
+  ],
+  'oliveyoung-inventory': [
+    'daiso oliveyoung-inventory <상품명> [--storeKeyword 매장명] [--lat 위도 --lng 경도] [--json]',
+    '상품 옵션은 --page, --size, --sort, --includeSoldOut 입니다.',
+    '예) daiso oliveyoung-inventory 선크림 --storeKeyword 강남 --lat 37.4979 --lng 127.0276 --stockCheckLimit 1',
+    '좌표를 생략하면 서울시청을 사용합니다. --storeLimit은 주변 매장 목록 수입니다.',
+    '--stockCheckLimit은 매장별 재고를 확인할 상품 수로 0부터 5까지 지정할 수 있습니다.',
+  ],
+  'oliveyoung-today-deals': [
+    'daiso oliveyoung-today-deals [--timeoutMs N] [--json]',
+    '오늘의 브랜드 특가와 오특, 다음 특가 예고를 확인합니다. 전체 목록은 --json으로 확인하세요.',
   ],
   'seveneleven-products': [
     '명령: seveneleven-products',

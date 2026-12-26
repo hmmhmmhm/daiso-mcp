@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { runInteractiveCli } from '../../src/cliInteractive.js';
 import { openSettings, settingsCommand } from '../../src/cli/interactiveSettings.js';
 import { createInteractiveCliFetch } from '../../src/cli/localFetch.js';
+import { setupOliveyoungMode } from '../../src/local/oliveyoungMode.js';
 import { loadProviders, setupProvider } from '../../src/local/providers.js';
 import { askSetting } from '../../src/local/secretPrompt.js';
 import { runSetup } from '../../src/local/setup.js';
@@ -10,6 +11,7 @@ vi.mock('../../src/local/providers.js', () => ({
   loadProviders: vi.fn(),
   setupProvider: vi.fn(async () => 0),
 }));
+vi.mock('../../src/local/oliveyoungMode.js', () => ({ setupOliveyoungMode: vi.fn(() => 0), loadOliveyoungMode: vi.fn() }));
 vi.mock('../../src/local/setup.js', () => ({ runSetup: vi.fn(async () => 0) }));
 vi.mock('../../src/local/secretPrompt.js', () => ({ askSetting: vi.fn() }));
 
@@ -25,6 +27,10 @@ it.each([
   ['daiso setup', 'zyte'],
   ['setup status', 'status'],
   ['setup naver', 'naver'],
+  ['setup oliveyoung', 'oliveyoung'],
+  ['daiso setup oliveyoung safari', 'oliveyoung safari'],
+  ['setup oliveyoung direct', 'oliveyoung direct'],
+  ['setup oliveyoung invalid-hidden', 'invalid'],
   ['setup unexpected', 'invalid'],
   ['setup zyte do-not-send', 'invalid'],
   ['setupHistory', undefined],
@@ -99,4 +105,29 @@ it('메뉴에서 고친 설정을 다음 요청부터 불러오고 프로세스 
   expect(settings[0]).not.toBe(settings[1]);
   expect(process.env.KAKAO_REST_API_KEY).toBeUndefined();
   vi.mocked(loadProviders).mockReset();
+});
+
+it('올리브영 조회 방식은 명시적으로 선택해야 바뀌며 취소 또는 잘못된 파일은 그대로 둔다', async () => {
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  const ask = vi.mocked(askSetting);
+  const mode = vi.mocked(setupOliveyoungMode);
+  try {
+    ask.mockResolvedValueOnce('6').mockResolvedValueOnce('');
+    expect(await openSettings('menu')).toBe(0);
+    expect(mode.mock.calls).toEqual([[[]]]);
+    ask.mockResolvedValueOnce('oliveyoung').mockResolvedValueOnce('Safari');
+    expect(await openSettings('menu')).toBe(0);
+    expect(mode).toHaveBeenLastCalledWith(['safari']);
+    expect(await openSettings('oliveyoung direct')).toBe(0);
+    expect(mode).toHaveBeenLastCalledWith(['direct']);
+    expect(await openSettings('oliveyoung')).toBe(0);
+    expect(mode).toHaveBeenLastCalledWith([]);
+    mode.mockReturnValueOnce(1);
+    ask.mockResolvedValueOnce('6');
+    expect(await openSettings('menu')).toBe(1);
+    expect(ask).toHaveBeenCalledTimes(5);
+    expect(runSetup).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+  }
 });

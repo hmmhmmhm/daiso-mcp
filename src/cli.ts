@@ -56,6 +56,7 @@ import {
   handleMegaboxSeats,
 } from './cli/commands/cinema.js';
 
+import { handleOliveyoung, isOliveyoungCommand } from './cli/commands/oliveyoung.js';
 import { handleOpinetAverage, handleOpinetLowest, handleOpinetAround, handleOpinetStation } from './cli/commands/opinet.js';
 
 export type { CliDeps } from './cli/types.js';
@@ -220,6 +221,7 @@ async function dispatchCli(argv: string[], resolvedDeps: CliDeps): Promise<numbe
   if (command === 'inventory') return await handleInventory(options, resolvedDeps);
   if (command === 'display-location') return await handleDisplayLocation(options, resolvedDeps);
   if (command === 'compare') return await handleCompareProducts(options, resolvedDeps);
+  if (isOliveyoungCommand(command)) return await handleOliveyoung(command, options, resolvedDeps);
   if (command === 'opinet-average') return await handleOpinetAverage(options, resolvedDeps);
   if (command === 'opinet-lowest') return await handleOpinetLowest(options, resolvedDeps);
   if (command === 'opinet-around') return await handleOpinetAround(options, resolvedDeps);
