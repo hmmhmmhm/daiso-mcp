@@ -1,6 +1,6 @@
 {
   "name": "daiso",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Local CLI and optional MCP server for retail inventory, cinema showtimes, and local information.",
   "main": "dist/index.js",
   "bin": {
