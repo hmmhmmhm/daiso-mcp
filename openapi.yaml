@@ -1267,7 +1267,7 @@ components:
               type: integer
     CuStore:
       type: object
-      description: CU 매장 정보
+      description: CU 매장 정보. 확인할 수 없는 좌표와 서비스 제공 여부, 수량은 null입니다.
       properties:
         storeCode:
           type: string
@@ -1282,36 +1282,45 @@ components:
           type: string
           example: 경기도 안산시 단원구 안산천서로 23
         latitude:
-          type: number
+          type:
+            - number
+            - "null"
           format: float
           example: 37.318482
         longitude:
-          type: number
+          type:
+            - number
+            - "null"
           format: float
           example: 126.841838
         distanceM:
-          type: number
-          nullable: true
+          type:
+            - number
+            - "null"
           example: 97
         stock:
-          type: integer
-          nullable: true
+          type:
+            - integer
+            - "null"
           example: 10
         deliveryYn:
-          type: boolean
-          nullable: true
+          type:
+            - boolean
+            - "null"
           example: true
         pickupYn:
-          type: boolean
-          nullable: true
+          type:
+            - boolean
+            - "null"
           example: false
         reserveYn:
-          type: boolean
-          nullable: true
+          type:
+            - boolean
+            - "null"
           example: false
     CuInventoryItem:
       type: object
-      description: CU 재고 검색 상품
+      description: CU 재고 검색 상품. 확인할 수 없는 가격과 서비스 제공 여부는 null입니다.
       properties:
         itemCode:
           type: string
@@ -1320,16 +1329,25 @@ components:
           type: string
           example: 바삭한 감자칩
         price:
-          type: integer
+          type:
+            - integer
+            - "null"
+          minimum: 0
           example: 1700
         pickupYn:
-          type: boolean
+          type:
+            - boolean
+            - "null"
           example: true
         deliveryYn:
-          type: boolean
+          type:
+            - boolean
+            - "null"
           example: true
         reserveYn:
-          type: boolean
+          type:
+            - boolean
+            - "null"
           example: false
     CuStoreSearchResponse:
       type: object
@@ -1341,8 +1359,9 @@ components:
           type: object
           properties:
             location:
-              type: object
-              nullable: true
+              type:
+                - object
+                - "null"
               properties:
                 latitude:
                   type: number
@@ -1398,8 +1417,9 @@ components:
               type: string
               example: 과자
             location:
-              type: object
-              nullable: true
+              type:
+                - object
+                - "null"
               properties:
                 latitude:
                   type: number
@@ -1424,17 +1444,21 @@ components:
                 available:
                   type: boolean
                 unavailableReason:
-                  type: string
-                  nullable: true
+                  type:
+                    - string
+                    - "null"
                 stockItemCode:
-                  type: string
-                  nullable: true
+                  type:
+                    - string
+                    - "null"
                 stockItemName:
-                  type: string
-                  nullable: true
+                  type:
+                    - string
+                    - "null"
                 selectionReason:
-                  type: string
-                  nullable: true
+                  type:
+                    - string
+                    - "null"
                 summary:
                   type: object
                   properties:
@@ -1458,8 +1482,9 @@ components:
                 available:
                   type: boolean
                 unavailableReason:
-                  type: string
-                  nullable: true
+                  type:
+                    - string
+                    - "null"
                 spellModifyYn:
                   type: string
                   example: "Y"

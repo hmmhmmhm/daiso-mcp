@@ -234,3 +234,76 @@ it('CU 매장 CLI는 요청 좌표와 기본 위치를 구분하고 기본 위�
   });
   expect((await storesCli()).text).toContain('서울 기본 위치');
 });
+
+it('CU 공식 웹의 매장명 검색에서 좌표와 서비스 여부는 미확인으로 남긴다', async () => {
+  const html = `<tr><td><span class="name">강남점</span></td>
+    <td><address><a onclick="searchLatLng('주소','02345')">서울 강남구 강남대로 1</a></address></td></tr>`;
+  const web = vi.fn(async () => new Response(html));
+  vi.stubGlobal('fetch', web);
+  const result = await storesCli('강남', '--json');
+  expect(result.code).toBe(0);
+  const { data, meta } = JSON.parse(result.text);
+  expect(meta.total).toBe(1);
+  expect(data).toMatchObject({
+    storeSource: 'official_website',
+    locationSource: 'store_keyword',
+    stores: [{
+      storeCode: '02345', storeName: '강남점', latitude: null, longitude: null,
+      distanceM: null, stock: null, pickupYn: null, deliveryYn: null, reserveYn: null,
+    }],
+  });
+  expect((await storesCli('강남')).text).toContain(data.storeNotice);
+  const client = new Client({ name: 'cu-web', version: '1' });
+  const server = createLocalMcpServer();
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  try {
+    await Promise.all([server.connect(b), client.connect(a)]);
+    const res = await client.callTool({
+      name: 'find_stores',
+      arguments: { service: 'cu', keyword: '강남' },
+    });
+    expect(res.isError).not.toBe(true);
+    expect(JSON.parse((res.content as { text: string }[])[0].text)).toEqual({
+      ...data,
+      totalCount: meta.total,
+    });
+  } finally {
+    await client.close();
+    await server.close();
+  }
+  expect(web).toHaveBeenCalledTimes(3);
+});
+
+it('CU 좌표는 유효한 쌍만 사용하고 원본이 명시한 불가 및 실제 0은 보존한다', async () => {
+  const storeList = [
+    { latVal: '37.50', longVal: 127, stock: '0', distance: '0', deliveryYn: ' N ', jumpoPickYn: 'false' },
+    { latVal: '37.5', longVal: '127m', reserveYn: 'UNKNOWN', deliveryYn: false, deliveryPickYn: 'Y' },
+    { latVal: 37, longVal: 30, reserveYn: ' true ', jumpoPickYn: false },
+    { latVal: 37.5, deliveryYn: '0', jumpoPickYn: '' },
+  ];
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ storeList })));
+  const result = JSON.parse((await storesCli('--lat', '37.5', '--lng', '127', '--json')).text);
+  expect(result.data.stores).toMatchObject([
+    { latitude: 37.5, longitude: 127, stock: 0, distanceM: 0, deliveryYn: false, pickupYn: false, reserveYn: null },
+    { latitude: null, longitude: null, reserveYn: null, deliveryYn: true },
+    { latitude: null, longitude: null, reserveYn: true, pickupYn: false },
+    { latitude: null, longitude: null, deliveryYn: null, pickupYn: null },
+  ]);
+});
+
+it('가격이 없으면 무료로 표시하지 않고, 원본의 0원과 천 단위 가격은 유지한다', async () => {
+  const values = [undefined, 0, '0', '1,700', '2100', null, -10, '', '1,00', '가격', '1700원'];
+  mockResponses(values.map((hyun_maega, index) => ({
+    fields: { ...fields, item_cd: String(index + 1), hyun_maega },
+  })));
+  const data = JSON.parse((await cli('--storeLimit', '0', '--json')).text).data;
+  expect(data.inventory.items.map((item: {price: number | null}) => item.price)).toEqual([
+    null, 0, 0, 1700, 2100, null, null, null, null, null, null,
+  ]);
+  expect(data.inventory.items[0]).toMatchObject({ deliveryYn: null, pickupYn: null, reserveYn: null });
+  const printed = await cli('--storeLimit', '0');
+  expect(printed.text).toContain('[1] / 가격 확인 불가');
+  expect(printed.text).toContain('[2] / 0원');
+  expect(printed.text).toContain('[3] / 0원');
+  expect(printed.text).toContain('[4] / 1700원');
+});

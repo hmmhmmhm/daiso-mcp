@@ -122,6 +122,10 @@ CLI JSON의 `data.summary`와 MCP의 `inventory.summary`에서 요청한 점포 
 
 ### CU에서 상품과 매장 재고 구분하기
 
+`daiso cu-stores 강남역 --json`처럼 매장명으로 검색하면 CU 공식 웹에서 확인한 매장명과 주소를 표시합니다. `storeSource=official_website`일 때는 `storeNotice`에서 조회 범위를 확인하세요. 매장명 검색만으로 확인할 수 없는 좌표와 픽업·배달·예약 가능 여부는 `null`입니다.
+
+2.4.1부터 CU 매장 좌표와 상품 가격, 픽업·배달·예약 여부를 읽을 때 `null`을 처리하세요. 미확인 가격은 `null`이고 원본에서 0원을 확인한 경우만 `0`입니다. 서비스 이용 불가는 `false`이고 확인할 수 없으면 `null`입니다. 한쪽 좌표가 없거나 국내 범위를 벗어나면 위도와 경도를 모두 `null`로 표시합니다.
+
 `daiso cu-inventory 커피 --storeLimit 0 --json`은 상품만 조회합니다. 매장 수량도 확인하려면 `--storeKeyword 강남` 또는 `--lat 37.4979 --lng 127.0276`을 사용하세요. 매장 키워드와 좌표가 모두 없으면 서울 기본 위치(`default_seoul`)를 사용합니다. 키워드로 찾은 매장 주소를 좌표로 확인할 수 없으면 `store_keyword`로 표시하고 다른 지역의 재고를 가져오지 않습니다.
 
 `inventory.available`은 상품 조회 결과이고 `nearbyStores.available`은 매장 조회 결과입니다. 매장 목록이 있어도 상품 코드가 없거나 수량을 받지 못하면 `stock`은 `null`입니다. 실제 0개만 `outOfStockCount`에 포함합니다. 연결 시간이 초과되면 즉시 반복하지 말고 포켓CU에서 확인하세요.

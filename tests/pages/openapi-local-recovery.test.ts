@@ -84,3 +84,17 @@ it('부분 조회, 수량 미확인, 공시 기준과 좌표 출처를 구분한
     'tradeDate',
   ]);
 });
+
+it('CU 좌표와 수량, 가격, 서비스 여부의 미확인 값을 스키마에 명시한다', () => {
+  for (const [schema, fields] of [
+    ['CuStore', ['latitude', 'longitude', 'stock', 'distanceM', 'pickupYn', 'reserveYn', 'deliveryYn']],
+    ['CuInventoryItem', ['price', 'pickupYn', 'reserveYn', 'deliveryYn']],
+  ] as const) {
+    for (const field of fields) {
+      expect(spec).toHaveProperty(
+        ['components', 'schemas', schema, 'properties', field, 'type'],
+        expect.arrayContaining(['null']),
+      );
+    }
+  }
+});

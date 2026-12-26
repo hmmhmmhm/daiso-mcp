@@ -17,7 +17,7 @@ it('상품 가격의 숫자가 아닌 문자열은 유효 가격으로 해석하
     data: { stockResult: { result: { total_count: 1, rows: [{ fields: { item_cd: 'P', item_nm: '콜라', hyun_maega: 'invalid-price' } }] } } },
   }));
   const result = await fetchCuStock({ keyword: '콜라', limit: 1, offset: 0, searchSort: 'recom' });
-  expect(result.items[0].price).toBe(0);
+  expect(result.items[0].price).toBeNull();
 });
 
 it('CU 조회 실패 응답을 빈 재고로 처리하지 않는다', async () => {
@@ -312,7 +312,7 @@ describe('fetchCuStores', () => {
     expect(result.stores[0].storeName).toBe('');
   });
 
-  it('비정상 숫자/문자 값은 0으로 보정하고 storeCode 기본값을 사용한다', async () => {
+  it('비정상 좌표와 수량은 null로 반환하고 storeCode 기본값을 사용한다', async () => {
     mockFetch.mockResolvedValue(new Response(
       '{"totalCnt":1,"storeList":[{"storeNm":"테스트점","latVal":1e400,"longVal":-1e400,"stock":"abc"}]}',
     ));
@@ -320,8 +320,8 @@ describe('fetchCuStores', () => {
     const result = await fetchCuStores({ latitude: 37.5, longitude: 127.0 });
 
     expect(result.stores[0].storeCode).toBe('');
-    expect(result.stores[0].latitude).toBe(0);
-    expect(result.stores[0].longitude).toBe(0);
+    expect(result.stores[0].latitude).toBeNull();
+    expect(result.stores[0].longitude).toBeNull();
     expect(result.stores[0].stock).toBeNull();
   });
 });

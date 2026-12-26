@@ -7,8 +7,8 @@ export interface CuStore {
   storeName: string;
   phone: string;
   address: string;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   distanceM: number | null;
   stock: number | null;
   deliveryYn: boolean | null;
@@ -35,10 +35,10 @@ export interface CuStockItem {
   itemCode: string;
   onItemNo: string;
   itemName: string;
-  price: number;
-  pickupYn: boolean;
-  deliveryYn: boolean;
-  reserveYn: boolean;
+  price: number | null;
+  pickupYn: boolean | null;
+  deliveryYn: boolean | null;
+  reserveYn: boolean | null;
 }
 
 interface CuStoreRecord {

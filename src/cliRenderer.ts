@@ -117,7 +117,10 @@ function formatCollection(title: string, items: unknown): string[] {
     if (id !== undefined && id !== '') {
       detail += ` [${toText(id)}]`;
     }
-    if (entry.price === null && (title === '유가 목록' || title === '주유소 목록' || title === '주유소')) {
+    if (
+      entry.price === null &&
+      ['재고 항목', '유가 목록', '주유소 목록', '주유소'].includes(title)
+    ) {
       detail += ' / 가격 확인 불가';
     } else if (price !== undefined) {
       detail += ` / ${toText(price)}${entry.currency === 'JPY' ? ' JPY' : '원'}`;

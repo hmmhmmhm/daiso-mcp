@@ -1,5 +1,5 @@
 import { hasConvenienceRelay, requestConvenienceRelay, type ConvenienceTransportOptions } from '../../utils/convenienceTransport.js';
-import { geocodeLocation } from '../../utils/geocode.js';
+import { geocodeLocation, validKoreanCoordinates } from '../../utils/geocode.js';
 /**
  * CU API 클라이언트
  */
@@ -9,7 +9,7 @@ import { fetchJsonWithZyteFallback } from '../../utils/zyteJsonFallback.js';
 import { CU_API } from './api.js';
 import { cuStockUnavailableReason, isCuConnectTimeout, cuConnectionError } from './upstreamError.js';
 import { parseInventoryQuantity } from '../inventoryQuantity.js';
-import type { CuStockItem, CuStockMainResponse, CuStore, CuStoreResponse } from './types.js';
+import type { CuDirectoryResult, CuStockItem, CuStockMainResponse, CuStore, CuStoreResponse } from './types.js';
 
 export interface CuRequestOptions extends ConvenienceTransportOptions {
   localCuDirectory?: import('./types.js').CuLocalDirectory;
@@ -63,31 +63,23 @@ const CU_WEB_DEFAULT_HEADERS = {
   Referer: 'https://cu.bgfretail.com/store/list.do?category=store',
 } as const;
 
-
-function toNumber(value: unknown): number {
-  if (typeof value === 'number') {
-    return Number.isFinite(value) ? value : 0;
-  }
-
-  if (typeof value === 'string') {
-    const parsed = Number.parseFloat(value);
-    return Number.isFinite(parsed) ? parsed : 0;
-  }
-
-  return 0;
+/** 원본이 지원 여부를 제공한 경우에만 예·아니오로 판정합니다. */
+function toYnBoolean(...values: unknown[]): boolean | null {
+  const flags = values.map((value) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  );
+  if (flags.some((flag) => flag === true || flag === 'Y' || flag === 'TRUE')) return true;
+  if (flags.some((flag) => flag === false || flag === 'N' || flag === 'FALSE')) return false;
+  return null;
 }
 
-function toYnBoolean(value: unknown): boolean {
-  if (typeof value === 'boolean') {
-    return value;
+/** 정상적인 천 단위 쉼표만 삭제하고, 누락과 실제 0원을 구별합니다. */
+function parseCuPrice(value: unknown): number | null {
+  const raw = typeof value === 'string' ? value.trim() : value;
+  if (typeof raw === 'string' && /^\d{1,3}(?:,\d{3})+$/.test(raw)) {
+    return parseInventoryQuantity(raw.replaceAll(',', ''));
   }
-
-  if (typeof value === 'string') {
-    const normalized = value.trim().toUpperCase();
-    return normalized === 'Y' || normalized === 'TRUE';
-  }
-
-  return false;
+  return parseInventoryQuantity(raw);
 }
 
 function toStoreAddress(raw: {
@@ -205,36 +197,40 @@ function parseCuWebStores(html: string): CuStore[] {
       storeName: sanitizeHtmlText(nameMatch[1]),
       phone: sanitizeHtmlText(phoneMatch?.[1] || ''),
       address: sanitizeHtmlText(addressMatch?.[1] || ''),
-      latitude: 0,
-      longitude: 0,
+      latitude: null,
+      longitude: null,
       distanceM: null,
       stock: null,
-      deliveryYn: false,
-      pickupYn: false,
-      reserveYn: false,
+      deliveryYn: null,
+      pickupYn: null,
+      reserveYn: null,
     });
   }
 
   return stores;
 }
 
-function parseDistance(value: number | string | undefined): number | null {
+function parseNonNegativeNumber(value: number | string | undefined): number | null {
   if (typeof value !== 'number' && (typeof value !== 'string' || !/^\d+(?:\.\d+)?$/.test(value.trim()))) return null;
   const distance = Number(value);
   return Number.isFinite(distance) && distance >= 0 ? distance : null;
 }
 
 function normalizeCuStore(raw: NonNullable<CuStoreResponse['storeList']>[number]): CuStore {
+  const latitude = parseNonNegativeNumber(raw.latVal);
+  const longitude = parseNonNegativeNumber(raw.longVal);
+  const located =
+    latitude !== null && longitude !== null && validKoreanCoordinates(latitude, longitude);
   return {
     storeCode: raw.storeCd || '',
     storeName: raw.storeNm || '',
     phone: raw.storeTelNo || '',
     address: toStoreAddress(raw),
-    latitude: toNumber(raw.latVal),
-    longitude: toNumber(raw.longVal),
-    distanceM: parseDistance(raw.distance),
+    latitude: located ? latitude : null,
+    longitude: located ? longitude : null,
+    distanceM: parseNonNegativeNumber(raw.distance),
     stock: parseInventoryQuantity(raw.stock),
-    deliveryYn: toYnBoolean(raw.deliveryYn) || toYnBoolean(raw.deliveryPickYn),
+    deliveryYn: toYnBoolean(raw.deliveryYn, raw.deliveryPickYn),
     pickupYn: toYnBoolean(raw.jumpoPickYn),
     reserveYn: toYnBoolean(raw.reserveYn),
   };
@@ -246,7 +242,7 @@ function normalizeCuStore(raw: NonNullable<CuStoreResponse['storeList']>[number]
 export async function fetchCuStores(
   params: FetchCuStoresParams,
   options: CuRequestOptions = {},
-): Promise<{ totalCount: number; stores: CuStore[] }> {
+): Promise<CuDirectoryResult> {
   const { timeout = 15000, apiKey } = options;
   const searchWord = (params.searchWord || '').trim();
   const hasLatitude = typeof params.latitude === 'number' && Number.isFinite(params.latitude);
@@ -284,6 +280,9 @@ export async function fetchCuStores(
     return {
       totalCount: stores.length,
       stores,
+      storeSource: 'official_website',
+      storeNotice:
+        'CU 공식 웹 매장명 검색 결과입니다. 이 조회에서는 좌표, 픽업·배달·예약 가능 여부와 재고 수량을 확인할 수 없습니다.',
     };
   }
 
@@ -319,7 +318,7 @@ export async function fetchCuStores(
   const stores = (body.storeList || []).map((store) => normalizeCuStore(store));
 
   return {
-    totalCount: toNumber(body.totalCnt) || stores.length,
+    totalCount: parseInventoryQuantity(body.totalCnt) || stores.length,
     stores,
   };
 }
@@ -401,7 +400,7 @@ export async function fetchCuStock(
       itemCode: fields.item_cd || '',
       onItemNo: fields.on_item_no || '',
       itemName: fields.item_nm || '',
-      price: toNumber(fields.hyun_maega),
+      price: parseCuPrice(fields.hyun_maega),
       pickupYn: toYnBoolean(fields.pickup_yn),
       deliveryYn: toYnBoolean(fields.deliv_yn),
       reserveYn: toYnBoolean(fields.reserv_yn),
@@ -410,7 +409,7 @@ export async function fetchCuStock(
   return {
     available: true,
     unavailableReason: null,
-    totalCount: toNumber(result?.total_count) || items.length,
+    totalCount: parseInventoryQuantity(result?.total_count) || items.length,
     spellModifyYn: body.spellModifyYn || 'N',
     items,
   };
