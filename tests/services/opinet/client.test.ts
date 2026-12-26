@@ -261,3 +261,26 @@ describe('opinet client', () => {
     });
   });
 });
+
+it('상세 조회는 정확히 일치한 ID의 가격만 사용하고 공백과 잘못된 가격을 0원으로 바꾸지 않는다', async () => {
+  const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(Response.json({
+    RESULT: { OIL: [
+      { UNI_ID: 'A001', PRICE: 1111 },
+      { UNI_ID: ' A002 ', PRICE: ' 1700.35 ', DISTANCE: '0', OIL_PRICE: [
+        { PRICE: ' ' }, { PRICE: true }, { PRICE: [] }, { PRICE: -1 }, { PRICE: '0x10' }, { PRICE: '1650' },
+      ] },
+    ] },
+  }));
+  const result = await fetchOpinetStationDetail(' A002 ', { apiKey: 'key', fetchImpl });
+  expect(result.station).toMatchObject({ stationId: 'A002', price: 1700.35, distanceMeters: 0 });
+  expect(result.station?.prices.map((p) => p.price)).toEqual([null, null, null, null, null, 1650]);
+});
+
+it.each([
+  [{ UNI_ID: 'A999' }],
+  [{ OS_NM: '확인 불가' }],
+  [{ UNI_ID: 'A001' }, { UNI_ID: 'A001' }],
+])('요청한 주유소가 없거나 중복되면 잘못된 상세 결과를 반환하지 않는다', async (...rows) => {
+  const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ RESULT: { OIL: rows } }));
+  await expect(fetchOpinetStationDetail('A001', { apiKey: 'key', fetchImpl })).rejects.toThrow('주유소 ID');
+});

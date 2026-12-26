@@ -1,4 +1,6 @@
 /** 매장 검색에서 좌표 한쪽만 서울 기본값으로 대체하지 않도록 검사합니다. */
+import { hasConvenienceRelay } from '../../utils/convenienceTransport.js';
+import type { CuDirectoryResult } from './types.js';
 import { validKoreanCoordinates } from '../../utils/geocode.js';
 import { fetchCuStores, type CuRequestOptions } from './client.js';
 
@@ -36,7 +38,11 @@ export async function lookupCuStores(args: CuStoreArgs, options: CuRequestOption
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     throw new CuStoreInputError('INVALID_LIMIT', 'limit은 1부터 100까지의 정수로 입력해주세요.');
   }
-  const result = await fetchCuStores({ latitude, longitude, searchWord: keyword }, options);
+  const direct = () => fetchCuStores({ latitude, longitude, searchWord: keyword }, options);
+  const result: CuDirectoryResult =
+    options.localCuDirectory && !hasConvenienceRelay(options) && (latitude !== undefined || !keyword)
+      ? await options.localCuDirectory({ latitude, longitude, keyword, limit, timeout: options.timeout ?? 15000 }, direct)
+      : await direct();
   const stores = result.stores.slice(0, limit);
   const location =
     latitude === undefined || longitude === undefined ? null : { latitude, longitude };
@@ -45,7 +51,7 @@ export async function lookupCuStores(args: CuStoreArgs, options: CuRequestOption
     location,
     locationSource,
     keyword,
-    totalCount: result.totalCount,
+    ...result,
     count: stores.length,
     stores,
   };

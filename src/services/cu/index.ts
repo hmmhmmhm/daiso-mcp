@@ -16,6 +16,7 @@ const CU_METADATA: ServiceMetadata = {
 };
 
 export interface CuServiceOptions extends ConvenienceTransportOptions {
+  localCuDirectory?: import('./types.js').CuLocalDirectory;
   zyteApiKey?: string;
   googleMapsApiKey?: string;
   kakaoRestApiKey?: string;

@@ -32,6 +32,7 @@ const BRAND_NAMES: Record<string, string> = {
 };
 
 interface OpinetClientOptions {
+  localAverage?: import('./types.js').OpinetLocalAverage;
   apiKey?: string;
   googleMapsApiKey?: string;
   kakaoRestApiKey?: string;
@@ -81,11 +82,11 @@ function toOpinetSortCode(sort: OpinetSort): '1' | '2' {
 }
 
 function toNumber(value: unknown): number | null {
-  if (value === null || value === undefined || value === '') {
+  // 공백이나 배열, 불리언을 0원 또는 거리 0m로 변환하지 않습니다.
+  if (typeof value !== 'number' && (typeof value !== 'string' || !/^\d+(?:\.\d+)?$/.test(value.trim())))
     return null;
-  }
   const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
 function toStringValue(value: unknown): string {
@@ -199,6 +200,10 @@ function normalizeStationDetail(row: Record<string, unknown>): OpinetStationDeta
 export async function fetchOpinetAveragePrices(
   options: OpinetClientOptions = {},
 ): Promise<OpinetAveragePricesResult> {
+  // 인증 요청 실패나 한도 응답은 웹 자료로 덮어쓰지 않습니다.
+  if (options.localAverage && !options.apiKey && !getProcessEnvValue('OPINET_API_KEY')) {
+    return options.localAverage(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  }
   const payload = await fetchOpinetJson('avgAllPrice.do', {}, options);
   const prices = unwrapOil(payload).map(normalizeAveragePrice);
   return {
@@ -306,7 +311,12 @@ export async function fetchOpinetStationDetail(
   }
 
   const payload = await fetchOpinetJson('detailById.do', { id }, options);
-  const station = unwrapOil(payload).map(normalizeStationDetail)[0] ?? null;
+  const rows = unwrapOil(payload);
+  const matches = rows.filter((row) => toStringValue(row.UNI_ID) === id);
+  // 요청과 다른 주유소의 가격이나 여러 행 중 임의의 가격을 보여 주지 않습니다.
+  if (rows.length && matches.length !== 1)
+    throw new Error('오피넷 응답에서 요청한 주유소 ID를 하나로 확인할 수 없습니다.');
+  const station = matches.length ? normalizeStationDetail(matches[0]) : null;
   return {
     provider: 'opinet',
     source: OPINET_SOURCE,

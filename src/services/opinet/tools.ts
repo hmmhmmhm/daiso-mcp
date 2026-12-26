@@ -15,7 +15,10 @@ function buildTextResponse(payload: object): McpToolResponse {
   };
 }
 
-export function createOpinetAveragePricesTool(apiKey?: string): ToolRegistration {
+export function createOpinetAveragePricesTool(
+  apiKey?: string,
+  localAverage?: import('./types.js').OpinetLocalAverage,
+): ToolRegistration {
   return {
     name: 'opinet_get_average_prices',
     metadata: {
@@ -26,7 +29,7 @@ export function createOpinetAveragePricesTool(apiKey?: string): ToolRegistration
       },
     },
     handler: (async (args: { timeoutMs?: number }) =>
-      buildTextResponse(await fetchOpinetAveragePrices({ apiKey, timeoutMs: args.timeoutMs }))) as (
+      buildTextResponse(await fetchOpinetAveragePrices({ apiKey, localAverage, timeoutMs: args.timeoutMs }))) as (
       args: unknown,
     ) => Promise<McpToolResponse>,
   };

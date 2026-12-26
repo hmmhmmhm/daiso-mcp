@@ -42,7 +42,11 @@ export interface OpinetStationDetail extends OpinetStationSummary {
   }>;
 }
 
+export type OpinetLocalAverage = (timeout: number) => Promise<OpinetAveragePricesResult>;
+
 export interface OpinetAveragePricesResult {
+  sourceType?: 'official_website';
+  sourceUrl?: string;
   provider: 'opinet';
   source: '한국석유공사 오피넷';
   fetchedAt: string;

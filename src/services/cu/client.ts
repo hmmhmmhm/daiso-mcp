@@ -12,6 +12,7 @@ import { parseInventoryQuantity } from '../inventoryQuantity.js';
 import type { CuStockItem, CuStockMainResponse, CuStore, CuStoreResponse } from './types.js';
 
 export interface CuRequestOptions extends ConvenienceTransportOptions {
+  localCuDirectory?: import('./types.js').CuLocalDirectory;
   timeout?: number;
   apiKey?: string;
   googleMapsApiKey?: string;

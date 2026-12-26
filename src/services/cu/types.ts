@@ -11,10 +11,25 @@ export interface CuStore {
   longitude: number;
   distanceM: number | null;
   stock: number | null;
-  deliveryYn: boolean;
-  pickupYn: boolean;
-  reserveYn: boolean;
+  deliveryYn: boolean | null;
+  pickupYn: boolean | null;
+  reserveYn: boolean | null;
 }
+
+export type CuDirectoryResult = {
+  totalCount: number;
+  stores: CuStore[];
+  storeSource?: 'official_website';
+  storeNotice?: string;
+  coordinateSource?: 'seoul_oa_16483';
+  coordinateDate?: string;
+  partial?: boolean;
+};
+
+export type CuLocalDirectory = (
+  args: { latitude?: number; longitude?: number; keyword: string; limit: number; timeout: number },
+  direct: () => Promise<CuDirectoryResult>,
+) => Promise<CuDirectoryResult>;
 
 export interface CuStockItem {
   itemCode: string;
