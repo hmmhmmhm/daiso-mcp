@@ -21,6 +21,12 @@ npm으로 설치했다면 `daiso setup`에서 Zyte 키 사용 여부를 선택�
 
 `health`는 로컬 프로그램의 준비 상태이며 원본 서비스 상태를 확인하지 않습니다. 재고 조회의 상품 ID는 검색 결과에서 선택하세요. `--json`으로 전체 응답을 볼 수 있습니다.
 
+### 2.4.0부터 매장과 상품 확인하기
+
+올리브영은 `oliveyoung-products`, `oliveyoung-stores`, `oliveyoung-inventory`, `oliveyoung-today-deals`로 확인합니다. 기존 `get /api/oliveyoung/...` 방식도 사용할 수 있습니다. macOS에서 Safari 사용 여부는 `daiso setup oliveyoung`으로 확인합니다. CU·세븐일레븐의 공식 웹 매장 정보와 매장별 재고 확인은 서로 구분합니다. 이마트24는 수량 응답에서 빠진 점포를 별도로 표시합니다. [서비스별 복구 절차](local-recovery.md)를 참고하세요.
+
+`daiso seveneleven-popwords --json`의 `available=false`와 `reason=upstream_empty`는 원본이 빈 목록을 반환했다는 뜻입니다. `daiso seveneleven-catalog`는 카탈로그 상품과 기획전을 보여 줍니다. 인기 검색어와 카탈로그는 서로 다른 목록입니다.
+
 ### 2.3.0부터 조회 결과 처리하기
 
 조회 명령에 `--json`을 붙이면 성공 시 표준 출력으로 결과를 받습니다. 입력이나 API 요청이 실패하면 종료 코드는 1이고 표준 오류에 JSON 한 건이 남습니다. 오류 코드는 `error.code`, 안내는 `error.message`와 선택 항목인 `diagnostics.hint`를 확인하세요. 성공한 응답에서도 원본이 수량을 제공하지 않은 매장은 `null`일 수 있습니다. 수량이 0인 매장과 구별하세요.
@@ -72,7 +78,7 @@ GS25 재고는 인증이 필요합니다. `GS25_API_KEY`를 사용하거나, `GS
 
 상품 코드를 알고 있다면 `daiso gs25-inventory --itemCode 코드 --lat 위도 --lng 경도 --json`으로 검색 단계를 건너뛸 수 있습니다.
 
-네이버 장소 검색에는 `NAVER_CLIENT_ID`와 `NAVER_CLIENT_SECRET`, 오피넷에는 `OPINET_API_KEY`가 필요합니다. 위치 변환에는 `KAKAO_REST_API_KEY` 또는 네이버 키가 사용될 수 있습니다. 키는 해당 서비스에 전달되므로 안전한 환경변수로 설정하세요.
+네이버 장소 검색에는 `NAVER_CLIENT_ID`와 `NAVER_CLIENT_SECRET`, 오피넷의 최저가·주변 주유소·주유소 상세 조회에는 `OPINET_API_KEY`가 필요합니다. 키가 없으면 전국 평균 유가는 오피넷의 공개 일별 표에서 확인합니다. 위치 변환에는 `KAKAO_REST_API_KEY` 또는 네이버 키가 사용될 수 있습니다. 키는 해당 서비스에 전달되므로 안전한 환경변수로 설정하세요.
 
 ## 지원 범위와 결과 해석
 

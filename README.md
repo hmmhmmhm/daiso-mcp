@@ -38,7 +38,9 @@ node dist/bin.js inventory 1034604 --keyword 강남역 --json
 
 Zyte를 사용하려면 `node dist/bin.js setup`에서 키를 입력하고 연결을 확인하세요. npm으로 설치했다면 `daiso setup`을 사용하세요. Zyte 사용은 선택 사항입니다. 상품 검색과 상품 정보를 함께 확인하는 재고·가격 조회에 비용이 발생할 수 있습니다. 키 없이도 직접 조회를 시작할 수 있습니다.
 
-2.3.0부터 `daiso`를 실행하고 **5번**을 선택하면 인증 상태를 확인하고 설정을 바꿀 수 있습니다. 원본에 요청을 보내지 않고 상태만 보려면 `daiso setup status`를 사용하세요. npm 2.2.0과의 차이와 서비스별 확인 방법은 [로컬 복구 절차](docs/local-recovery.md)에 정리했습니다.
+2.3.0부터 `daiso`를 실행하고 **5번**을 선택하면 인증 상태를 확인하고 설정을 바꿀 수 있습니다. 원본에 요청을 보내지 않고 상태만 보려면 `daiso setup status`를 사용하세요. 서비스별 키 발급 안내와 설정 복원 방법은 [로컬 복구 절차](docs/local-recovery.md)에 정리했습니다.
+
+2.4.0부터 `daiso oliveyoung-products 선크림`과 `daiso oliveyoung-today-deals`로 상품과 오특을 조회할 수 있습니다. CU와 세븐일레븐은 일부 매장을 공식 웹에서 확인할 수 있습니다. 매장 정보가 나와도 재고가 미확인일 수 있으니 [서비스별 확인 방법](docs/local-recovery.md#2-같은-입력으로-cli와-mcp-비교)을 참고하세요.
 
 AI 앱에서 사용하려면 기존 원격 URL 대신 `node dist/bin.js mcp --stdio`를 실행하도록 [로컬 MCP를 설정하세요](docs/local-cli-migration.md#로컬-mcp-연결).
 
