@@ -41,6 +41,22 @@ describe('GET /api/opinet', () => {
     expect(data.error.code).toBe('MISSING_LOCATION');
   });
 
+  it('네이버 키만 있을 때 주변 검색은 주소를 보내기 전에 오피넷 설정을 안내한다', async () => {
+    vi.stubEnv('OPINET_API_KEY', undefined);
+    try {
+      const res = await app.request('/api/opinet/stations/around?location=강남역', undefined, {
+        NAVER_CLIENT_ID: 'test-client',
+        NAVER_CLIENT_SECRET: 'test-secret',
+      });
+      const data = await res.json();
+      expect(data.error.code).toBe('OPINET_AROUND_FAILED');
+      expect(data.error.message).toContain('daiso setup opinet');
+      expect(mockFetch).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('반경 내 주유소 API를 반환한다', async () => {
     mockFetch.mockResolvedValue(
       new Response(JSON.stringify({ RESULT: { OIL: [{ UNI_ID: 'A1', OS_NM: '주유소', DISTANCE: '10' }] } })),

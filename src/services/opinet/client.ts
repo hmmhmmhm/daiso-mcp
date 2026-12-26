@@ -260,13 +260,17 @@ export async function fetchOpinetStationsAround(
   },
   options: OpinetClientOptions = {},
 ): Promise<OpinetAroundStationsResult> {
+  // 조회할 수 없는 요청의 위치명을 카카오나 네이버에 먼저 보내지 않습니다.
+  const apiKey = requireApiKey(options.apiKey);
+  const fuelCode = normalizeFuelCode(params.fuelCode);
   const resolvedLocation = await resolveOpinetLocation(params, {
-    ...options,
+    kakaoRestApiKey: options.kakaoRestApiKey,
+    naverClientId: options.naverClientId,
+    naverClientSecret: options.naverClientSecret,
     timeoutMs: options.timeoutMs,
     fetchImpl: options.fetchImpl,
   });
   const radiusMeters = Math.min(Math.max(Math.trunc(params.radiusMeters ?? 3000), 100), 5000);
-  const fuelCode = normalizeFuelCode(params.fuelCode);
   const sort = normalizeOpinetSort(params.sort);
   const payload = await fetchOpinetJson(
     'aroundAll.do',
@@ -277,7 +281,7 @@ export async function fetchOpinetStationsAround(
       prodcd: fuelCode,
       sort: toOpinetSortCode(sort),
     },
-    options,
+    { ...options, apiKey },
   );
   const stations = unwrapOil(payload).map(normalizeStationSummary);
   return {

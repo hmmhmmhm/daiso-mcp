@@ -112,6 +112,39 @@ describe('opinet client', () => {
     expect(result.stations[0]?.distanceMeters).toBe(885.4);
   });
 
+  it('오피넷 키가 없으면 좌표 변환 서비스에 위치명을 전달하지 않는다', async () => {
+    vi.stubEnv('OPINET_API_KEY', undefined);
+    const fetchImpl = vi.fn<typeof fetch>();
+    try {
+      await expect(
+        fetchOpinetStationsAround(
+          { location: '강남역' },
+          {
+            apiKey: '  ',
+            kakaoRestApiKey: 'kakao-key',
+            naverClientId: 'client-id',
+            naverClientSecret: 'client-secret',
+            fetchImpl,
+          },
+        ),
+      ).rejects.toThrow('daiso setup opinet');
+      expect(fetchImpl).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('유종을 잘못 입력해도 위치명은 보내지 않는다', async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    await expect(
+      fetchOpinetStationsAround(
+        { location: '강남역', fuelCode: 'invalid' },
+        { apiKey: 'opinet-key', kakaoRestApiKey: 'kakao-key', fetchImpl },
+      ),
+    ).rejects.toThrow('fuelCode');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('위경도와 location 기반 반경 검색을 지원한다', async () => {
     vi.stubEnv('KAKAO_REST_API_KEY', 'test-free-key');
     const fetchImpl = vi

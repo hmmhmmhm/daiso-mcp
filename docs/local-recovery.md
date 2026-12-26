@@ -71,7 +71,7 @@ MCP에서는 상품과 매장, 재고를 각각 `search_products`, `find_stores`
 
 `daiso opinet-average --json` 또는 MCP `get_fuel_info`의 `operation=average`로 확인합니다. API 키가 없으면 한국석유공사 오피넷의 [전국 평균판매가격](https://www.opinet.co.kr/user/dopttot/doptTotSelect.do)에 공시된 고급휘발유, 보통휘발유, 자동차용경유와 실내등유 가격을 읽습니다. 응답에서 `sourceType=official_website`와 `tradeDate`를 확인하세요. 이 값은 공시된 날짜의 원/L 단위 평균 가격으로, 한국 날짜 기준 어제와 오늘만 허용합니다.
 
-키를 지정하면 API를 사용합니다. 인증 실패와 한도 초과 때는 공시표로 전환하지 않습니다. `opinet-lowest`, `opinet-around`, `opinet-station`에는 별도 API 키가 필요합니다. 주유소 상세 조회에는 실제 검색 결과의 `stationId`를 사용하세요.
+키를 지정하면 API를 사용합니다. 인증 실패와 한도 초과 때는 공시표로 전환하지 않습니다. `opinet-lowest`, `opinet-around`, `opinet-station`에는 별도 API 키가 필요합니다. 주유소 상세 조회에는 실제 검색 결과의 `stationId`를 사용하세요. 주변 주유소를 위치명으로 검색할 때는 오피넷 키와 유종을 먼저 확인합니다. 키가 없거나 지원하지 않는 유종이면 카카오와 네이버에 위치명을 보내지 않습니다.
 
 ### 올리브영 상품, 매장, 재고와 오특
 
