@@ -290,6 +290,20 @@ describe('OpenAPI 페이지', () => {
     expect(yamlBody).toContain('/api/daiso/products');
   });
 
+  it('YAML에서 날짜와 숫자형 코드, null 문자열, 응답 키의 타입을 유지한다', async () => {
+    const yaml = await createOpenApiYamlResponse('https://example.com').text();
+    expect(yaml).toContain('"200":');
+    expect(yaml).toContain('example: "2026-03-10"');
+    expect(yaml).toContain('description: |-');
+    for (const value of ['00123', '', 'null', '20261226', 'yes', 'false', '30.5', '예시 ', '원문\n']) {
+      expect(__testOnlyJsonToYaml(value)).toBe(JSON.stringify(value));
+    }
+    expect(__testOnlyJsonToYaml({ '123': [], 'a:b': {}, type: ['number', 'null'] })).toBe(
+      '\n"123": []\n"a:b": {}\ntype:\n  - number\n  - "null"',
+    );
+    expect(__testOnlyJsonToYaml('가\n\n나')).toBe('|-\n  가\n\n  나');
+  });
+
   it('jsonToYaml 보조 함수의 예외 분기를 처리한다', () => {
     expect(__testOnlyJsonToYaml(null)).toBe('null');
     expect(__testOnlyJsonToYaml(123n)).toBe('123');

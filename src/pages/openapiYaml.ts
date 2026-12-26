@@ -2,9 +2,17 @@
  * OpenAPI YAML 변환 유틸리티
  */
 
-/**
- * JSON을 YAML로 변환 (간단한 구현)
- */
+/** YAML이 식별자와 날짜, 예약어를 다른 자료형으로 해석하지 않도록 합니다. */
+function yamlString(value: string): string {
+  if (/^\d+\.\d+\.\d+$/.test(value)) return value;
+  const plain =
+    /^[\p{L}_$/]/u.test(value) &&
+    !/^(?:null|true|false|yes|no|y|n|on|off)$/i.test(value) &&
+    !/[\t\n\r:#'"\\]|\s$/u.test(value);
+  return plain ? value : JSON.stringify(value);
+}
+
+/** OpenAPI 객체를 들여쓰기 두 칸의 YAML로 변환합니다. */
 export function jsonToYaml(obj: unknown, indent = 0): string {
   const spaces = '  '.repeat(indent);
 
@@ -17,24 +25,12 @@ export function jsonToYaml(obj: unknown, indent = 0): string {
   }
 
   if (typeof obj === 'string') {
-    // 여러 줄 문자열 처리
-    if (obj.includes('\n')) {
+    // 설명 끝에 원문에 없는 개행이 추가되지 않게 합니다.
+    if (obj.includes('\n') && !/^\s|\r|\n$/.test(obj)) {
       const lines = obj.split('\n');
-      return '|\n' + lines.map((line) => spaces + '  ' + line).join('\n');
+      return '|-\n' + lines.map((line) => (line ? spaces + '  ' + line : '')).join('\n');
     }
-
-    // 특수 문자가 포함된 경우 따옴표로 감싸기
-    if (
-      obj.includes(':') ||
-      obj.includes('#') ||
-      obj.includes("'") ||
-      obj.includes('"') ||
-      obj.includes('\\')
-    ) {
-      return JSON.stringify(obj);
-    }
-
-    return obj;
+    return yamlString(obj);
   }
 
   if (Array.isArray(obj)) {
@@ -54,13 +50,8 @@ export function jsonToYaml(obj: unknown, indent = 0): string {
     return entries
       .map(([key, value]) => {
         const yamlValue = jsonToYaml(value, indent + 1);
-        if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-          return `\n${spaces}${key}:${yamlValue}`;
-        }
-        if (Array.isArray(value)) {
-          return `\n${spaces}${key}:${yamlValue}`;
-        }
-        return `\n${spaces}${key}: ${yamlValue}`;
+        const separator = yamlValue.startsWith('\n') ? ':' : ': ';
+        return `\n${spaces}${yamlString(key)}${separator}${yamlValue}`;
       })
       .join('');
   }
