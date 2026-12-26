@@ -43,3 +43,18 @@ export function parseSevenElevenPopwords(envelope: unknown): string[] {
     );
   return parsed.data.data;
 }
+
+/** 비어 있는 공식 목록은 CLI와 MCP에 동일한 사유를 표시합니다. */
+export function sevenElevenPopwordResult(label: string, keywords: string[]) {
+  return {
+    label,
+    available: keywords.length > 0,
+    count: keywords.length,
+    keywords,
+    ...(keywords.length === 0 ? { reason: 'upstream_empty' } : {}),
+    note:
+      keywords.length === 0
+        ? '공식 API가 빈 목록을 반환했습니다. 현재 제공되는 인기 검색어를 찾지 못했습니다.'
+        : '인기 검색어를 조회했습니다.',
+  };
+}

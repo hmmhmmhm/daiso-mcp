@@ -10,6 +10,7 @@ const relay = { convenienceRelayUrl: 'https://relay.example', convenienceRelayTo
 let codes: string[];
 let requested: string[][];
 let quotaAt: number | undefined;
+let haltStatus: number;
 let failureAt: number | undefined;
 let failAll: boolean;
 
@@ -17,6 +18,7 @@ beforeEach(() => {
   clearSevenElevenReadCache();
   requested = [];
   quotaAt = undefined;
+  haltStatus = 429;
   failureAt = undefined;
   failAll = false;
   codes = ['first', 'far', 'near', 'unknown'];
@@ -35,7 +37,7 @@ beforeEach(() => {
     }
     const { storeList } = JSON.parse(init.body as string);
     requested.push(storeList);
-    if (requested.length === quotaAt) return Response.json({}, { status: 429, headers: {
+    if (requested.length === quotaAt) return Response.json({}, { status: haltStatus, headers: {
       'x-relay-quota-reason': 'minute', 'retry-after': '30',
     } });
     if (failAll || requested.length === failureAt) return Response.json({ code: 501, message: '정상적인 점포 조회 요청이 아닙니다.' }, { status: 400 });
@@ -92,11 +94,12 @@ it('중계 쿼터가 소진되면 남은 점포 호출을 중단한다', async (
   expect(requested).toEqual([['first'], ['near']]);
 });
 
-it('직접 API의 429도 원문을 남기고 추가 점포 호출을 중단한다', async () => {
+it.each([401, 403, 429])('직접 API의 %i 상태를 남기고 추가 점포 호출을 중단한다', async (status) => {
+  haltStatus = status;
   quotaAt = 2;
   const result = await checkSevenElevenInventory({ productKeyword: '과자', storeKeyword: '점포', storeLimit: 4 });
   expect(requested).toEqual([['first'], ['near']]);
-  expect(result.stockError).toMatchObject({ cause: 'api', httpStatus: 429 });
+  expect(result.stockError).toMatchObject({ cause: 'api', httpStatus: status });
   expect(result.stores.map((store) => store.stockQuantity)).toEqual([0, -1, -1, -1]);
 });
 

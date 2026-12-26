@@ -242,6 +242,13 @@ export async function fetchSevenElevenStoresByKeyword(
   const safeLimit = Number.isFinite(limit) ? Math.trunc(limit) : 20;
   const listCount = Math.max(1, Math.min(safeLimit, 9999));
 
+  const direct = () => fetchAppStores(query, listCount, options);
+  if (options.localStoreDirectory && !hasConvenienceRelay(options))
+    return options.localStoreDirectory(keyword.trim(), listCount, options.timeout ?? 15000, direct);
+  return direct();
+}
+
+async function fetchAppStores(query: string, listCount: number, options: SevenElevenRequestOptions) {
   const response = await requestSevenElevenJson<SearchGoodsData>(
     SEVENELEVEN_API.SEARCH_STORE_PATH,
     'POST',

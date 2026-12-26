@@ -3,7 +3,7 @@ import { HttpError } from '../../utils/http.js';
 import { withSevenElevenReadCache } from './readCache.js';
 import { fetchJsonWithZyteFallback } from '../../utils/zyteJsonFallback.js';
 import { SEVENELEVEN_API } from './api.js';
-import type { SevenElevenApiEnvelope } from './types.js';
+import type { SevenElevenApiEnvelope, SevenElevenStoreDirectory } from './types.js';
 import {
   hasConvenienceRelay,
   requestConvenienceRelay,
@@ -12,6 +12,7 @@ import {
 export interface SevenElevenRequestOptions extends ConvenienceTransportOptions {
   timeout?: number;
   zyteApiKey?: string;
+  localStoreDirectory?: SevenElevenStoreDirectory;
 }
 
 export const SEVENELEVEN_DEFAULT_HEADERS = {

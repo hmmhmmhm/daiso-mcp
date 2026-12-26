@@ -64,11 +64,23 @@ export interface SevenElevenStore {
   latitude: number;
   longitude: number;
   pickupEnabled: boolean;
-  deliveryEnabled: boolean;
+  deliveryEnabled: boolean | null;
   closeYn: string;
 }
 
-export interface SevenElevenStoreSearchResult {
+export type SevenElevenStoreDirectory = (
+  query: string,
+  limit: number,
+  timeout: number,
+  direct: () => Promise<SevenElevenStoreSearchResult>,
+) => Promise<SevenElevenStoreSearchResult>;
+
+interface StoreDirectoryInfo {
+  storeSource?: 'official_website';
+  storeNotice?: string;
+}
+
+export interface SevenElevenStoreSearchResult extends StoreDirectoryInfo {
   query: string;
   totalCount: number;
   stores: SevenElevenStore[];
@@ -103,7 +115,7 @@ export interface SevenElevenStockProductMeta {
   stockApplicationRate: string;
 }
 
-export interface SevenElevenStockResult {
+export interface SevenElevenStockResult extends StoreDirectoryInfo {
   productKeyword: string;
   product: {
     itemCode: string;

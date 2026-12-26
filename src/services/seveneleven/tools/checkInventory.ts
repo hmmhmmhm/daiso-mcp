@@ -83,6 +83,8 @@ async function checkInventory(args: CheckInventoryArgs, zyteApiKey?: string, tra
             keyword,
             storeKeyword,
             product: result.product,
+            storeSource: result.storeSource,
+            storeNotice: result.storeNotice,
             stockAvailable: result.stockAvailable,
             stockError: result.stockError,
             note,

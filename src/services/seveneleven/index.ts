@@ -1,4 +1,4 @@
-import type { ConvenienceTransportOptions } from '../../utils/convenienceTransport.js';
+import type { SevenElevenRequestOptions } from './transport.js';
 /**
  * 세븐일레븐 서비스 프로바이더
  */
@@ -18,9 +18,7 @@ const SEVENELEVEN_METADATA: ServiceMetadata = {
   description: '세븐일레븐 공개 상품/검색/카탈로그 조회 서비스',
 };
 
-export interface SevenElevenServiceOptions extends ConvenienceTransportOptions {
-  zyteApiKey?: string;
-}
+export type SevenElevenServiceOptions = SevenElevenRequestOptions;
 
 class SevenElevenService implements ServiceProvider {
   readonly metadata = SEVENELEVEN_METADATA;

@@ -1,3 +1,4 @@
+import { sevenElevenPopwordResult } from '../popwords.js';
 import type { ConvenienceTransportOptions } from '../../../utils/convenienceTransport.js';
 /**
  * 세븐일레븐 인기 검색어 조회 도구
@@ -29,21 +30,7 @@ async function getSearchPopwords(
     content: [
       {
         type: 'text',
-        text: JSON.stringify(
-          {
-            label,
-            available: keywords.length > 0,
-            count: keywords.length,
-            keywords,
-            ...(keywords.length === 0 ? { reason: 'upstream_empty' } : {}),
-            note:
-              keywords.length === 0
-                ? '공식 API가 빈 목록을 반환했습니다. 현재 제공되는 인기 검색어를 찾지 못했습니다.'
-                : '홈 인기 검색어를 조회했습니다.',
-          },
-          null,
-          2,
-        ),
+        text: JSON.stringify(sevenElevenPopwordResult(label, keywords), null, 2),
       },
     ],
   };

@@ -325,7 +325,7 @@ export async function checkSevenElevenInventory(
   // 3) 재고 API 시도 (실패 시 graceful fallback)
   let stockStores: SevenElevenStockStore[] | null = null;
   let stockError: SevenElevenStockError | null = null;
-  if (selectedStores.length > 0 && firstProduct && firstProduct.itemCode.length > 0) {
+  if (selectedStores.some((s) => s.storeCode) && firstProduct && firstProduct.itemCode.length > 0) {
     try {
       const stockProduct = await fetchSevenElevenStockProductMeta(firstProduct.itemCode, options);
       if (stockProduct) {
@@ -400,6 +400,8 @@ export async function checkSevenElevenInventory(
           imageUrl: firstProduct.imageUrl,
         }
       : null,
+    storeSource: storeResult.storeSource,
+    storeNotice: storeResult.storeNotice,
     stockAvailable,
     stockError,
     totalStoreCount: matchedStores.length,

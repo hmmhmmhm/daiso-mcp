@@ -39,6 +39,8 @@ async function searchStores(args: SearchStoresArgs, zyteApiKey?: string, transpo
         text: JSON.stringify(
           {
             keyword: result.query,
+            storeSource: result.storeSource,
+            storeNotice: result.storeNotice,
             totalCount: result.totalCount,
             count: result.stores.length,
             stores: result.stores,
