@@ -255,6 +255,7 @@ export async function handleEmart24CheckInventory(c: ApiContext) {
       goodsInfo: result.inventory.goodsInfo,
       count: result.inventory.count,
       stores: result.inventory.stores,
+      missingStores: result.inventory.missingStores,
     });
   } catch (error) {
     if (error instanceof ServiceError) return serviceErrorResponse(c, error, 'emart24_inventory');

@@ -65,12 +65,15 @@ it('상품명으로 조회할 때 미응답 매장을 요약하고 충분한 매
   expect(result.text).toContain('수량 0');
   expect(result.text).toContain('수량 7');
   expect(result.text).toContain('미확인 매장 코드: 03');
+  expect(result.text).toContain('수량 응답이 없는 매장');
+  expect(result.text).toContain('매장03');
   expect(result.text).not.toContain('[05]');
   expect(fetch).toHaveBeenCalledTimes(3);
   const raw = await cli(['--keyword', '커피', '--storeKeyword', '강남', '--json']);
   expect(JSON.parse(raw.text).data).toMatchObject({
     summary,
     selectionReason: 'first_candidate',
+    missingStores: [{ bizNo: '03', bizQty: null, storeName: '매장03', address: '강남' }],
     count: 2,
   });
   const byPlu = await cli(['123', '--storeKeyword', '강남', '--json']);
@@ -100,10 +103,16 @@ it('코드 목록과 이름 검색은 CLI와 로컬 MCP에서 같은 수량과 �
         const raw = await cli(['123', '--bizNoArr', filters.bizNoArr, '--json']);
         const data = JSON.parse(raw.text).data;
         expect(data.stores).toEqual(payload.inventory.stores);
+        expect(data.missingStores).toEqual([]);
+        expect(payload.inventory.missingStores).toEqual([]);
         expect(data.stores.map((row: { bizQty: number | null }) => row.bizQty)).toEqual([
           7,
           0,
           null,
+        ]);
+      } else {
+        expect(payload.inventory.missingStores).toMatchObject([
+          { bizNo: '03', bizQty: null, storeName: '매장03', address: '강남' },
         ]);
       }
     }

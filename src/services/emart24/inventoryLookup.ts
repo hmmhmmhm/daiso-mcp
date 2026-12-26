@@ -55,6 +55,8 @@ export interface Emart24InventoryLookupResult {
     summary: ReturnType<typeof matchEmart24Quantities>['summary'];
     count: number;
     stores: Emart24StoreInventory[];
+    /** 원본 수량 목록에서 빠진 매장입니다. stores와 중복되지 않습니다. */
+    missingStores: Emart24StoreInventory[];
   };
 }
 
@@ -244,7 +246,7 @@ export async function lookupEmart24Inventory(
   const nearbyStoreByCode = new Map(nearbyStores.map((store) => [store.storeCode, store]));
   const details = await resolveStoreDetails(inventoryBizNos, nearbyStoreByCode, args, timeoutMs);
 
-  const stores: Emart24StoreInventory[] = inventoryBizNos.map((bizNo) => {
+  const storeRow = (bizNo: string): Emart24StoreInventory => {
     const detailInfo = details.get(bizNo);
     const nearby = nearbyStoreByCode.get(bizNo);
 
@@ -256,7 +258,11 @@ export async function lookupEmart24Inventory(
       phone: detailInfo?.tel || nearby?.phone || '',
       distanceM: nearby?.distanceM ?? null,
     };
-  });
+  };
+  const stores = inventoryBizNos.map(storeRow);
+  // 검색 결과의 이름과 주소를 재사용합니다. 누락 매장의 수량을 임의로 만들거나 재요청하지 않습니다.
+  const missingStores = includeRequestedStoresWithoutQty ? [] :
+    summary.unknownStoreCodes.filter((code) => !quantities.has(code)).map(storeRow);
 
   return {
     keyword,
@@ -285,6 +291,7 @@ export async function lookupEmart24Inventory(
       summary,
       count: stores.length,
       stores,
+      missingStores,
     },
   };
 }

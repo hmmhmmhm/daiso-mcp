@@ -1,3 +1,4 @@
+import { calculateDistanceM } from '../../utils/distance.js';
 /**
  * GS25 매장 정규화와 정렬 유틸리티
  */
@@ -81,16 +82,7 @@ export function normalizeStore(raw: NonNullable<Gs25StoreStockResponse['stores']
   };
 }
 
-export function calculateDistanceM(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return Math.round(6371000 * c);
-}
+export { calculateDistanceM };
 
 export function filterGs25StoresByKeyword(stores: Gs25Store[], keyword: string): Gs25Store[] {
   const trimmed = keyword.trim();
