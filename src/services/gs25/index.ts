@@ -24,6 +24,7 @@ interface Gs25ServiceOptions extends ConvenienceTransportOptions {
   zyteApiKey?: string;
   apiKey?: string;
   gs25StockFetch?: typeof fetch;
+  prepareInventory?: () => Promise<typeof fetch | undefined>;
 }
 
 class Gs25Service implements ServiceProvider {

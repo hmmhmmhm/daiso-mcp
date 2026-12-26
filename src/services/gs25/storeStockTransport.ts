@@ -4,7 +4,7 @@ import { hasConvenienceRelay, requestConvenienceRelay, type ConvenienceTransport
  */
 
 import { ServiceError } from '../../core/errors.js';
-import { fetchJson, HttpError } from '../../utils/http.js';
+import { fetchJson, HttpError, TRANSIENT_READ_STATUS_CODES } from '../../utils/http.js';
 import { Gs25LocalSessionExpiredError, Gs25UpstreamUnavailableError } from './errors.js';
 import type { Gs25StoreStockResponse } from './types.js';
 
@@ -45,6 +45,7 @@ export async function fetchGs25StoreStockResponse(
       timeout: options.timeout,
       retries: 1,
       retryDelayMs: 250,
+      retryStatusCodes: TRANSIENT_READ_STATUS_CODES,
       headers: requestHeaders,
       fetchImpl: options.gs25StockFetch,
     });

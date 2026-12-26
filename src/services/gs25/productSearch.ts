@@ -4,7 +4,7 @@ import { hasConvenienceRelay, requestConvenienceRelay, type ConvenienceTransport
  */
 /* c8 ignore start */
 
-import { fetchJson } from '../../utils/http.js';
+import { fetchJson, TRANSIENT_READ_STATUS_CODES } from '../../utils/http.js';
 import { GS25_API } from './api.js';
 import { toNumber } from './storeUtils.js';
 
@@ -62,6 +62,7 @@ export const GS25_TOTAL_SEARCH_HEADERS = {
 const GS25_DEFAULT_FETCH_OPTIONS = {
   retries: 1,
   retryDelayMs: 250,
+  retryStatusCodes: TRANSIENT_READ_STATUS_CODES,
 } as const;
 
 async function fetchGs25TotalSearchResponse(

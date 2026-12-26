@@ -5,7 +5,7 @@ import { ServiceError } from '../../core/errors.js';
 
 export class Gs25LocalSessionExpiredError extends ServiceError {
   constructor() {
-    super('GS25_LOCAL_SESSION_EXPIRED', '로컬 GS25 접근 토큰이 만료됐거나 만료까지 1분 이하입니다. 유효한 세션을 다시 지정하세요. 로컬 도구는 자동 갱신하지 않습니다.', 503, false);
+    super('GS25_LOCAL_SESSION_EXPIRED', '로컬 GS25 접근 토큰이 만료됐거나 만료까지 1분 이하입니다. daiso setup gs25로 유효한 세션을 다시 지정하세요. 로컬 도구는 자동 갱신하지 않습니다.', 503, false);
   }
 }
 

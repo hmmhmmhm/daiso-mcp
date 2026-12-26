@@ -39,9 +39,10 @@ interface CheckInventoryArgs extends ConvenienceTransportOptions {
   zyteApiKey?: string;
   apiKey?: string;
   gs25StockFetch?: typeof fetch;
+  prepareInventory?: () => Promise<typeof fetch | undefined>;
 }
 
-async function checkInventory(args: CheckInventoryArgs): Promise<McpToolResponse> {
+async function checkInventory(input: CheckInventoryArgs): Promise<McpToolResponse> {
   const {
     keyword,
     itemCode: providedItemCode,
@@ -54,12 +55,15 @@ async function checkInventory(args: CheckInventoryArgs): Promise<McpToolResponse
     googleMapsApiKey = getProcessEnvValue('GOOGLE_MAPS_API_KEY'),
     zyteApiKey = getProcessEnvValue('ZYTE_API_KEY'),
     apiKey = getProcessEnvValue('GS25_API_KEY'),
-  } = args;
+  } = input;
 
   if (!keyword || keyword.trim().length === 0) {
     throw new Error('상품 검색어(keyword)를 입력해주세요.');
   }
 
+  const args = input.prepareInventory
+    ? { ...input, gs25StockFetch: await input.prepareInventory() }
+    : input;
   let resolvedLatitude = latitude;
   let resolvedLongitude = longitude;
   let geocodeUsed = false;
@@ -275,7 +279,8 @@ export function createCheckInventoryTool(
   googleMapsApiKey?: string,
   zyteApiKey?: string,
   apiKey?: string,
-  geocodeOptions: GeocodeOptions & ConvenienceTransportOptions & { gs25StockFetch?: typeof fetch } = {},
+  geocodeOptions: GeocodeOptions & ConvenienceTransportOptions &
+    Pick<CheckInventoryArgs, 'gs25StockFetch' | 'prepareInventory'> = {},
 ): ToolRegistration {
   return {
     name: 'gs25_check_inventory',

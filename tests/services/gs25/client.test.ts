@@ -230,6 +230,12 @@ describe('fetchGs25Stores', () => {
 });
 
 describe('fetchGs25SearchProducts', () => {
+  it('상품 검색 한도를 초과하면 즉시 호출을 중단한다', async () => {
+    mockFetch.mockResolvedValueOnce(new Response('', { status: 429 }));
+    await expect(fetchGs25SearchProducts('콜라')).rejects.toMatchObject({ status: 429 });
+    expect(mockFetch).toHaveBeenCalledOnce();
+  });
+
   it('읽기성 POST 상품 검색은 allowlist로 재시도한다', async () => {
     mockFetch
       .mockResolvedValueOnce(

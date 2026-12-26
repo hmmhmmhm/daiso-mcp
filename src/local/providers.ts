@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileSettingsSupported, readPrivateText, writePrivateText } from './privateFile.js';
 import { askSetting } from './secretPrompt.js';
 import { loadZyteKey, zyteKeyPath } from './zyteKey.js';
+import { validLocalGs25ApiKey } from './gs25AccessToken.js';
 import { readLocalGs25Session } from './gs25SessionFile.js';
 import { searchKakaoPlaces, validKoreanCoordinates } from '../utils/geocode.js';
 import { searchNaverLocalPlaces } from '../services/places/client.js';
@@ -40,7 +41,8 @@ function configured(name: Provider): State | undefined {
     if (file !== undefined) return valid(name, file) ? 'environment' : 'invalid_environment';
     if (token !== undefined || device !== undefined)
       return token && device ? 'environment' : 'incomplete';
-    if (process.env.GS25_API_KEY) return 'environment';
+    if (process.env.GS25_API_KEY)
+      return validLocalGs25ApiKey(process.env.GS25_API_KEY) ? 'environment' : 'invalid_environment';
     return;
   }
   const keys = fields[name];

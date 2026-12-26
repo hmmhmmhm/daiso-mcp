@@ -23,7 +23,7 @@ import { registerCompareRoutes } from '../api/routes/compareRoutes.js';
 import { registerLotteMartRoutes } from '../api/routes/lottemartRoutes.js';
 import type { AppBindings } from '../api/response.js';
 import { DEFAULT_BASE_URL } from './constants.js';
-import { localGs25SessionFromEnvironment } from '../local/gs25SessionFetch.js';
+import { localGs25SessionFromEnvironment, prepareLocalGs25Inventory } from '../local/gs25SessionFetch.js';
 
 const LOCAL_API_PREFIXES = [
   '/api/daiso/', '/api/daiso-jp/', '/api/megabox/', '/api/lottecinema/',
@@ -73,6 +73,7 @@ export function createLocalCliFetch(readSettings = () => process.env): typeof fe
       SEVEN_LOCAL_DIRECTORY: settings.DAISO_SEVEN_STORE_SOURCE === 'website' ? website : auto,
       GS25_API_KEY: settings.GS25_API_KEY,
       GS25_LOCAL_STOCK_FETCH: localGs25SessionFromEnvironment(settings),
+      GS25_PREPARE_INVENTORY: prepareLocalGs25Inventory(settings),
       NAVER_CLIENT_ID: settings.NAVER_CLIENT_ID,
       NAVER_CLIENT_SECRET: settings.NAVER_CLIENT_SECRET,
       KAKAO_REST_API_KEY: settings.KAKAO_REST_API_KEY,

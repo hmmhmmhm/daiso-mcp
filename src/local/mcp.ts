@@ -21,7 +21,7 @@ import { createOpinetService } from '../services/opinet/index.js';
 import { createCompareService } from '../services/compare/index.js';
 import { COMPACT_CATALOG } from '../core/compact/catalog.js';
 import { createCompactToolsForGroups } from '../core/compact/tools.js';
-import { localGs25SessionFromEnvironment } from './gs25SessionFetch.js';
+import { localGs25SessionFromEnvironment, prepareLocalGs25Inventory } from './gs25SessionFetch.js';
 import { localSevenDirectory } from './sevenStoreDirectory.js';
 import { createLocalRequestCoalescer } from './coalesce.js';
 
@@ -39,7 +39,11 @@ export function createLocalMcpServer(): McpServer {
     localStoreDirectory: localSevenDirectory(process.env.DAISO_SEVEN_STORE_SOURCE === 'website'),
   }));
   registry.register(createLocalOliveyoungService);
-  registry.register(() => createGs25Service({ apiKey: process.env.GS25_API_KEY, gs25StockFetch: localGs25SessionFromEnvironment() }));
+  registry.register(() => createGs25Service({
+    apiKey: process.env.GS25_API_KEY,
+    gs25StockFetch: localGs25SessionFromEnvironment(),
+    prepareInventory: prepareLocalGs25Inventory(),
+  }));
   registry.register(createCgvService);
   registry.register(createDtryxService);
   registry.register(createPlacesService);

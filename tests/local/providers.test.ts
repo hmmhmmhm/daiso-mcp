@@ -184,6 +184,10 @@ it('JSON 상태에는 인증 출처와 충돌 여부만 포함하고 키나 파�
   await setupProvider('status', true);
   expect(JSON.parse(lines[3][0]).providers.gs25).toBe('environment');
   expect(lines[3][0]).not.toContain('test-gs25-key');
+  vi.stubEnv('GS25_API_KEY', 'test-gs25-key bad');
+  await setupProvider('status', true);
+  expect(JSON.parse(lines[4][0]).providers.gs25).toBe('invalid_environment');
+  expect(lines[4][0]).not.toContain('test-gs25-key');
 });
 
 

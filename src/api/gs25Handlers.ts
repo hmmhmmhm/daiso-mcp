@@ -238,6 +238,9 @@ export async function handleGs25CheckInventory(c: ApiContext) {
   }
 
   try {
+    const gs25StockFetch = c.env?.GS25_PREPARE_INVENTORY
+      ? await c.env.GS25_PREPARE_INVENTORY()
+      : c.env?.GS25_LOCAL_STOCK_FETCH;
     if (
       (typeof latitude !== 'number' || typeof longitude !== 'number') &&
       storeKeyword.trim().length > 0
@@ -261,7 +264,7 @@ export async function handleGs25CheckInventory(c: ApiContext) {
             bypassCache: await isFreshOperationalRequest(c),
             zyteApiKey: c.env?.ZYTE_API_KEY,
             apiKey: c.env?.GS25_API_KEY,
-            gs25StockFetch: c.env?.GS25_LOCAL_STOCK_FETCH,
+            gs25StockFetch,
           },
         );
 
@@ -313,7 +316,7 @@ export async function handleGs25CheckInventory(c: ApiContext) {
           bypassCache: await isFreshOperationalRequest(c),
           zyteApiKey: c.env?.ZYTE_API_KEY,
           apiKey: c.env?.GS25_API_KEY,
-          gs25StockFetch: c.env?.GS25_LOCAL_STOCK_FETCH,
+          gs25StockFetch,
         },
       );
     } else {
@@ -344,7 +347,7 @@ export async function handleGs25CheckInventory(c: ApiContext) {
             bypassCache: await isFreshOperationalRequest(c),
             zyteApiKey: c.env?.ZYTE_API_KEY,
             apiKey: c.env?.GS25_API_KEY,
-            gs25StockFetch: c.env?.GS25_LOCAL_STOCK_FETCH,
+            gs25StockFetch,
           },
         );
       } else {
@@ -363,7 +366,7 @@ export async function handleGs25CheckInventory(c: ApiContext) {
             bypassCache: await isFreshOperationalRequest(c),
             zyteApiKey: c.env?.ZYTE_API_KEY,
             apiKey: c.env?.GS25_API_KEY,
-            gs25StockFetch: c.env?.GS25_LOCAL_STOCK_FETCH,
+            gs25StockFetch,
           },
         );
       }

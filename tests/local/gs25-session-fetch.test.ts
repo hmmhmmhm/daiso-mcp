@@ -72,7 +72,7 @@ describe('local GS25 session fetch', () => {
     vi.stubEnv('GS25_LOCAL_DEVICE_ID', device);
     const fetcher = localGs25SessionFromEnvironment();
     expect(fetcher).toBeDefined();
-    expect(() => fetcher!('https://b2c-bff.woodongs.com/api/bff/v2/store/stock')).toThrow('로컬 GS25 세션 설정이 올바르지 않습니다');
+    await expect(fetcher!('https://b2c-bff.woodongs.com/api/bff/v2/store/stock')).rejects.toThrow('로컬 GS25 세션 설정이 올바르지 않습니다');
   });
 
   it.skipIf(process.platform === 'win32')('reads an explicitly configured private session without changing it', async () => {

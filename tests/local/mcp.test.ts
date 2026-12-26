@@ -146,6 +146,8 @@ describe('local MCP server', () => {
       const result = await client.callTool({ name: 'check_inventory', arguments: { service: 'gs25', keyword: '콜라', itemCode: '123', latitude: 37.5, longitude: 127 } });
       expect(result.isError).toBe(true);
       expect(JSON.stringify(result.content)).toContain('로컬 CLI/MCP는 운영 중계의 GS25_AUTH_SESSION_FILE을 자동으로 사용하지 않습니다');
+      expect(JSON.stringify(result.content)).toContain('GS25_LOCAL_AUTH_REQUIRED');
+      expect(fetch).not.toHaveBeenCalled();
     } finally {
       await client.close();
       await server.close();

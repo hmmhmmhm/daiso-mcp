@@ -37,6 +37,7 @@ export interface AppBindings {
   SEVEN_LOCAL_DIRECTORY?: import('../services/seveneleven/types.js').SevenElevenStoreDirectory;
   GS25_API_KEY?: string;
   GS25_LOCAL_STOCK_FETCH?: typeof fetch;
+  GS25_PREPARE_INVENTORY?: () => Promise<typeof fetch | undefined>;
   GOOGLE_MAPS_API_KEY?: string;
   KAKAO_REST_API_KEY?: string;
   NAVER_CLIENT_ID?: string;

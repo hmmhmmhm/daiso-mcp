@@ -150,11 +150,8 @@ describe('local CLI requests', () => {
     try {
       const response = await createLocalCliFetch()('https://daiso.local.invalid/api/gs25/inventory?itemCode=123&lat=37.5&lng=127');
       expect(response.status).toBe(503);
-      expect(await response.json()).toMatchObject({ error: { code: 'GS25_UPSTREAM_UNAVAILABLE', message: expect.stringContaining('로컬 CLI/MCP는 운영 중계의 GS25_AUTH_SESSION_FILE을 자동으로 사용하지 않습니다') } });
-      expect(new URL(String(network.mock.calls[0][0])).hostname).toBe('b2c-bff.woodongs.com');
-      const headers = new Headers(network.mock.calls[0][1]?.headers);
-      expect(headers.has('authorization')).toBe(false);
-      expect(headers.has('api-key')).toBe(false);
+      expect(await response.json()).toMatchObject({ error: { code: 'GS25_LOCAL_AUTH_REQUIRED', message: expect.stringContaining('로컬 CLI/MCP는 운영 중계의 GS25_AUTH_SESSION_FILE을 자동으로 사용하지 않습니다') } });
+      expect(network).not.toHaveBeenCalled();
     } finally {
       network.mockRestore();
       vi.unstubAllEnvs();
