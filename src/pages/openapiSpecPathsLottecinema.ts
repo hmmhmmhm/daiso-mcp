@@ -2,6 +2,8 @@
  * OpenAPI 경로 정의 (롯데시네마)
  */
 
+import { UPSTREAM_ERROR_RESPONSES } from './openapiSpecComponents.js';
+
 export const OPENAPI_PATHS_LOTTECINEMA = {
   '/api/lottecinema/theaters': {
     get: {
@@ -54,6 +56,7 @@ export const OPENAPI_PATHS_LOTTECINEMA = {
             },
           },
         },
+        ...UPSTREAM_ERROR_RESPONSES,
         '500': {
           description: '롯데시네마 API 호출 실패',
           content: {
@@ -123,6 +126,7 @@ export const OPENAPI_PATHS_LOTTECINEMA = {
             },
           },
         },
+        ...UPSTREAM_ERROR_RESPONSES,
         '500': {
           description: '롯데시네마 API 호출 실패',
           content: {
@@ -199,6 +203,7 @@ export const OPENAPI_PATHS_LOTTECINEMA = {
             },
           },
         },
+        ...UPSTREAM_ERROR_RESPONSES,
         '500': {
           description: '롯데시네마 API 호출 실패',
           content: {

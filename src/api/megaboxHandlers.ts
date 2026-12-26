@@ -10,7 +10,8 @@ import {
   fetchMegaboxNearbyTheaters,
   resolveMegaboxNearestTheater,
 } from '../services/megabox/location.js';
-import { type ApiContext, errorResponse, successResponse } from './response.js';
+import { ServiceError } from '../core/errors.js';
+import { type ApiContext, errorResponse, serviceErrorResponse, successResponse } from './response.js';
 
 function parseOptionalNumber(value: string | undefined): number | undefined {
   return value === undefined ? undefined : Number(value);
@@ -51,6 +52,7 @@ export async function handleMegaboxFindNearbyTheaters(c: ApiContext) {
 
     return successResponse(c, result, { total: result.count, pageSize: limit });
   } catch (error) {
+    if (error instanceof ServiceError) return serviceErrorResponse(c, error, 'megabox_request');
     const message = error instanceof Error ? error.message : '알 수 없는 오류가 발생했습니다.';
     return errorResponse(c, 'MEGABOX_THEATER_SEARCH_FAILED', message, 500);
   }
@@ -127,6 +129,7 @@ export async function handleMegaboxListNowShowing(c: ApiContext) {
       { total: result.showtimes.length },
     );
   } catch (error) {
+    if (error instanceof ServiceError) return serviceErrorResponse(c, error, 'megabox_request');
     const message = error instanceof Error ? error.message : '알 수 없는 오류가 발생했습니다.';
     return errorResponse(c, 'MEGABOX_MOVIE_LIST_FAILED', message, 500);
   }
@@ -213,6 +216,7 @@ export async function handleMegaboxGetRemainingSeats(c: ApiContext) {
       { total: seats.length, pageSize: limit },
     );
   } catch (error) {
+    if (error instanceof ServiceError) return serviceErrorResponse(c, error, 'megabox_request');
     const message = error instanceof Error ? error.message : '알 수 없는 오류가 발생했습니다.';
     return errorResponse(c, 'MEGABOX_SEAT_LIST_FAILED', message, 500);
   }

@@ -1,6 +1,6 @@
 # 로컬 CLI와 MCP 복구 절차
 
-로컬 CLI와 stdio MCP 2.4.0 기준입니다. 공개 원격 MCP는 종료됐습니다. 이전 버전에서 업데이트하려면 `npm install -g daiso@2`를 실행하고 `daiso --version`을 확인하세요. 직접 빌드한 경우 아래 예시의 `daiso`를 `node dist/bin.js`로 바꿔 실행하세요.
+로컬 CLI와 stdio MCP 2.4.1 기준입니다. 공개 원격 MCP는 종료됐습니다. 이전 버전에서 업데이트하려면 `npm install -g daiso@2`를 실행하고 `daiso --version`을 확인하세요. 직접 빌드한 경우 아래 예시의 `daiso`를 `node dist/bin.js`로 바꿔 실행하세요.
 
 ## 1. 실행 경로와 인증 확인
 
@@ -66,6 +66,14 @@ Zyte 설정 시 상품 검색 외에 상품 정보 확인을 포함하는 가격
 | 네이버와 오피넷 | `daiso places 강남역 --category cafe --json`, `daiso opinet-average --json` | 인증 설정 후 장소명과 유종별 가격을 확인합니다. 평균 유가와 주변·최저가·상세 조회는 각각 검사합니다. |
 
 MCP에서는 상품과 매장, 재고를 각각 `search_products`, `find_stores`, `check_inventory`로 조회합니다. CGV는 `find_places`와 `get_showtimes`에 `service=cgv`를 전달합니다. 응답의 `isError`, 요청한 지점과 상품 코드, 실제 수량을 함께 확인하세요. 접근 거부나 타임아웃은 재고 0개로 집계하지 않습니다.
+
+### 영화관 조회가 늦거나 실패할 때
+
+메가박스는 후보 지점의 거리를 비교한 뒤 `--limit`을 적용합니다. 롯데시네마는 지점별로 영화 회차를 조회합니다. 지점과 영화 코드를 모두 알면 `daiso lottecinema-seats --theaterId 1016 --movieId 23816 --json`처럼 두 코드를 지정하세요. 코드는 예시이므로 현재 목록에서 확인한 값으로 바꿔야 합니다.
+
+- 한 번의 조회에서 메가박스 지점 상세 또는 롯데시네마 회차 요청을 동시에 최대 6건 보냅니다. 전체 상세 요청이 제한 시간 하나를 공유합니다. 기본값은 15초입니다. 후보가 많으면 실제 요청 수는 6건을 넘습니다.
+- 같은 로컬 MCP 연결에서 롯데시네마 영화와 좌석을 함께 조회하면 날짜, 지점 코드, 영화 코드, 제한 시간이 같을 때 진행 중인 회차 조회를 공유합니다. 완료 뒤에 요청하면 좌석을 다시 확인합니다. 별도 CLI 실행끼리는 공유하지 않습니다.
+- 접근 거절, 연결 실패 또는 요청 한도 초과가 확인되면 대기 중인 상세 요청을 중단합니다. 메가박스 지점 정보 요청이 모두 실패하면 오류를 표시합니다. `diagnostics.upstreamStatus`와 `diagnostics.retryable`을 확인하세요. 오류가 발생하면 극장이나 잔여 좌석이 없다고 판단할 수 없습니다.
 
 ### 네이버 지역 검색
 
@@ -135,19 +143,19 @@ CLI JSON의 `data.summary`와 MCP의 `inventory.summary`에서 요청한 점포 
 
 조회 명령에 `--json`을 붙이면 API 성공 결과는 표준 출력으로, API 오류는 표준 오류 출력으로 JSON 한 건씩 전달합니다. 명령 구문 오류와 대화형 설정 안내는 일반 문장으로 표시합니다.
 
-### 2.4.0에서 이전 버전으로 돌아가기
+### 2.4.1에서 이전 버전으로 돌아가기
 
-npm 전역 설치본을 2.3.0으로 되돌리려면 설치할 때 사용한 Node 환경에서 실행하세요. 실행 중인 MCP 클라이언트는 업데이트 후 다시 연결합니다.
+npm 전역 설치본을 2.4.0으로 되돌리려면 설치할 때 사용한 Node 환경에서 실행하세요. 실행 중인 MCP 클라이언트는 업데이트 후 다시 연결합니다.
 
 ```sh
-npm install -g daiso@2.3.0
+npm install -g daiso@2.4.0
 command -v daiso
 daiso --version
 daiso health
 daiso setup status --json
 ```
 
-`--version`이 `2.3.0`인지 확인하세요. 다른 버전이 보이면 `npm prefix -g`와 `command -v daiso`가 같은 설치 경로를 가리키는지 확인합니다. MCP의 `initialize` 응답에서 `serverInfo.version`도 확인하세요. 설정 파일과 세션은 보존합니다. 2.3.0은 올리브영 조회 방식 파일을 사용하지 않습니다. 2.4.0으로 돌아갈 때는 `npm install -g daiso@2.4.0`으로 설치하고 `daiso setup oliveyoung`으로 조회 방식을 확인하세요.
+`--version`이 `2.4.0`인지 확인하세요. 다른 버전이 보이면 `npm prefix -g`와 `command -v daiso`가 같은 설치 경로를 가리키는지 확인합니다. MCP의 `initialize` 응답에서 `serverInfo.version`도 확인하세요. 설정 파일과 세션은 보존합니다. 2.4.0에서는 영화관 상세 요청이 한꺼번에 전송될 수 있으므로 연속 조회를 피하세요. 2.4.1로 다시 올릴 때는 `npm install -g daiso@2.4.1`을 실행하세요.
 
 저장소에서 직접 빌드해 사용한다면 별도 폴더에 보관한 이전 빌드로 MCP 실행 경로를 되돌리세요. 이 경우 전역 패키지를 바꿔도 MCP가 바라보는 빌드는 바뀌지 않습니다.
 

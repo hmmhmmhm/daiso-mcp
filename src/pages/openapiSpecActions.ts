@@ -2,7 +2,7 @@
  * OpenAI Actions용 축약 OpenAPI 스펙
  */
 import { ACTION_QUERY_PARAMETERS } from './openapiSpecActionParameters.js';
-import { OPENAPI_COMPONENTS } from './openapiSpecComponents.js';
+import { OPENAPI_COMPONENTS, UPSTREAM_ERROR_RESPONSES } from './openapiSpecComponents.js';
 
 export function generateOpenApiSpec(baseUrl: string): object {
   return {
@@ -41,6 +41,7 @@ export function generateOpenApiSpec(baseUrl: string): object {
                 },
               },
             },
+            ...UPSTREAM_ERROR_RESPONSES,
             '400': {
               description: '잘못된 요청',
               content: {

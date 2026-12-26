@@ -3,6 +3,8 @@ import { clearMegaboxTheaterInfoCache, withMegaboxTheaterInfoCache } from './the
  * 메가박스 위치 해석 및 근처 지점 조회 보조 모듈
  */
 
+import { ServiceError } from '../../core/errors.js';
+import { CINEMA_CONCURRENCY, mapCinemaRequests } from '../../utils/cinemaRequests.js';
 import { geocodeLocation, validKoreanCoordinates } from '../../utils/geocode.js';
 import { fetchMegaboxBookingList, fetchMegaboxTheaterInfo } from './client.js';
 
@@ -164,32 +166,57 @@ export async function fetchMegaboxNearbyTheaters(
   const timeout = params.timeout || DEFAULT_TIMEOUT_MS;
   const limit = Math.max(1, params.limit || 10);
   const resolved = await resolveMegaboxLocation(params, options);
-  const { theaters } = await fetchMegaboxBookingList({
+  const { theaters: candidates } = await fetchMegaboxBookingList({
     playDate: params.playDate,
     areaCode: resolved.areaCode,
     timeout,
   });
 
-  const infoResults = await Promise.allSettled(
-    theaters.map((theater) =>
-      withMegaboxTheaterInfoCache(
-        theater.theaterId,
-        () => fetchMegaboxTheaterInfo(theater.theaterId, timeout),
-        options.bypassCache,
-        timeout,
-      ),
-    ),
+  const theaters = Array.from(
+    new Map(candidates.map((theater) => [theater.theaterId, theater])).values(),
   );
+  const unavailable = new ServiceError(
+    'MEGABOX_THEATER_INFO_FAILED',
+    '메가박스 지점 정보를 확인하지 못했습니다.',
+    502,
+    true,
+  );
+  let failures = 0;
+  const infoResults = await mapCinemaRequests(
+    theaters,
+    timeout,
+    new ServiceError('MEGABOX_THEATER_TIMEOUT', '메가박스 지점 정보 조회 시간 초과', 504, true),
+    async (theater, remaining) => {
+      try {
+        const info = await withMegaboxTheaterInfoCache(
+          theater.theaterId,
+          () => fetchMegaboxTheaterInfo(theater.theaterId, remaining),
+          options.bypassCache,
+          timeout,
+        );
+        failures = 0;
+        return info;
+      } catch (error) {
+        if (error instanceof ServiceError) {
+          if (error.upstreamStatus !== 404) throw error;
+          // 일부 지점이 삭제된 경우에는 나머지 후보도 거리순으로 비교합니다.
+          failures = 0;
+          return null;
+        }
+        // 비표준 전송 오류가 동시 요청 수만큼 연속되면 같은 장애를 반복하지 않습니다.
+        if (++failures >= CINEMA_CONCURRENCY) throw unavailable;
+        return null;
+      }
+    },
+  );
+  if (theaters.length > 0 && infoResults.every((info) => info === null)) {
+    throw unavailable;
+  }
 
   const merged = theaters
     .map((theater, index) => {
-      const infoResult = infoResults[index];
-      if (infoResult.status !== 'fulfilled') {
-        return null;
-      }
-
-      const info = infoResult.value;
-      if (info.latitude === null || info.longitude === null) {
+      const info = infoResults[index];
+      if (!info || info.latitude === null || info.longitude === null) {
         return null;
       }
 

@@ -2,6 +2,8 @@
  * OpenAPI 경로 정의 (메가박스)
  */
 
+import { UPSTREAM_ERROR_RESPONSES } from './openapiSpecComponents.js';
+
 export const OPENAPI_PATHS_MEGABOX = {
       '/api/megabox/theaters': {
         get: {
@@ -61,6 +63,7 @@ export const OPENAPI_PATHS_MEGABOX = {
                 },
               },
             },
+            ...UPSTREAM_ERROR_RESPONSES,
             '500': {
               description: '메가박스 API 호출 실패',
               content: {
@@ -137,6 +140,7 @@ export const OPENAPI_PATHS_MEGABOX = {
                 },
               },
             },
+            ...UPSTREAM_ERROR_RESPONSES,
             '500': {
               description: '메가박스 API 호출 실패',
               content: {
@@ -220,6 +224,7 @@ export const OPENAPI_PATHS_MEGABOX = {
                 },
               },
             },
+            ...UPSTREAM_ERROR_RESPONSES,
             '500': {
               description: '메가박스 API 호출 실패',
               content: {

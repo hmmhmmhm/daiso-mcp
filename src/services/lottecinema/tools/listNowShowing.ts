@@ -26,8 +26,9 @@ interface ListNowShowingArgs {
 
 async function listNowShowing(
   args: ListNowShowingArgs,
-  googleMapsApiKey?: string,
-  geocodeOptions: GeocodeOptions = {},
+  googleMapsApiKey: string | undefined,
+  geocodeOptions: GeocodeOptions,
+  lookup: typeof fetchLotteCinemaNowShowing,
 ): Promise<McpToolResponse> {
   const {
     playDate = toYyyymmdd(),
@@ -67,7 +68,7 @@ async function listNowShowing(
     !targetTheaterId && (keyword || typeof latitude === 'number' || typeof longitude === 'number');
   const { theaters, movies, showtimes } = shouldReturnEmpty
     ? { theaters: [], movies: [], showtimes: [] }
-    : await fetchLotteCinemaNowShowing({
+    : await lookup({
         playDate,
         theaterId: targetTheaterId,
         movieId,
@@ -109,6 +110,7 @@ async function listNowShowing(
 export function createListNowShowingTool(
   googleMapsApiKey?: string,
   geocodeOptions: GeocodeOptions = {},
+  lookup = fetchLotteCinemaNowShowing,
 ): ToolRegistration {
   return {
     name: 'lottecinema_list_now_showing',
@@ -132,7 +134,7 @@ export function createListNowShowingTool(
     },
     handler: (async (args) => (
       validateCinemaOptions(args),
-      listNowShowing(args as ListNowShowingArgs, googleMapsApiKey, geocodeOptions)
+      listNowShowing(args as ListNowShowingArgs, googleMapsApiKey, geocodeOptions, lookup)
     )) as (args: unknown) => Promise<McpToolResponse>,
   };
 }

@@ -28,8 +28,9 @@ interface GetRemainingSeatsArgs {
 
 async function getRemainingSeats(
   args: GetRemainingSeatsArgs,
-  googleMapsApiKey?: string,
-  geocodeOptions: GeocodeOptions = {},
+  googleMapsApiKey: string | undefined,
+  geocodeOptions: GeocodeOptions,
+  lookup: typeof fetchLotteCinemaNowShowing,
 ): Promise<McpToolResponse> {
   const {
     playDate = toYyyymmdd(),
@@ -70,7 +71,7 @@ async function getRemainingSeats(
     !targetTheaterId && (keyword || typeof latitude === 'number' || typeof longitude === 'number');
   const { showtimes } = shouldReturnEmpty
     ? { showtimes: [] }
-    : await fetchLotteCinemaNowShowing({
+    : await lookup({
         playDate,
         theaterId: targetTheaterId,
         movieId,
@@ -118,6 +119,7 @@ async function getRemainingSeats(
 export function createGetRemainingSeatsTool(
   googleMapsApiKey?: string,
   geocodeOptions: GeocodeOptions = {},
+  lookup = fetchLotteCinemaNowShowing,
 ): ToolRegistration {
   return {
     name: 'lottecinema_get_remaining_seats',
@@ -145,7 +147,7 @@ export function createGetRemainingSeatsTool(
     },
     handler: (async (args) => (
       validateCinemaOptions(args),
-      getRemainingSeats(args as GetRemainingSeatsArgs, googleMapsApiKey, geocodeOptions)
+      getRemainingSeats(args as GetRemainingSeatsArgs, googleMapsApiKey, geocodeOptions, lookup)
     )) as (args: unknown) => Promise<McpToolResponse>,
   };
 }

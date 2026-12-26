@@ -175,14 +175,14 @@ describe('fetchMegaboxNearbyTheaters', () => {
     expect(result.count).toBe(1);
   });
 
-  it('가까운 지점이 없으면 null을 반환한다', async () => {
+  it('지점이 없으면 null을 반환한다', async () => {
     mockFetch.mockResolvedValueOnce(
       new Response(
         JSON.stringify({
-          areaBrchList: [{ brchNo: '4431', brchNm: '안산중앙' }],
+          areaBrchList: [],
         }),
       ),
-    ).mockRejectedValueOnce(new Error('detail failed'));
+    );
 
     const result = await resolveMegaboxNearestTheater(
       {

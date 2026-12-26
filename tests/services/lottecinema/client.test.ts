@@ -187,12 +187,16 @@ describe('fetchLotteCinemaTicketingPage', () => {
       new Response(
         JSON.stringify({
           IsOK: false,
-          ResultMessage: 'FAIL',
+          ResultMessage: '표시하면 안 되는 원본 정보',
         }),
       ),
     );
 
-    await expect(fetchLotteCinemaTicketingPage()).rejects.toThrow('롯데시네마 API 응답 실패: FAIL');
+    await expect(fetchLotteCinemaTicketingPage()).rejects.toMatchObject({
+      code: 'LOTTECINEMA_REQUEST_FAILED',
+      message: '롯데시네마에서 조회 요청을 처리하지 못했습니다.',
+      retryable: false,
+    });
   });
 });
 

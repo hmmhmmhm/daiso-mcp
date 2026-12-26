@@ -37,6 +37,24 @@ function createMockContext(query: Record<string, string> = {}) {
   } as unknown as Parameters<typeof handleMegaboxFindNearbyTheaters>[0];
 }
 
+it.each([handleMegaboxFindNearbyTheaters, handleMegaboxListNowShowing, handleMegaboxGetRemainingSeats])(
+  '메가박스 조회의 접근 거절은 원본 상태와 재시도 여부를 보존한다 (%s)',
+  async (handler) => {
+    const ctx = createMockContext({ lat: '37.5', lng: '127.0' });
+    mockFetch.mockResolvedValueOnce(new Response('원본 오류 세부 정보', { status: 403 }));
+    await handler(ctx);
+    expect(ctx.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success: false,
+        error: { code: 'MEGABOX_ACCESS_DENIED', message: '메가박스에서 조회를 거절했습니다.' },
+        diagnostics: expect.objectContaining({ upstreamStatus: 403, retryable: false }),
+      }),
+      502,
+    );
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  },
+);
+
 describe('handleMegaboxFindNearbyTheaters', () => {
   it('메가박스 주변 지점을 반환한다', async () => {
     mockFetch

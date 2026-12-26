@@ -5,6 +5,7 @@ import type { GeocodeOptions } from '../../utils/geocode.js';
 
 import type { ServiceProvider } from '../../core/interfaces.js';
 import type { ServiceMetadata, ToolRegistration } from '../../core/types.js';
+import { createScheduleLookup } from './client.js';
 import { createFindNearbyTheatersTool } from './tools/findNearbyTheaters.js';
 import { createGetRemainingSeatsTool } from './tools/getRemainingSeats.js';
 import { createListNowShowingTool } from './tools/listNowShowing.js';
@@ -22,10 +23,11 @@ class LotteCinemaService implements ServiceProvider {
   readonly metadata = LOTTECINEMA_METADATA;
 
   getTools(): ToolRegistration[] {
+    const lookup = createScheduleLookup();
     return [
       createFindNearbyTheatersTool(this.options.googleMapsApiKey, this.options),
-      createListNowShowingTool(this.options.googleMapsApiKey, this.options),
-      createGetRemainingSeatsTool(this.options.googleMapsApiKey, this.options),
+      createListNowShowingTool(this.options.googleMapsApiKey, this.options, lookup),
+      createGetRemainingSeatsTool(this.options.googleMapsApiKey, this.options, lookup),
     ];
   }
 }

@@ -108,6 +108,25 @@ describe('OpenAPI 페이지', () => {
     ).toBe(true);
   });
 
+  it('영화관 6개 경로와 공통 액션은 원본 거절, 한도, 장애, 시간 초과를 명시한다', () => {
+    type Spec = { paths: Record<string, { get: { responses: Record<string, unknown> } }> };
+    const actions = generateOpenApiSpec('https://example.com') as Spec;
+    const full = generateFullOpenApiSpec('https://example.com') as Spec;
+    const paths = [actions.paths['/api/actions/query']];
+    for (const service of ['megabox', 'lottecinema']) {
+      for (const route of ['theaters', 'movies', 'seats']) {
+        paths.push(full.paths[`/api/${service}/${route}`]);
+      }
+    }
+    for (const path of paths) {
+      for (const status of ['429', '502', '503', '504']) {
+        expect(path.get.responses[status]).toMatchObject({
+          content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } },
+        });
+      }
+    }
+  });
+
   it('전체 OpenAPI 스펙 객체를 생성한다', () => {
     const spec = generateFullOpenApiSpec('https://example.com') as {
       openapi: string;

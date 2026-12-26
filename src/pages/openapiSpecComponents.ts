@@ -11,6 +11,18 @@ import { OPENAPI_LOTTECINEMA_COMPONENT_SCHEMAS } from './openapiSpecComponentsLo
 import { OPENAPI_MEGABOX_COMPONENT_SCHEMAS } from './openapiSpecComponentsMegabox.js';
 import { OPENAPI_SEVENELEVEN_COMPONENT_SCHEMAS } from './openapiSpecComponentsSeveneleven.js';
 
+const errorContent = {
+  'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } },
+};
+
+/** 원본 진단을 제공하는 경로에서만 공통 오류를 표시합니다. */
+export const UPSTREAM_ERROR_RESPONSES = {
+  '429': { description: '요청 한도 초과', content: errorContent },
+  '502': { description: '원본 접근 거절 또는 응답 확인 실패', content: errorContent },
+  '503': { description: '원본 서비스 일시 장애', content: errorContent },
+  '504': { description: '원본 조회 시간 초과', content: errorContent },
+};
+
 export const OPENAPI_COMPONENTS = {
   schemas: {
     ...OPENAPI_DAISO_OLIVEYOUNG_COMPONENT_SCHEMAS,
@@ -25,6 +37,15 @@ export const OPENAPI_COMPONENTS = {
           type: 'object',
           properties: {
             success: { type: 'boolean', example: false },
+            diagnostics: {
+              type: 'object',
+              description: '확인된 원본 상태와 재시도 가능 여부가 있을 때 제공합니다.',
+              properties: {
+                upstreamStatus: { type: 'integer', example: 403 },
+                retryable: { type: 'boolean', example: false },
+                hint: { type: 'string' },
+              },
+            },
             error: {
               type: 'object',
               properties: {

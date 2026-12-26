@@ -2,6 +2,8 @@
  * 메가박스 API 클라이언트
  */
 
+import { ServiceError } from '../../core/errors.js';
+import { checkCinemaAccess, readCinemaJson } from '../../utils/cinemaRequests.js';
 import { MEGABOX_API } from './api.js';
 import type {
   MegaboxBookingListResponse,
@@ -77,10 +79,11 @@ export async function fetchMegaboxBookingList(
     });
 
     if (!response.ok) {
+      checkCinemaAccess('MEGABOX', response.status);
       throw new Error(`메가박스 상영 목록 조회 실패: ${response.status}`);
     }
 
-    const body = (await response.json()) as MegaboxBookingListResponse;
+    const body = await readCinemaJson<MegaboxBookingListResponse>('MEGABOX', response);
 
     const theaters = (body.areaBrchList || [])
       .filter((item) => item.brchNo && item.brchNm)
@@ -119,8 +122,14 @@ export async function fetchMegaboxBookingList(
     };
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
-      throw new Error('메가박스 상영 목록 조회 시간 초과');
+      throw new ServiceError(
+        'MEGABOX_BOOKING_TIMEOUT',
+        '메가박스 상영 목록 조회 시간 초과',
+        504,
+        true,
+      );
     }
+    if (error instanceof TypeError) checkCinemaAccess('MEGABOX');
     throw error;
   } finally {
     clearTimeout(timeoutId);
@@ -182,7 +191,14 @@ export async function fetchMegaboxTheaterInfo(
     });
 
     if (!response.ok) {
-      throw new Error(`메가박스 지점 정보 조회 실패: ${response.status}`);
+      checkCinemaAccess('MEGABOX', response.status);
+      throw new ServiceError(
+        'MEGABOX_THEATER_INFO_FAILED',
+        `메가박스 지점 정보 조회 실패: ${response.status}`,
+        502,
+        response.status >= 500,
+        response.status,
+      );
     }
 
     const html = await response.text();
@@ -197,8 +213,14 @@ export async function fetchMegaboxTheaterInfo(
     };
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
-      throw new Error('메가박스 지점 정보 조회 시간 초과');
+      throw new ServiceError(
+        'MEGABOX_THEATER_TIMEOUT',
+        '메가박스 지점 정보 조회 시간 초과',
+        504,
+        true,
+      );
     }
+    if (error instanceof TypeError) checkCinemaAccess('MEGABOX');
     throw error;
   } finally {
     clearTimeout(timeoutId);

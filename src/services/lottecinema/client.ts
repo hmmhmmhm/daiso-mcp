@@ -3,6 +3,11 @@ import { ServiceError } from '../../core/errors.js';
  * 롯데시네마 API 클라이언트
  */
 
+import {
+  checkCinemaAccess,
+  mapCinemaRequests,
+  readCinemaJson,
+} from '../../utils/cinemaRequests.js';
 import { formatTime, toNumber, toSeatCount, toYyyymmdd } from '../../utils/format.js';
 import { createTimeoutController } from '../../utils/http.js';
 import { LOTTECINEMA_API } from './api.js';
@@ -79,31 +84,28 @@ async function requestLotteCinema<T>(
     });
 
     if (!response.ok) {
+      checkCinemaAccess('LOTTECINEMA', response.status);
       throw new Error(`롯데시네마 API 호출 실패: ${response.status}`);
     }
 
-    const parsed = (await response.json().catch((error: unknown) => {
-      if (error instanceof SyntaxError) {
-        throw new ServiceError(
-          'LOTTECINEMA_INVALID_RESPONSE',
-          '롯데시네마 원본 응답을 읽을 수 없습니다. 잠시 후 다시 조회해주세요.',
-          502,
-          true,
-          response.status,
-        );
-      }
-      throw error;
-    })) as { IsOK?: boolean; ResultMessage?: string } & T;
+    const parsed = await readCinemaJson<T & { IsOK?: boolean }>('LOTTECINEMA', response);
     if (parsed.IsOK === false) {
-      throw new Error(`롯데시네마 API 응답 실패: ${parsed.ResultMessage || 'UNKNOWN'}`);
+      throw new ServiceError(
+        'LOTTECINEMA_REQUEST_FAILED',
+        '롯데시네마에서 조회 요청을 처리하지 못했습니다.',
+        502,
+        false,
+        response.status,
+      );
     }
 
     return parsed;
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
-      throw new Error('롯데시네마 API 호출 시간 초과');
+      throw new ServiceError('LOTTECINEMA_TIMEOUT', '롯데시네마 API 호출 시간 초과', 504, true);
     }
 
+    if (error instanceof TypeError) checkCinemaAccess('LOTTECINEMA');
     throw error;
   } finally {
     clearTimeout(timeoutId);
@@ -154,7 +156,7 @@ export async function fetchLotteCinemaTicketingPage(
     ).values(),
   );
 
-  const movies = (response.Movies?.Movies?.Items || [])
+  const candidates = (response.Movies?.Movies?.Items || [])
     .filter((item) => item.RepresentationMovieCode && item.MovieNameKR)
     .map((item) => ({
       movieId: String(item.RepresentationMovieCode),
@@ -165,6 +167,7 @@ export async function fetchLotteCinemaTicketingPage(
       releaseDate: item.ReleaseDate || undefined,
     }));
 
+  const movies = Array.from(new Map(candidates.map((movie) => [movie.movieId, movie])).values());
   return { theaters, movies };
 }
 
@@ -248,8 +251,11 @@ export async function fetchLotteCinemaNowShowing(params: CommonFetchParams): Pro
   }
 
   const targets = theaters.flatMap((theater) => movies.map((movie) => ({ theater, movie })));
-  const results = await Promise.all(
-    targets.map(({ theater, movie }) => fetchPlaySequenceByPair(playDate, theater, movie, timeout)),
+  const results = await mapCinemaRequests(
+    targets,
+    timeout,
+    new ServiceError('LOTTECINEMA_TIMEOUT', '롯데시네마 API 호출 시간 초과', 504, true),
+    ({ theater, movie }, remaining) => fetchPlaySequenceByPair(playDate, theater, movie, remaining),
   );
 
   const uniqueShowtimes = Array.from(
@@ -266,6 +272,25 @@ export async function fetchLotteCinemaNowShowing(params: CommonFetchParams): Pro
       params.movieId ? movie.movieId === params.movieId : movieIds.has(movie.movieId),
     ),
     showtimes: uniqueShowtimes,
+  };
+}
+
+/**
+ * 같은 서버의 영화 목록과 좌석 도구가 진행 중인 조회만 공유합니다.
+ * 응답 완료 후에는 좌석 수와 오류 모두 보관하지 않습니다.
+ */
+export function createScheduleLookup(): typeof fetchLotteCinemaNowShowing {
+  const pending = new Map<string, ReturnType<typeof fetchLotteCinemaNowShowing>>();
+  return (params) => {
+    const { playDate = toYyyymmdd(), theaterId, movieId, timeout = 15000 } = params;
+    const key = JSON.stringify([playDate, theaterId, movieId, timeout]);
+    const existing = pending.get(key);
+    if (existing) return existing;
+    const request = fetchLotteCinemaNowShowing({ playDate, theaterId, movieId, timeout });
+    if (pending.size >= 64) return request;
+    const shared = request.finally(() => pending.delete(key));
+    pending.set(key, shared);
+    return shared;
   };
 }
 
