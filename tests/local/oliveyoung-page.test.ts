@@ -11,7 +11,7 @@ function mockPage(document: object = {}, fetch = vi.fn()) {
   const scrollTo = vi.fn();
   const context = createContext({
     document: { readyState: 'complete', body: { innerText: '매장 찾기' }, ...document },
-    window: { scrollTo },
+    window: { scrollTo, innerHeight: 500, scrollY: 1500 },
     fetch,
     AbortSignal,
     atob,
@@ -152,6 +152,38 @@ it('오특 DOM을 스크롤하고 이미 본 10개를 제외한 다음 카드를
   expect(data.todayDeals.length).toBeGreaterThan(10);
   expect(data.truncated).toBe(false);
   expect(scrollTo).toHaveBeenCalledTimes(1);
+});
+
+it('오특 목록이 바닥에서 멈추면 한 번 위로 이동한 뒤 새 카드만 읽는다', async () => {
+  const list = { children: cards('list-1') };
+  expect(list.children).toHaveLength(10);
+  const { page, scrollTo } = mockPage({
+    body: { scrollHeight: 2000 },
+    querySelector: () => list,
+  });
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  scrollTo.mockImplementation((_, y) => {
+    clock.mockReturnValue(now + 1500);
+    if (y === 1000) list.children.push(...cards('list-3'));
+  });
+  const result = await read(page, API.TODAY_DEALS_LIST_PATH, { date: '20261226', pageIdx: 2 });
+  expect(result.data?.html).toBe(cards('list-3').map((item) => item.outerHTML).join(''));
+  expect(scrollTo.mock.calls).toEqual([[0, 2000], [0, 1000]]);
+});
+
+it('오특 다음 카드가 끝내 나오지 않으면 위치를 한 번만 조정한 뒤 중단한다', async () => {
+  const list = { children: cards('list-1') };
+  const { page, scrollTo } = mockPage({
+    body: { scrollHeight: 2000 },
+    querySelector: () => list,
+  });
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  scrollTo.mockImplementation(() => clock.mockReturnValue(now + scrollTo.mock.calls.length * 1300));
+  const result = await read(page, API.TODAY_DEALS_LIST_PATH, { date: '20261226', pageIdx: 2 });
+  expect(result.data).toEqual({ html: '', truncated: true });
+  expect(scrollTo.mock.calls).toEqual([[0, 2000], [0, 1000], [0, 2000]]);
 });
 
 it('추가 로드가 멈추면 목록을 다 읽었다고 표시하지 않는다', async () => {

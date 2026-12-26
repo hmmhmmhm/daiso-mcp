@@ -40,11 +40,16 @@ const brandCards = `(() => {
   return '<div class="today_specials_inner">' + brand.outerHTML + '</div>' + preview;
 })()`;
 
-function cards(start: number) {
+function cards(start: number, reposition = false) {
   return `(() => {
     const list = document.querySelector("#todaySpecial-container");
     if (!list || list.children.length <= ${start}) {
-      if (list && ${start} > 0) window.scrollTo(0, document.body.scrollHeight);
+      if (list && ${start} > 0) {
+        const bottom = document.body.scrollHeight;
+        const atEnd = window.scrollY + window.innerHeight >= bottom - 1;
+        const y = ${reposition} && atEnd ? Math.max(0, window.scrollY - window.innerHeight) : bottom;
+        window.scrollTo(0, y);
+      }
       return "waiting";
     }
     return Array.from(list.children).slice(${start}, ${start + 10}).map(item => item.outerHTML).join("");
@@ -94,13 +99,18 @@ export async function readOliveyoungPage(
   signal?: AbortSignal,
 ): Promise<OliveyoungApiResponse> {
   const left = () => remaining(deadline, signal);
-  async function read(expression: string, canStop = false) {
-    const limit = Date.now() + 3500;
+  async function read(expression: string, reposition?: string) {
+    const started = Date.now();
+    let adjusted = false;
     while (true) {
-      const result = await page.evaluate(expression, left());
+      // 바로 앞 스크롤이 처리되기 전에 맨 아래에 닿으면 같은 위치로의 이동은 무시됩니다.
+      // 목록이 멈출 때만 한 화면 위로 한 번 이동하고, 다음 확인 때 다시 아래로 내립니다.
+      const adjust = reposition && !adjusted && Date.now() - started >= 1300;
+      const result = await page.evaluate(adjust ? reposition : expression, left());
       left();
       if (result !== 'waiting') return result;
-      if (canStop && Date.now() >= limit) return null;
+      if (reposition && Date.now() - started >= 3500) return null;
+      if (adjust) adjusted = true;
       await delay(Math.min(200, left()));
     }
   }
@@ -112,7 +122,7 @@ export async function readOliveyoungPage(
     if (path === API.TODAY_DEALS_PAGE_PATH)
       return toOliveyoungHtmlResponse(path, await read(brandCards));
     const start = (Number(body.pageIdx) - 1) * 10;
-    const html = await read(cards(start), start > 0);
+    const html = await read(cards(start), start > 0 ? cards(start, true) : undefined);
     // 새 카드가 표시되지 않으면 끝을 단정하지 않습니다.
     if (html === null) return { status: 'SUCCESS', data: { html: '', truncated: true } };
     return toOliveyoungHtmlResponse(path, html);
