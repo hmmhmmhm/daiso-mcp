@@ -226,3 +226,40 @@ describe('resolveCgvNearestTheater', () => {
     expect(result.theater?.theaterCode).toBe('0211');
   });
 });
+
+describe('서울시 공개 좌표로 CGV 거리 계산', () => {
+  const target = { latitude: 37.4979, longitude: 127.0276, playDate: '20261226' };
+  function listing() {
+    mockFetch.mockResolvedValueOnce(Response.json({
+      data: [
+        { regnGrpCd: '01', siteList: [
+          { siteNo: '0040', siteNm: '압구정' },
+          { siteNo: '0056', siteNm: '강남' },
+          { siteNo: '0013', siteNm: '용산아이파크몰' },
+          { siteNo: '0107', siteNm: '다른 이름' },
+          { siteNo: 'constructor', siteNm: '알 수 없음' },
+        ] },
+        { regnGrpCd: '02', siteList: [{ siteNo: '0056', siteNm: '강남' }] },
+      ],
+    }));
+  }
+
+  it('카카오 키가 없으면 영업 지점 코드, 이름, 서울 지역과 반경을 모두 대조한다', async () => {
+    listing();
+    const result = await fetchCgvNearbyTheaters(target, { kakaoRestApiKey: '' });
+    expect(result.theaters.map(t => t.theaterCode)).toEqual(['0056', '0040']);
+    expect(result.theaters[0]).toMatchObject({
+      address: '서울특별시 강남구 강남대로 438',
+      distanceKm: 0.45,
+      coordinateSource: expect.stringContaining('OA-16053'),
+    });
+    expect(result.geocodeUsed).toBe(false);
+    expect(mockFetch).toHaveBeenCalledOnce();
+  });
+
+  it('선택한 지역에 일치하는 지점이 없으면 다른 지역의 결과를 대입하지 않는다', async () => {
+    listing();
+    await expect(fetchCgvNearbyTheaters({ ...target, regionCode: '02' }, { kakaoRestApiKey: '' }))
+      .rejects.toThrow('daiso setup kakao');
+  });
+});

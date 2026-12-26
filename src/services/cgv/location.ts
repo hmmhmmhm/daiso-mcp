@@ -9,6 +9,7 @@ import {
   searchKakaoPlaces,
   validKoreanCoordinates,
 } from '../../utils/geocode.js';
+import { seoulCoordinates } from './seoul.js';
 import { fetchCgvTheaters } from './client.js';
 import type { CgvTheater } from './types.js';
 
@@ -42,6 +43,7 @@ export interface CgvResolvedTheater extends CgvTheater {
   longitude: number | null;
   distanceKm: number | null;
   address: string | null;
+  coordinateSource?: string;
 }
 
 export interface CgvNearbyTheaterResult extends CgvResolvedLocation {
@@ -190,40 +192,50 @@ export async function fetchCgvNearbyTheaters(
   let resolvedCandidates: CgvResolvedTheater[];
   if (location.latitude !== null && location.longitude !== null) {
     if (theaters.length > 0 && !kakaoKey?.trim()) {
-      throw new Error(
-        'CGV 주변 검색에 KAKAO_REST_API_KEY가 필요합니다. daiso setup kakao로 설정하거나 좌표 없이 지점명을 입력하세요.',
-      );
+      // 상영관의 현재 지역, 코드, 이름까지 일치한 지점 중 직선거리 5km 이내만 사용합니다.
+      const { latitude, longitude } = location;
+      resolvedCandidates = theaters.flatMap((item) => {
+        const position = seoulCoordinates(item);
+        if (!position) return [];
+        const distance = calculateDistanceKm(latitude, longitude, position.latitude, position.longitude);
+        return distance > 5 ? [] : [{ ...item, ...position, distanceKm: Number(distance.toFixed(2)) }];
+      });
+      if (!resolvedCandidates.length)
+        throw new Error(
+          'CGV 주변 검색에 KAKAO_REST_API_KEY가 필요합니다. 서울시 자료에서 5km 이내 지점을 확인하지 못했습니다. daiso setup kakao로 설정하거나 좌표 없이 지점명을 입력하세요.',
+        );
+    } else {
+      // 주변 장소를 공식 CGV 목록에 연결하여 전국 앞부분만 검색하는 오류를 막습니다.
+      const places = await searchKakaoPlaces('CGV', geocodeOptions, {
+        latitude: location.latitude,
+        longitude: location.longitude,
+      });
+      resolvedCandidates = places.flatMap((place) => {
+        const cleanName = normalizeText((place.place_name || '').replace(/^CGV\s*/iu, ''));
+        const theater = theaters.find(
+          (item) => normalizeText(item.theaterName.replace(/^CGV\s*/iu, '')) === cleanName,
+        );
+        const latitude = Number(place.y);
+        const longitude = Number(place.x);
+        if (!theater || !validKoreanCoordinates(latitude, longitude)) return [];
+        return [
+          {
+            ...theater,
+            latitude,
+            longitude,
+            address: place.road_address_name || place.address_name || null,
+            distanceKm: Number(
+              calculateDistanceKm(
+                location.latitude as number,
+                location.longitude as number,
+                latitude,
+                longitude,
+              ).toFixed(2),
+            ),
+          },
+        ];
+      });
     }
-    // 주변 장소를 공식 CGV 목록에 연결하여 전국 앞부분만 검색하는 오류를 막습니다.
-    const places = await searchKakaoPlaces('CGV', geocodeOptions, {
-      latitude: location.latitude,
-      longitude: location.longitude,
-    });
-    resolvedCandidates = places.flatMap((place) => {
-      const cleanName = normalizeText((place.place_name || '').replace(/^CGV\s*/iu, ''));
-      const theater = theaters.find(
-        (item) => normalizeText(item.theaterName.replace(/^CGV\s*/iu, '')) === cleanName,
-      );
-      const latitude = Number(place.y);
-      const longitude = Number(place.x);
-      if (!theater || !validKoreanCoordinates(latitude, longitude)) return [];
-      return [
-        {
-          ...theater,
-          latitude,
-          longitude,
-          address: place.road_address_name || place.address_name || null,
-          distanceKm: Number(
-            calculateDistanceKm(
-              location.latitude as number,
-              location.longitude as number,
-              latitude,
-              longitude,
-            ).toFixed(2),
-          ),
-        },
-      ];
-    });
   } else {
     resolvedCandidates = [];
   }
