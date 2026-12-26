@@ -30,6 +30,8 @@ daiso setup status --json
 
 확인 실패 시 기존 파일은 유지합니다. 설정을 되돌리려면 해당 파일만 비공개 위치로 옮기고 이전 설정을 복원하세요. GS 세션 원본과 Zyte 키, 다른 서비스 설정을 삭제하지 마세요. 이 빌드에서 Zyte 파일을 변경하면 다음 다이소 상품 검색부터 반영됩니다. 환경변수나 다른 서비스 설정을 변경하면 MCP를 재시작하세요.
 
+GS25 재고를 요청하면 먼저 로컬 인증을 확인합니다. `GS25_LOCAL_AUTH_REQUIRED`이면 상품명이나 위치를 전송하지 않은 상태입니다. `daiso setup gs25`로 세션을 지정하세요. `GS25_LOCAL_AUTH_INVALID`이면 세션 파일과 환경변수를 중복 지정했는지, 파일과 API 키의 형식이 맞는지 확인하세요. `GS25_LOCAL_SESSION_EXPIRED`이면 본인 계정으로 다시 로그인해 세션을 갱신해야 합니다. 상품 검색과 일반 매장 검색은 별도로 확인할 수 있습니다.
+
 ### 설정을 바꾸기 전에
 
 `daiso setup status --json`의 `providers`는 서비스별 설정 출처만 반환합니다. `upstreamChecked`는 `false`입니다. 출력에 키, 세션 내용, 파일 경로는 없습니다.
@@ -97,6 +99,8 @@ Safari가 실행 중이어야 하며 실행 프로그램의 macOS 자동화 권�
 앱의 매장명 검색이 403을 반환하면 로컬 CLI와 MCP는 [공식 점포찾기](https://www.7-eleven.co.kr/)에서 같은 키워드를 확인합니다. 처음부터 웹에서 확인하려면 `DAISO_SEVEN_STORE_SOURCE=website daiso seveneleven-stores 강남 --limit 2 --json`을 실행하세요. 이 경로로 찾은 점포에는 앱 재고 조회용 코드가 없습니다. 상품과 매장이 모두 검색돼도 `stockAvailable=false`이거나 수량이 -1이면 재고는 미확인입니다. 인기 검색어의 원본 목록이 비어 있으면 다른 상품명을 대신 채우지 않습니다.
 
 ### 이마트24 수량을 읽는 방법
+
+인증이나 접근이 거절되거나 한도가 초과되면 요청을 자동 반복하지 않습니다. 매장 상세 요청이 거절되면 이미 진행 중인 요청만 마치고 나머지는 건너뜁니다. 확인한 수량은 유지됩니다. 403이 표시되면 재고를 확인할 수 없는 상태이니 매장에 직접 확인하세요.
 
 상품명을 입력하면 이름이 일치하는 후보를 우선 선택합니다. `selectionReason`이 `first_candidate`이면 선택된 상품의 이름과 PLU 코드를 먼저 확인하세요. 코드가 확실하면 `daiso emart24-inventory 8800244010504 --bizNoArr 28339,05015 --json`처럼 앞자리 0을 보존해 점포 코드를 지정할 수 있습니다. MCP에서는 `check_inventory`의 `service`를 `emart24`로 지정하고 `pluCd`와 `bizNoArr`를 문자열로 전달합니다.
 
