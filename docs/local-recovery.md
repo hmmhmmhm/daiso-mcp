@@ -18,8 +18,8 @@ daiso setup status --json
 |---|---|---|
 | 한국 다이소 상품 검색 | `daiso setup` | 선택 사항입니다. 저장된 Zyte 키를 확인할 때 상품 요청 비용이 발생할 수 있습니다. |
 | 좌표를 주소에서 찾거나 CGV 주변 검색 범위를 넓힐 때 | `daiso setup kakao` | 카카오 REST API 키로 강남역 장소 검색을 확인합니다. |
-| 주변 장소 | `daiso setup naver` | 네이버 지역 검색용 ID와 Secret을 차례대로 입력하면 강남역 카페를 검색합니다. |
-| 최저가·주변 주유소·주유소 상세 | `daiso setup opinet` | 오피넷 키로 전국 평균 유가 API가 동작하는지 확인합니다. |
+| 네이버 장소 | `daiso setup naver` | 네이버 지역 검색용 ID와 Secret을 차례대로 입력하면 강남역 카페를 검색합니다. |
+| 오피넷 일반 API | `daiso setup opinet` | 오피넷 키로 전국 평균 유가 API가 동작하는지 확인합니다. |
 | GS25 재고 | `daiso setup gs25` | [정상 로그인](gs25-auth-login-guide.md)으로 만든 비공개 세션 JSON의 절대 경로를 입력합니다. 파일 권한·형식·만료를 검사하고 경로만 저장합니다. 실제 접근 권한은 재고 조회로 확인합니다. |
 
 - [네이버 개발자센터의 지역 검색 안내](https://developers.naver.com/docs/serviceapi/search/local/local.md)에서 검색 API를 사용할 앱과 Client ID, Client Secret을 확인하세요.
@@ -57,7 +57,7 @@ Zyte 설정 시 상품 검색 외에 상품 정보 확인을 포함하는 가격
 | 상황 | 재현 명령 | 복구 및 판정 기준 |
 |---|---|---|
 | 올리브영 직접 요청 실패 | `daiso oliveyoung-products 선크림 --size 1 --json` | 403이면 재시도를 멈추고 공식 앱에서 확인합니다. 상품, 매장, 재고, 오특은 각각 검사합니다. |
-| 세븐일레븐 상품만 성공 | `daiso seveneleven-stores 강남 --limit 1 --json` | `storeSource`가 `official_website`라면 점포명과 주소만 확인됩니다. 재고와 픽업 가능 여부는 공식 앱을 확인하세요. 인기 검색어가 비어 있으면 `available`과 `reason`을 확인합니다. |
+| 세븐일레븐 상품만 성공 | `daiso seveneleven-stores 강남 --limit 1 --json` | `storeSource`가 `official_website`라면 점포명·주소·좌표와 웹의 서비스 표시를 확인할 수 있습니다. 재고와 픽업 가능 여부는 공식 앱을 확인하세요. 인기 검색어가 비어 있으면 `available`과 `reason`을 확인합니다. |
 | CU 좌표 연결 시간 초과 | `daiso cu-stores --lat 37.4979 --lng 127.0276 --limit 2 --json` | `partial`이 true이면 확인한 일부 매장만 표시합니다. 매장명은 `daiso cu-stores 강남 --limit 2 --json`으로 검색하세요. |
 | 이마트24 매장 응답 누락 | `daiso emart24-inventory 커피 --storeKeyword 강남 --storeLimit 10 --json` | 상품 PLU와 점포 번호가 맞는지 확인하고 수량 0, null, 응답 누락을 구별합니다. |
 | GS25 인증 오류 | `daiso gs25-inventory 콜라 --lat 37.4979 --lng 127.0276 --storeLimit 1 --json` | 세션 만료 시 정상 로그인으로 갱신합니다. 선택한 상품 코드와 점포별 수량을 확인합니다. 기존 운영 중계 세션을 자동으로 가져오지 않습니다. |
@@ -75,6 +75,27 @@ MCP에서는 상품과 매장, 재고를 각각 `search_products`, `find_stores`
 - 같은 로컬 MCP 연결에서 롯데시네마 영화와 좌석을 함께 조회하면 날짜, 지점 코드, 영화 코드, 제한 시간이 같을 때 진행 중인 회차 조회를 공유합니다. 완료 뒤에 요청하면 좌석을 다시 확인합니다. 별도 CLI 실행끼리는 공유하지 않습니다.
 - 접근 거절, 연결 실패 또는 요청 한도 초과가 확인되면 대기 중인 상세 요청을 중단합니다. 메가박스 지점 정보 요청이 모두 실패하면 오류를 표시합니다. `diagnostics.upstreamStatus`와 `diagnostics.retryable`을 확인하세요. 오류가 발생하면 극장이나 잔여 좌석이 없다고 판단할 수 없습니다.
 
+### 공개 자료로 조회하기
+
+기본 네이버 검색과 오피넷 일반 API를 이용하려면 위의 인증 설정이 필요합니다. 아래의 출처를 직접 선택하면 해당 서비스 키 없이 공개 자료를 조회합니다. `daiso setup status`는 설정 상태와 명령 예시만 보여줍니다. 설치본에서 옵션을 찾을 수 없으면 `daiso places --help`와 `daiso opinet-lowest --help`를 확인하세요.
+
+| 목적 | CLI | 로컬 MCP |
+|---|---|---|
+| 서울 음식점 | `daiso places 강남역 --category cafe --source seoul` | `find_places`에서 `service=places`, `location=강남역`, `category=cafe`, `source=seoul` |
+| 시도별 최저가 | `daiso opinet-lowest --region 서울 --count 5` | `get_fuel_info`에서 `operation=lowest`, `region=서울`, `count=5` |
+| 주변 주유소 | `daiso opinet-around --region 서울 --lat 37.4979 --lng 127.0276` | `get_fuel_info`에서 `operation=around`, `region=서울`, `latitude=37.4979`, `longitude=127.0276` |
+| 주유소 상세 | `daiso opinet-station A0009912 --region 서울` | `get_fuel_info`에서 `operation=detail`, `region=서울`, `stationId=A0009912` |
+| CU 매장 | `daiso cu-stores 강남역 --source website` | `find_stores`에서 `service=cu`, `keyword=강남역`, `source=website` |
+| 세븐일레븐 매장 | `daiso seveneleven-stores 강남 --source website` | `find_stores`에서 `service=seveneleven`, `keyword=강남`, `source=website` |
+
+**서울시 음식점**은 [휴게음식점](https://data.seoul.go.kr/dataList/OA-16095/S/1/datasetView.do)과 [일반음식점](https://data.seoul.go.kr/dataList/OA-16094/S/1/datasetView.do) 인허가 자료를 사용합니다. 입력한 동·구는 지번 주소에서, 도로명은 도로명 주소에서, 역명 등은 상호에서 찾습니다. 예를 들어 강남역은 상호에 강남역이 들어간 곳을 찾습니다. 서울시에 검색어를 보내며 위치와 추가 키워드를 함께 넣으면 위치만 보내고 추가 키워드는 로컬에서 대조합니다. 리뷰 정렬은 지원하지 않습니다.
+
+영업 신고가 유지된 업소가 현재 영업 중이라고 단정할 수 없습니다. `partial=true`이면 자료별 첫 1,000행까지만 검토했으며 `totalCount`는 그 안에서 이름과 주소를 대조한 결과입니다. 화면에는 최대 5곳을 표시합니다. 좌표는 서울시 중부원점 자료를 WGS84로 변환하며 확인되지 않으면 `null`로 남깁니다.
+
+**오피넷 지역별 공시**는 [오피넷 지역별 검색](https://www.opinet.co.kr/searRgSelect.do)에서 지정한 시도의 주유소나 LPG 충전소 자료를 읽습니다. 서울·경기처럼 시도명 하나를 입력하고, 주유소 ID는 조회한 시도의 목록에서 선택하세요. `areaCode`와 `region`은 함께 사용할 수 없습니다. `--fuelCode K015`는 자동차용 LPG입니다. 상세 검색은 주유소 공시에 해당 ID가 없을 때 LPG 공시까지 확인합니다.
+
+주변 검색은 위치명 대신 위도·경도 또는 KATEC 좌표를 사용합니다. 오피넷에 시도를 보내고 거리는 로컬에서 계산합니다. 시도 경계를 넘어선 지점은 반경 안에 있어도 빠집니다. 시도별 자료가 크면 시간이 걸릴 수 있습니다. `tradeDate`와 `tradeTime`이 각 유종의 마지막 보고 시점이며 조회 시각과 다를 수 있습니다. 표시된 가격 단위는 원/L입니다.
+
 ### 네이버 지역 검색
 
 [네이버 지역 검색](https://developers.naver.com/docs/serviceapi/search/local/local.md)은 최대 5건을 제공합니다. `daiso places 강남역 --category cafe --limit 5`처럼 조회하세요. CLI의 `--start`와 MCP의 `start`는 생략하거나 1을 지정하세요. 다른 숫자를 입력하면 검색어를 전송하기 전에 오류를 표시합니다. 다른 결과를 찾으려면 지역이나 검색어를 구체적으로 지정하세요.
@@ -83,7 +104,7 @@ MCP에서는 상품과 매장, 재고를 각각 `search_products`, `find_stores`
 
 `daiso opinet-average --json` 또는 MCP `get_fuel_info`의 `operation=average`로 확인합니다. API 키가 없으면 한국석유공사 오피넷의 [전국 평균판매가격](https://www.opinet.co.kr/user/dopttot/doptTotSelect.do)에 공시된 고급휘발유, 보통휘발유, 자동차용경유와 실내등유 가격을 읽습니다. 응답에서 `sourceType=official_website`와 `tradeDate`를 확인하세요. 이 값은 공시된 날짜의 원/L 단위 평균 가격으로, 한국 날짜 기준 어제와 오늘만 허용합니다.
 
-키를 지정하면 API를 사용합니다. 인증 실패와 한도 초과 때는 공시표로 전환하지 않습니다. `opinet-lowest`, `opinet-around`, `opinet-station`에는 별도 API 키가 필요합니다. 주유소 상세 조회에는 실제 검색 결과의 `stationId`를 사용하세요. 주변 주유소를 위치명으로 검색할 때는 오피넷 키와 유종을 먼저 확인합니다. 키가 없거나 지원하지 않는 유종이면 카카오와 네이버에 위치명을 보내지 않습니다.
+키를 지정하면 API를 사용합니다. 인증 실패와 한도 초과 때는 공시표로 전환하지 않습니다. `opinet-lowest`, `opinet-around`, `opinet-station`에서 `--region`을 생략하면 일반 API 키가 필요합니다. 주유소 상세 조회에는 실제 검색 결과의 `stationId`를 사용하세요. 주변 주유소를 위치명으로 검색할 때는 오피넷 키와 유종을 먼저 확인합니다. 키가 없거나 지원하지 않는 유종이면 카카오와 네이버에 위치명을 보내지 않습니다.
 
 ### 올리브영 상품, 매장, 재고와 오특
 
@@ -104,15 +125,21 @@ MCP의 오특 조회는 `get_catalog`에 `service=oliveyoung`과 `operation=toda
 
 Safari가 실행 중이어야 하며 실행 프로그램의 macOS 자동화 권한과 Safari의 Apple 이벤트를 통한 JavaScript 실행 허용이 필요합니다. 프로그램이 이 권한을 변경하지 않습니다. 설정은 `~/.config/daiso/oliveyoung-mode`에 저장됩니다. 사용자가 조회할 때 새 창을 만들고 최소화합니다. 기존 사용자 탭을 재사용하지 않습니다. 공식 페이지를 열 때는 Safari의 사이트 설정이 적용됩니다. 페이지 안에서 보내는 네 개의 조회 API 요청은 로그인 쿠키를 제외합니다. 원본이 거부하거나 확인 화면을 표시하면 중단하세요.
 
+Safari를 허용한 Mac에서 공개 화면을 선택하려면 `daiso oliveyoung-products 선크림 --size 1 --source website` 또는 `daiso oliveyoung-stores 강남 --limit 2 --source website`를 사용합니다. MCP의 `search_products`와 `find_stores`는 `service=oliveyoung`, `source=website`, `keyword`가 필요합니다. Safari 설정만으로는 공개 화면 검색을 선택하지 않습니다. 브라우저에 로그인한 상태와 사이트 설정이 적용되며 검색어가 방문 기록에 남을 수 있습니다. 로컬 창 회수 파일에는 검색어를 저장하지 않습니다.
+
+상품은 기본 정렬 첫 화면의 온라인 판매가, 매장은 픽업매장 찾기에 표시된 지점입니다. 매장 검색은 좌표를 받지 않습니다. 상품 수와 지점 수는 각각 최대 20개입니다. `storeAvailabilityUrl`은 사용자가 공식 화면을 열 수 있는 링크입니다. 프로그램은 링크를 따라가지 않으며 재고 수량을 추정하지 않습니다. 접근 제한이나 사용자 확인을 안내받으면 조회를 중단하세요.
+
 프로세스, 창, 단일 탭, 최소화 상태와 주소를 확인한 뒤 전용 창을 닫습니다. 중단 시 `~/.config/daiso/safari/`의 해당 작업 기록을 보존합니다. 창 종료 확인 실패와 탭 0개가 함께 표시되면 Safari에 창 번호만 남았을 수 있습니다. 다른 창을 일괄 종료하지 마세요. 조회가 끝나지 않았거나 본인 창인지 불명확하면 기록과 창을 그대로 두세요.
 
 ### 세븐일레븐 매장 확인
 
 앱의 매장명 검색이 403을 반환하면 로컬 CLI와 MCP는 [공식 점포찾기](https://www.7-eleven.co.kr/)에서 같은 키워드를 확인합니다. 처음부터 웹에서 확인하려면 `DAISO_SEVEN_STORE_SOURCE=website daiso seveneleven-stores 강남 --limit 2 --json`을 실행하세요. 이 경로로 찾은 점포에는 앱 재고 조회용 코드가 없습니다. 상품과 매장이 모두 검색돼도 `stockAvailable=false`이거나 수량이 -1이면 재고는 미확인입니다. 인기 검색어의 원본 목록이 비어 있으면 다른 상품명을 대신 채우지 않습니다.
 
+`daiso seveneleven-inventory 핫식스 --storeKeyword 강남 --storeSource website`는 앱에서 상품을, 공식 웹에서 지점을 찾습니다. MCP의 `check_inventory`에 `service=seveneleven`과 `storeSource=website`를 지정해도 같습니다. `inventory.unavailableReason=store_code_unavailable`은 웹의 지점에 재고 코드가 없어 조회를 생략했다는 뜻입니다. `confirmedStoreCount`와 `unknownStoreCount`를 함께 확인하세요. `services`는 화면에 보인 서비스 목록이며, 미표시인 항목은 이용 가능 여부를 알 수 없습니다.
+
 ### 이마트24 수량을 읽는 방법
 
-인증이나 접근이 거절되거나 한도가 초과되면 요청을 자동 반복하지 않습니다. 매장 상세 요청이 거절되면 이미 진행 중인 요청만 마치고 나머지는 건너뜁니다. 확인한 수량은 유지됩니다. 403이 표시되면 재고를 확인할 수 없는 상태이니 매장에 직접 확인하세요.
+인증이나 접근이 거절되거나 한도가 초과되면 요청을 자동 반복하지 않습니다. 매장 상세 요청이 거절되면 이미 진행 중인 요청만 마치고 나머지는 건너뜁니다. 확인한 수량은 유지됩니다. 403이 표시되면 수량은 미확인입니다. `daiso emart24-stores 강남`처럼 매장명이나 지역으로 검색하면 공식 목록에 대표번호가 있는 매장에 문의할 수 있습니다. [이마트24 안내](https://emart24.co.kr/helpdesk/faq/search?search=%EC%9E%AC%EA%B3%A0)를 참고하세요.
 
 상품명을 입력하면 이름이 일치하는 후보를 우선 선택합니다. `selectionReason`이 `first_candidate`이면 선택된 상품의 이름과 PLU 코드를 먼저 확인하세요. 코드가 확실하면 `daiso emart24-inventory 8800244010504 --bizNoArr 28339,05015 --json`처럼 앞자리 0을 보존해 점포 코드를 지정할 수 있습니다. MCP에서는 `check_inventory`의 `service`를 `emart24`로 지정하고 `pluCd`와 `bizNoArr`를 문자열로 전달합니다.
 
@@ -122,7 +149,7 @@ CLI JSON의 `data.summary`와 MCP의 `inventory.summary`에서 요청한 점포 
 
 ### CU에서 상품과 매장 재고 구분하기
 
-`daiso cu-stores 강남역 --json`처럼 매장명으로 검색하면 CU 공식 웹에서 확인한 매장명과 주소를 표시합니다. `storeSource=official_website`일 때는 `storeNotice`에서 조회 범위를 확인하세요. 매장명 검색만으로 확인할 수 없는 좌표와 픽업·배달·예약 가능 여부는 `null`입니다.
+`daiso cu-stores 강남역 --json`처럼 매장명으로 검색하면 CU 공식 웹에서 확인한 매장명과 주소를 표시합니다. `storeSource=official_website`일 때는 `storeNotice`에서 조회 범위를 확인하세요. 서울시 자료와 이름과 건물 주소가 모두 일치하고 점포 코드가 있는 매장만 좌표를 보완합니다. 매장명으로 검색하면 기준점이 없으므로 거리는 `null`입니다. 픽업·배달·예약 여부는 미확인입니다. `services`의 택배는 택배 접수 서비스입니다.
 
 2.4.1부터 CU 매장 좌표와 상품 가격, 픽업·배달·예약 여부를 읽을 때 `null`을 처리하세요. 미확인 가격은 `null`이고 원본에서 0원을 확인한 경우만 `0`입니다. 서비스 이용 불가는 `false`이고 확인할 수 없으면 `null`입니다. 한쪽 좌표가 없거나 국내 범위를 벗어나면 위도와 경도를 모두 `null`로 표시합니다.
 
@@ -130,7 +157,7 @@ CLI JSON의 `data.summary`와 MCP의 `inventory.summary`에서 요청한 점포 
 
 `inventory.available`은 상품 조회 결과이고 `nearbyStores.available`은 매장 조회 결과입니다. 매장 목록이 있어도 상품 코드가 없거나 수량을 받지 못하면 `stock`은 `null`입니다. 실제 0개만 `outOfStockCount`에 포함합니다. 연결 시간이 초과되면 즉시 반복하지 말고 포켓CU에서 확인하세요.
 
-포켓CU에 연결할 수 없을 때 로컬 좌표 검색은 [서울시 안전상비의약품 판매업소 인허가 정보](https://data.seoul.go.kr/dataList/OA-16483/S/1/datasetView.do)의 1.5km 이내 후보를 가까운 순으로 최대 네 곳까지 대조합니다. [CU 매장 찾기](https://cu.bgfretail.com/store/list.do?category=store)에서 이름과 건물 주소가 일치하는 한 곳을 확인해야 목록에 표시합니다. `partial=true` 및 `coordinateDate`를 함께 반환하며, 전체 점포 수나 영업 여부는 보장하지 않습니다. 포켓CU 연결 대기를 건너뛰려면 `DAISO_CU_STORE_SOURCE=website daiso cu-stores --lat 37.4979 --lng 127.0276 --limit 2`를 사용하세요. 웹 매장 검색에는 지점명만 보냅니다.
+포켓CU에 연결할 수 없을 때 로컬 좌표 검색은 [서울시 안전상비의약품 판매업소 인허가 정보](https://data.seoul.go.kr/dataList/OA-16483/S/1/datasetView.do)의 1.5km 이내 후보를 가까운 순으로 최대 네 곳까지 대조합니다. [CU 매장 찾기](https://cu.bgfretail.com/store/list.do?category=store)에서 이름과 건물 주소가 일치하는 한 곳을 확인해야 목록에 표시합니다. `partial=true` 및 `coordinateDate`를 함께 반환하며, 전체 점포 수나 영업 여부는 보장하지 않습니다. 포켓CU 연결 대기를 건너뛰려면 `daiso cu-stores --lat 37.4979 --lng 127.0276 --limit 2 --source website` 또는 `DAISO_CU_STORE_SOURCE=website`를 사용하세요. 웹 매장 검색에는 지점명만 보냅니다.
 
 ### 서울 좌표 자료 갱신
 

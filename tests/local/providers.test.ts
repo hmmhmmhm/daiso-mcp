@@ -77,6 +77,8 @@ afterEach(() => {
 });
 it('확인 뒤 원자 저장하고 값 없이 상태를 보여준다', async () => {
   expect(await setupProvider('status')).toBe(0);
+  expect(console.log).toHaveBeenCalledWith(expect.stringContaining('--source seoul'));
+  expect(console.log).toHaveBeenCalledWith(expect.stringContaining('--region 서울'));
   mocks.answers = ['test-k', 'test-id', 'test-secret', 'test-o', '/tmp/private file'];
   mocks.kakao.mockResolvedValue([{ place_name: '강남역', x: '127.02', y: '37.5' }]);
   mocks.naver.mockResolvedValue({ places: [{ name: '카페' }] });

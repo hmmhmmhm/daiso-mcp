@@ -21,6 +21,12 @@ export function printHelp(writeOut: (message: string) => void): void {
   writeOut('  daiso (인터랙티브 모드, 5번에서 설정 변경)');
   writeOut('  daiso --non-interactive (도움말 출력)');
   writeOut('');
+  writeOut('추가 인증 없이 공식 자료를 조회하는 예시');
+  writeOut('  daiso places 강남역 --category cafe --source seoul');
+  writeOut('  daiso opinet-lowest --region 서울');
+  writeOut('  daiso cu-stores 강남역 --source website');
+  writeOut('  daiso seveneleven-stores 강남 --source website');
+  writeOut('');
   writeOut('사용법:');
   writeOut('  daiso <command> [options]');
   writeOut('전역 옵션:');

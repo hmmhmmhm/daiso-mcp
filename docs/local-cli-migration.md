@@ -78,7 +78,7 @@ GS25 재고는 인증이 필요합니다. `GS25_API_KEY`를 사용하거나, `GS
 
 상품 코드를 알고 있다면 `daiso gs25-inventory --itemCode 코드 --lat 위도 --lng 경도 --json`으로 검색 단계를 건너뛸 수 있습니다.
 
-네이버 장소 검색에는 `NAVER_CLIENT_ID`와 `NAVER_CLIENT_SECRET`, 오피넷의 최저가·주변 주유소·주유소 상세 조회에는 `OPINET_API_KEY`가 필요합니다. 키가 없으면 전국 평균 유가는 오피넷의 공개 일별 표에서 확인합니다. 위치 변환에는 `KAKAO_REST_API_KEY` 또는 네이버 키가 사용될 수 있습니다. 키는 해당 서비스에 전달되므로 안전한 환경변수로 설정하세요.
+기본 네이버 장소 검색에는 `NAVER_CLIENT_ID`와 `NAVER_CLIENT_SECRET`, 오피넷의 일반 API에는 `OPINET_API_KEY`가 필요합니다. `--source seoul`로 서울시 음식점 인허가 자료를, `--region 서울`처럼 시도를 지정해 오피넷 [지역별 공시](local-recovery.md#공개-자료로-조회하기)를 선택하면 해당 키 없이 조회합니다. 키가 없으면 전국 평균 유가는 오피넷의 공개 일별 표에서 확인합니다. 위치 변환에는 `KAKAO_REST_API_KEY` 또는 네이버 키가 사용될 수 있습니다. 키는 해당 서비스에 전달되므로 안전한 환경변수로 설정하세요.
 
 ## 지원 범위와 결과 해석
 
@@ -94,6 +94,6 @@ GS25 재고는 인증이 필요합니다. `GS25_API_KEY`를 사용하거나, `GS
 
 ## 추가 명령
 
-오피넷은 `daiso opinet-average`, `daiso opinet-lowest`, `daiso opinet-around 강남역`, `daiso opinet-station 주유소ID`를 제공합니다. 주변 검색은 위치명, `--lat`/`--lng` 또는 `--x`/`--y`를 지정합니다.
+오피넷은 `daiso opinet-average`, `daiso opinet-lowest`, `daiso opinet-around 강남역`, `daiso opinet-station 주유소ID`를 제공합니다. 주변 검색은 위치명, `--lat`/`--lng` 또는 `--x`/`--y`를 지정합니다. 지역별 공시에서는 위치명을 생략하고 좌표를 입력하세요.
 
 디트릭스는 `daiso dtryx-cinemas [극장명]`으로 코드를 찾고 `daiso dtryx-movies --cinemaCode 코드`로 영화를 조회합니다. `daiso dtryx-seats --cinemaCode 코드`는 한 극장의 좌석을 조회합니다. 범용 `get`과 MCP에는 이 CLI 명령의 단일 극장 제한이 적용되지 않으므로 입력 범위를 직접 지정하세요.

@@ -42,6 +42,8 @@ Zyte를 사용하려면 `node dist/bin.js setup`에서 키를 입력하고 연�
 
 2.4.0부터 `daiso oliveyoung-products 선크림`과 `daiso oliveyoung-today-deals`로 상품과 오특을 조회할 수 있습니다. CU와 세븐일레븐은 일부 매장을 공식 웹에서 확인할 수 있습니다. 매장 정보가 나와도 재고가 미확인일 수 있으니 [서비스별 확인 방법](docs/local-recovery.md#2-같은-입력으로-cli와-mcp-비교)을 참고하세요.
 
+추가 인증 없이 서울의 음식점은 `daiso places 강남역 --category cafe --source seoul`로, 시도별 유가는 `daiso opinet-lowest --region 서울`로 확인할 수 있습니다. [공개 자료의 범위와 사용 예시](docs/local-recovery.md#공개-자료로-조회하기)를 확인하세요.
+
 AI 앱에서 사용하려면 기존 원격 URL 대신 `node dist/bin.js mcp --stdio`를 실행하도록 [로컬 MCP를 설정하세요](docs/local-cli-migration.md#로컬-mcp-연결).
 
 로컬에서도 인터넷 연결이 필요합니다. 각 서비스에 직접 접속하므로 접근 제한에 따라 올리브영 상품이나 CU·세븐일레븐 재고를 조회하지 못할 수 있습니다. GS25 재고는 별도 인증이 필요하며 세션은 자동으로 갱신되지 않습니다.
@@ -81,7 +83,7 @@ AI 앱에서 사용하려면 기존 원격 URL 대신 `node dist/bin.js mcp --st
     </tr>
     <tr>
       <td>주변 정보</td>
-      <td>네이버 지역 검색, 오피넷</td>
+      <td>네이버 지역 검색, 서울시 음식점 인허가 자료, 오피넷</td>
       <td>주변 장소·주유소 가격</td>
     </tr>
   </tbody>

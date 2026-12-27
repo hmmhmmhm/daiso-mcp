@@ -124,6 +124,9 @@ function showSetupStatus(asJson: boolean): void {
   const hint = state === 'invalid_environment' ? 'ZYTE_API_KEY' : 'daiso setup';
   console.log(`zyte: ${stateNames[state]} (${hint})`);
   loadProviders(true);
+  console.log('서울시 음식점 인허가 검색은 daiso places 강남역 --category cafe --source seoul로 이용하세요.');
+  console.log('시도별 공시 가격은 daiso opinet-lowest --region 서울로 확인하세요.');
+  console.log('CU·세븐일레븐 매장 검색은 --source website로 공식 웹을 선택할 수 있습니다.');
   console.log('키 없이도 전국 평균 유가와 서울 일부 CGV 지점의 좌표 검색을 이용할 수 있습니다.');
   console.log('올리브영 조회 방식은 daiso setup oliveyoung으로 확인하세요.');
 }
