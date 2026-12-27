@@ -8,9 +8,9 @@ import type {
   SevenElevenStoreSearchResult,
 } from '../services/seveneleven/types.js';
 
-const endpoint = 'https://www.7-eleven.co.kr/util/storeLayerPop.asp';
+export const sevenDirectoryUrl = 'https://www.7-eleven.co.kr/util/storeLayerPop.asp';
 const invalid = '세븐일레븐 공식 점포찾기에서 매장 정보를 확인할 수 없습니다.';
-const maxBytes = 4 * 1024 * 1024;
+export const maxDirectoryBytes = 4 * 1024 * 1024;
 
 function decode(value: string) {
   return value
@@ -128,7 +128,7 @@ function requestDirectory(query: string, signal: AbortSignal) {
     body: new URLSearchParams({ storeText: query, hiddentext: 'none' }),
     signal,
   } as const;
-  return fetch(endpoint, init);
+  return fetch(sevenDirectoryUrl, init);
 }
 
 /** 사용자가 웹을 선택한 경우에만 첫 응답 지연을 한 번 더 확인합니다. 본문과 재시도 모두 같은 기한을 지킵니다. */
@@ -157,7 +157,7 @@ async function readDirectory(query: string, limit: number, timeout: number, webs
   const deadline = AbortSignal.timeout(Math.ceil(timeout));
   try {
     const response = await openDirectory(query, deadline, timeout, website);
-    const html = await publicText(response, maxBytes, invalid);
+    const html = await publicText(response, maxDirectoryBytes, invalid);
     return parseSevenStoreDirectory(html, query, limit);
   } catch (error) {
     if (error instanceof HttpError) throw error;

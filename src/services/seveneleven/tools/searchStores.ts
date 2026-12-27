@@ -1,4 +1,4 @@
-import type { ConvenienceTransportOptions } from '../../../utils/convenienceTransport.js';
+import type { SevenElevenRequestOptions } from '../transport.js';
 /**
  * 세븐일레븐 매장 검색 도구
  */
@@ -13,7 +13,7 @@ interface SearchStoresArgs {
   timeoutMs?: number;
 }
 
-async function searchStores(args: SearchStoresArgs, zyteApiKey?: string, transport: ConvenienceTransportOptions = {}): Promise<McpToolResponse> {
+async function searchStores(args: SearchStoresArgs, zyteApiKey?: string, transport: SevenElevenRequestOptions = {}): Promise<McpToolResponse> {
   const { keyword, limit = 20, timeoutMs = 15000 } = args;
 
   if (!keyword || keyword.trim().length === 0) {
@@ -53,7 +53,7 @@ async function searchStores(args: SearchStoresArgs, zyteApiKey?: string, transpo
   };
 }
 
-export function createSearchStoresTool(zyteApiKey?: string, transport: ConvenienceTransportOptions = {}): ToolRegistration {
+export function createSearchStoresTool(zyteApiKey?: string, transport: SevenElevenRequestOptions = {}): ToolRegistration {
   return {
     name: 'seveneleven_search_stores',
     metadata: {

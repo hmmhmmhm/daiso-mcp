@@ -143,7 +143,7 @@ export const COMMAND_OPTION_ALLOWLISTS = {
   'gs25-products': ['help', 'json', 'serviceCode', 'limit'],
   'gs25-inventory': ['help', 'json', 'itemCode', 'storeKeyword', 'lat', 'lng', 'serviceCode', 'storeLimit'],
   'seveneleven-products': ['help', 'json', 'query', 'page', 'size', 'sort'],
-  'seveneleven-stores': ['help', 'json', 'source', 'keyword', 'limit'],
+  'seveneleven-stores': ['help', 'json', 'source', 'keyword', 'limit', 'lat', 'lng'],
   'seveneleven-inventory': [
     'help',
     'storeSource',

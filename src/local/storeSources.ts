@@ -4,6 +4,7 @@ import type { ServiceProvider } from '../core/interfaces.js';
 import { createCuService } from '../services/cu/index.js';
 import { createSevenElevenService } from '../services/seveneleven/index.js';
 import { localCuDirectory } from './cuStoreDirectory.js';
+import { selectSevenCli, withSevenStoreSearch } from './sevenStoreSearch.js';
 import { localSevenDirectory } from './sevenStoreDirectory.js';
 
 const invalidSource = '공식 매장 검색은 website로 선택하세요.';
@@ -18,7 +19,8 @@ function validate(source: unknown, keyword: unknown, seven: boolean) {
 export function selectStoreDirectory(url: URL) {
   const inventory = url.pathname === '/api/seveneleven/inventory';
   const cu = url.pathname === '/api/cu/stores';
-  if (!inventory && !cu && url.pathname !== '/api/seveneleven/stores') return;
+  if (url.pathname === '/api/seveneleven/stores') return selectSevenCli(url.searchParams);
+  if (!inventory && !cu) return;
   const field = inventory ? 'storeSource' : 'source';
   if (!url.searchParams.has(field)) return;
   const error = validate(
@@ -42,7 +44,8 @@ function withWebsite(service: ServiceProvider, web: ServiceProvider): ServicePro
       service.getTools().map((tool) => {
         const inventory = tool.name === 'seveneleven_check_inventory';
         const cu = tool.name === 'cu_find_nearby_stores';
-        if (!inventory && !cu && tool.name !== 'seveneleven_search_stores') return tool;
+        if (tool.name === 'seveneleven_search_stores') return withSevenStoreSearch(tool);
+        if (!inventory && !cu) return tool;
         const selected = website.find((other) => other.name === tool.name)!;
         const field = inventory ? 'storeSource' : 'source';
         const description = cu

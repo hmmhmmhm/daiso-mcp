@@ -88,7 +88,8 @@ export function createLocalCliFetch(readSettings = () => process.env): typeof fe
     const settings = readSettings();
     const bindings: AppBindings = {
       CU_LOCAL_DIRECTORY: directory === 'cu' || settings.DAISO_CU_STORE_SOURCE === 'website' ? cuWebsite : cuAuto,
-      SEVEN_LOCAL_DIRECTORY: directory === 'seveneleven' || settings.DAISO_SEVEN_STORE_SOURCE === 'website' ? website : auto,
+      SEVEN_LOCAL_DIRECTORY: typeof directory === 'function' ? directory :
+        directory === 'seveneleven' || settings.DAISO_SEVEN_STORE_SOURCE === 'website' ? website : auto,
       GS25_API_KEY: settings.GS25_API_KEY,
       GS25_LOCAL_STOCK_FETCH: localGs25SessionFromEnvironment(settings),
       GS25_PREPARE_INVENTORY: prepareLocalGs25Inventory(settings),

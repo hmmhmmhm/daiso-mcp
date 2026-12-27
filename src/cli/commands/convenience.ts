@@ -384,6 +384,13 @@ export async function handleSevenElevenStores(options: string[], deps: CliDeps):
     deps,
     path: '/api/seveneleven/stores',
     configure: (parsed) => {
+      for (const field of ['source', 'keyword', 'limit', 'lat', 'lng']) {
+        if (options.filter((value) => value.split('=')[0] === '--' + field).length > 1)
+          return `--${field} 값을 한 번만 입력하세요.`;
+      }
+      if (parsed.options.keyword !== undefined && parsed.positionals.length)
+        return '검색어를 한 번만 입력하세요.';
+      if (parsed.options.keyword === 'true') return '--keyword 값을 입력하세요.';
       const keyword = parsed.positionals.join(' ').trim() || parsed.options.keyword;
       if (!keyword) {
         return 'seveneleven-stores 명령은 검색어가 필요합니다. 예: daiso seveneleven-stores 안산 중앙역';

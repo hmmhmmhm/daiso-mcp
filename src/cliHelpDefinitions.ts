@@ -415,10 +415,11 @@ export const COMMAND_DETAIL: Record<CommandName, string[]> = {
   'seveneleven-stores': [
     '명령: seveneleven-stores',
     '설명: 세븐일레븐 매장 검색 API를 호출합니다.',
-    '사용법: daiso seveneleven-stores <keyword> [--limit N] [--json]',
+    '사용법: daiso seveneleven-stores <keyword> [--source website|zyte] [--lat 위도 --lng 경도] [--limit N] [--json]',
     '필수: <keyword>',
-    '옵션: --limit, --json',
-    '예시: daiso seveneleven-stores 안산 중앙역 --limit 10',
+    '매장명은 전국에서 검색합니다. 출처와 좌표를 주면 기기에서 3km 이내로 좁혀 거리순으로 표시합니다.',
+    '예시: daiso seveneleven-stores 강남 --source website --lat 37.4979 --lng 127.0276 --limit 2',
+    '--source zyte는 매장명·지역명(1~50자)을 Zyte에 보내며 비용이 발생할 수 있습니다. 키는 daiso setup zyte로 설정하세요.',
     '공식 점포찾기를 바로 사용하려면 --source website를 붙이세요. 재고용 코드는 제공되지 않습니다.',
   ],
   'seveneleven-inventory': [
