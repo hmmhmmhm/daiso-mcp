@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openOliveyoungWindow } from '../../src/local/safariWindow.js';
@@ -166,4 +166,19 @@ it('osascript 입력 파이프가 끊기면 출력 성공이 늦게 와도 창 �
   calls.answers.push('81');
   await expect(openOliveyoungWindow(false)).rejects.toThrow(/^Safari가 실행 중인지.*확인하세요\.$/);
   expect(calls.commands).toHaveLength(1);
+});
+
+it.each([
+  [{ search: '라벨 &"#' }, 'result?query=' + encodeURIComponent('라벨 &"#')],
+  [{ pickup: true as const }, 'pickup/find'],
+] as const)('공개 검색 창의 입력을 주소에만 인코딩하고 복구 기록에 넣지 않는다', async (screen, path) => {
+  calls.answers.push('81', '999', '', '', 'closed', '81');
+  const page = await openOliveyoungWindow(screen);
+  expect(page.url.startsWith('https://m.oliveyoung.co.kr/m/mtn/search/' + path + '#daiso-')).toBe(true);
+  const evidence = readFileSync(join(home, '.config/daiso/safari', files()[0]), 'utf8');
+  expect(JSON.parse(evidence)).toMatchObject({ windowId: '999', processId: '81' });
+  expect(evidence).not.toContain('라벨');
+  expect(evidence).not.toContain(path);
+  await page.close();
+  expect(files()).toEqual([]);
 });

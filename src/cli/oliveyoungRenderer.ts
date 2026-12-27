@@ -15,6 +15,7 @@ export function oliveyoungProducts(data: Record<string, unknown>) {
   const inventory = isRecord(data.inventory) ? data.inventory : undefined;
   const products = rows((inventory ?? data).products);
   const lines = [`상품 ${products.length}개`];
+  if (data.sourceType === 'oliveyoung_website') lines.push(toText(data.notice));
   if (inventory) {
     lines.push(
       `매장 조회 ${toText(inventory.stockCheckedCount)}개 중 재고 미확인 ${toText(inventory.unknownStockCount)}개, 매장 조회 생략 ${toText(inventory.stockUncheckedCount)}개`,
@@ -26,6 +27,8 @@ export function oliveyoungProducts(data: Record<string, unknown>) {
     lines.push(
       `- ${toText(product.goodsName)} [${toText(product.goodsNumber)}] / ${toText(product.priceToPay)}원 / ${scope} 기준 ${status}`,
     );
+    if (data.sourceType === 'oliveyoung_website')
+      lines.push(`  구매 가능 매장 확인 ${toText(product.storeAvailabilityUrl)}`);
     if (!isRecord(product.storeInventory)) continue;
     const stores = rows(product.storeInventory.stores);
     if (!stores.length) lines.push('  재고를 확인한 매장이 없습니다.');

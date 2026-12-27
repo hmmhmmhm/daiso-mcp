@@ -4,6 +4,7 @@ import { localOpinetStations } from '../local/opinetRegion.js';
 import { readOpinetAverage } from '../local/opinetAverage.js';
 import { localCuDirectory } from '../local/cuStoreDirectory.js';
 import { localSevenDirectory } from '../local/sevenStoreDirectory.js';
+import { listOliveyoungCli } from '../local/oliveyoungListings.js';
 import { withOliveyoungWindow } from '../local/oliveyoungSafari.js';
 import { loadOliveyoungMode } from '../local/oliveyoungMode.js';
 import { loadProviders } from '../local/providers.js';
@@ -84,6 +85,8 @@ export function createLocalCliFetch(readSettings = () => process.env): typeof fe
       OPINET_LOCAL_STATIONS: localOpinetStations,
       OPINET_LOCAL_AVERAGE: readOpinetAverage,
     };
+    if (request.method === 'GET' && url.pathname.startsWith('/api/oliveyoung/') && url.searchParams.has('source'))
+      return listOliveyoungCli(url, settings.DAISO_OLIVEYOUNG_SAFARI === '1', request.signal);
     if (url.pathname.startsWith('/api/oliveyoung/') && settings.DAISO_OLIVEYOUNG_SAFARI === '1')
       return withOliveyoungWindow((read) => app.fetch(request, { ...bindings, OY_LOCAL_READ: read }));
     return app.fetch(request, bindings);

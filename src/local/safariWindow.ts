@@ -106,19 +106,28 @@ export interface SafariWindow {
   close: () => Promise<void | 'empty'>;
 }
 
-export async function openOliveyoungWindow(deals: boolean): Promise<SafariWindow> {
+export type OliveyoungScreen = boolean | { search: string } | { pickup: true };
+
+function screenUrl(screen: OliveyoungScreen) {
+  if (typeof screen === 'boolean')
+    return OLIVEYOUNG_API.BASE_URL + (screen ? OLIVEYOUNG_API.TODAY_DEALS_PAGE_PATH : '/store/store/getStoreInfoMain.do');
+  const root = 'https://m.oliveyoung.co.kr/m/mtn/search/';
+  return 'search' in screen ? root + 'result?query=' + encodeURIComponent(screen.search) : root + 'pickup/find';
+}
+
+export async function openOliveyoungWindow(screen: OliveyoungScreen): Promise<SafariWindow> {
   if (process.platform !== 'darwin')
     throw new Error('올리브영 Safari 조회는 macOS에서 지원합니다.');
   const folder = join(dirname(zyteKeyPath()), 'safari');
   const token = randomUUID();
   const marker = 'about:blank#daiso-' + token;
-  const path = deals ? OLIVEYOUNG_API.TODAY_DEALS_PAGE_PATH : '/store/store/getStoreInfoMain.do';
-  const url = OLIVEYOUNG_API.BASE_URL + path + '#daiso-' + token;
+  const url = screenUrl(screen) + '#daiso-' + token;
   const record = join(folder, token + '.json');
   const lock = join(folder, 'creation.lock');
   const processId = await apple(pid);
   if (!/^[1-9]\d*$/.test(processId)) throw new Error(blocked);
-  const evidence = { processId, marker, url, owner: process.pid };
+  // 공개 검색 화면은 주소에 검색어가 있으므로 복구용 파일에는 주소를 기록하지 않습니다.
+  const evidence = { processId, marker, url: typeof screen === 'boolean' ? url : undefined, owner: process.pid };
   writePrivateText(record, JSON.stringify(evidence));
   let windowId: string;
   try {

@@ -381,11 +381,13 @@ export const COMMAND_DETAIL: Record<CommandName, string[]> = {
   'oliveyoung-products': [
     'daiso oliveyoung-products <상품명> [--page N] [--size N] [--sort 값] [--includeSoldOut true|false] [--json]',
     '예) daiso oliveyoung-products 선크림 --size 3',
+    'Safari 설정 후 --source website를 추가하면 온라인 상품을 검색합니다. 검색어가 방문 기록에 남을 수 있습니다.',
     '검색 결과는 전체 상품 기준입니다. 주변 매장 재고는 oliveyoung-inventory로 확인하세요.',
   ],
   'oliveyoung-stores': [
     'daiso oliveyoung-stores [매장명] [--lat 위도 --lng 경도] [--pageIdx N] [--limit N] [--json]',
     '예) daiso oliveyoung-stores 강남 --lat 37.4979 --lng 127.0276 --limit 3',
+    'Safari 설정 후 daiso oliveyoung-stores 강남 --source website로 픽업매장을 찾을 수 있습니다. 좌표는 생략하세요.',
     '좌표를 생략하면 서울시청을 기준으로 검색합니다.',
   ],
   'oliveyoung-inventory': [

@@ -20,8 +20,8 @@ export const COMMAND_OPTION_ALLOWLISTS = {
   'display-location': ['help', 'json'],
   compare: ['help', 'json', 'keyword', 'q', 'services', 'limit'],
   places: ['help', 'json', 'source', 'location', 'category', 'keyword', 'limit', 'start', 'sort'],
-  'oliveyoung-products': ['help', 'json', 'keyword', 'page', 'size', 'sort', 'includeSoldOut', 'timeoutMs'],
-  'oliveyoung-stores': ['help', 'json', 'keyword', 'lat', 'lng', 'limit', 'pageIdx', 'timeoutMs'],
+  'oliveyoung-products': ['help', 'json', 'source', 'keyword', 'page', 'size', 'sort', 'includeSoldOut', 'timeoutMs'],
+  'oliveyoung-stores': ['help', 'json', 'source', 'keyword', 'lat', 'lng', 'limit', 'pageIdx', 'timeoutMs'],
   'oliveyoung-inventory': [
     'help', 'json', 'keyword', 'storeKeyword', 'lat', 'lng', 'storeLimit', 'stockCheckLimit',
     'page', 'size', 'sort', 'includeSoldOut', 'timeoutMs',
