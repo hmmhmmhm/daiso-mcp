@@ -4,11 +4,16 @@ import { CuConnectionError } from '../services/cu/upstreamError.js';
 import type { CuLocalDirectory, CuStore, CuDirectoryResult } from '../services/cu/types.js';
 import { calculateDistanceM } from '../utils/distance.js';
 
-interface Candidate {
+interface Site {
+  coordinateSource: NonNullable<CuStore['coordinateSource']>;
+  coordinateDate: string;
   name: string;
   address: string;
   latitude: number;
   longitude: number;
+}
+
+interface Candidate extends Site {
   distanceM: number;
 }
 
@@ -30,41 +35,75 @@ function matches(store: CuStore, candidate: Pick<Candidate, 'name' | 'address'>)
   );
 }
 
+async function seoulSites(): Promise<Site[]> {
+  const { default: primary } = await import('./cu-seoul.json', { with: { type: 'json' } });
+  const { default: extra } = await import('./cu-seoul-extra.json', { with: { type: 'json' } });
+  const sites: Site[] = [];
+  for (const [source, coordinateSource] of [
+    [primary, 'seoul_oa_16483'],
+    [extra, 'seoul_oa_16144'],
+  ] as const) {
+    for (const [name, address, latitude, longitude] of source.stores as [
+      string,
+      string,
+      number,
+      number,
+    ][]) {
+      sites.push({
+        name,
+        address,
+        latitude,
+        longitude,
+        coordinateSource,
+        coordinateDate: source.date,
+      });
+    }
+  }
+  return sites;
+}
+
+function provenance(stores: CuStore[]) {
+  const sites = stores.filter((store) => store.coordinateSource);
+  const sources = new Set(sites.map((store) => store.coordinateSource));
+  const dates = [...new Set(sites.map((store) => store.coordinateDate))];
+  return {
+    coordinateSource:
+      sources.size > 1 ? ('seoul_oa_16483_16144' as const) : sites[0].coordinateSource,
+    coordinateDate: dates.length === 1 ? dates[0] : undefined,
+    label: dates.join(' · '),
+  };
+}
+
 async function nearest(lat: number, lng: number, keyword: string) {
-  const { default: source } = await import('./cu-seoul.json', { with: { type: 'json' } });
   const candidates: Candidate[] = [];
   const query = normalize(keyword);
-  for (const [name, address, latitude, longitude] of source.stores as [
-    string,
-    string,
-    number,
-    number,
-  ][]) {
+  for (const site of await seoulSites()) {
+    const { name, address, latitude, longitude } = site;
     if (!name.includes(query) && !normalize('서울특별시 ' + address).includes(query)) continue;
     const distanceM = calculateDistanceM(lat, lng, latitude, longitude);
-    if (distanceM <= 1500) candidates.push({ name, address, latitude, longitude, distanceM });
+    if (distanceM <= 1500) candidates.push({ ...site, distanceM });
   }
   candidates.sort((a, b) => a.distanceM - b.distanceM);
-  return { date: source.date, candidates: candidates.slice(0, 4) };
+  return candidates.slice(0, 4);
 }
 
 // 웹 목록 순서를 유지합니다. 행정동만 같거나 이름·주소가 같은 후보가 둘 이상이면 좌표를 보완하지 않습니다.
 async function enrichKeyword(result: CuDirectoryResult): Promise<CuDirectoryResult> {
-  const { default: source } = await import('./cu-seoul.json', { with: { type: 'json' } });
-  const entries = source.stores as [string, string, number, number][];
+  const entries = await seoulSites();
   const stores = result.stores.map((store) => {
-    const found = entries.filter(([name, address]) => matches(store, { name, address }));
+    const found = entries.filter((site) => matches(store, site));
     if (found.length !== 1) return store;
-    const [, , latitude, longitude] = found[0];
-    return { ...store, latitude, longitude };
+    const { latitude, longitude, coordinateDate, coordinateSource } = found[0];
+    return { ...store, latitude, longitude, coordinateDate, coordinateSource };
   });
-  if (!stores.some((store) => store.latitude !== null)) return result;
+  if (!stores.some((store) => store.coordinateSource)) return result;
+  const { coordinateSource, coordinateDate, label } = provenance(stores);
   return {
     ...result,
     stores,
-    coordinateSource: 'seoul_oa_16483',
-    coordinateDate: source.date,
-    storeNotice: `CU 공식 웹 매장명 검색입니다. 서울시 자료(${source.date})와 이름·주소가 일치하는 매장만 좌표를 표시합니다. 재고와 픽업·배달·예약 여부는 미확인입니다.`,
+    coordinateSource,
+    coordinateDate,
+    storeNotice: `CU 공식 웹 매장명 검색입니다. 서울시 자료(${label})와 이름·주소가 일치하는 매장만 좌표를 표시합니다. 재고와 픽업·배달·예약 여부는 미확인입니다.`,
   };
 }
 
@@ -83,7 +122,7 @@ export function localCuDirectory(useWebsite: boolean): CuLocalDirectory {
         cause = error;
       }
     }
-    const { date, candidates } = await nearest(latitude, longitude, keyword);
+    const candidates = await nearest(latitude, longitude, keyword);
     const stores: CuStore[] = [];
     for (const candidate of candidates) {
       const remaining = deadline - Date.now();
@@ -100,6 +139,8 @@ export function localCuDirectory(useWebsite: boolean): CuLocalDirectory {
         latitude: candidate.latitude,
         longitude: candidate.longitude,
         distanceM: candidate.distanceM,
+        coordinateSource: candidate.coordinateSource,
+        coordinateDate: candidate.coordinateDate,
         stock: null,
         deliveryYn: null,
         pickupYn: null,
@@ -107,14 +148,15 @@ export function localCuDirectory(useWebsite: boolean): CuLocalDirectory {
       });
     }
     if (!stores.length) throw cause;
+    const { coordinateSource, coordinateDate, label } = provenance(stores);
     return {
       totalCount: stores.length,
       stores,
       partial: true,
       storeSource: 'official_website',
-      coordinateSource: 'seoul_oa_16483',
-      coordinateDate: date,
-      storeNotice: `서울시 좌표(${date}) 기준 1.5km 이내 후보 중 CU 공식 웹에서 확인한 일부 매장입니다. 재고와 서비스 제공 여부는 미확인입니다.`,
+      coordinateSource,
+      coordinateDate,
+      storeNotice: `서울시 좌표(${label}) 기준 1.5km 이내 후보 중 CU 공식 웹에서 확인한 일부 매장입니다. 재고와 서비스 제공 여부는 미확인입니다.`,
     };
   };
   lookup.enrichKeyword = enrichKeyword;

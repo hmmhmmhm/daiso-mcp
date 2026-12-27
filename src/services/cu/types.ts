@@ -2,7 +2,11 @@
  * CU 서비스 전용 타입 정의
  */
 
+type SeoulSource = 'seoul_oa_16483' | 'seoul_oa_16144';
+
 export interface CuStore {
+  coordinateSource?: SeoulSource;
+  coordinateDate?: string;
   storeCode: string;
   storeName: string;
   phone: string;
@@ -22,7 +26,7 @@ export type CuDirectoryResult = {
   stores: CuStore[];
   storeSource?: 'official_website';
   storeNotice?: string;
-  coordinateSource?: 'seoul_oa_16483';
+  coordinateSource?: SeoulSource | 'seoul_oa_16483_16144';
   coordinateDate?: string;
   partial?: boolean;
 };
