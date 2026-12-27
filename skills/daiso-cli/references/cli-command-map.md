@@ -48,6 +48,23 @@ daiso get /api/oliveyoung/products --keyword 선크림 --json
 
 직접 원본 연결이 실패할 수 있다. GS25 재고 인증과 이 작업본의 실제 확인 결과는 `docs/local-cli-migration.md`를 참고한다.
 
+### 2.4.2의 추가 조회
+
+`--inquiry`는 상품과 지점을 각각 찾는다. 취급 여부와 수량은 확인하지 않는다. CU 상품안내의 분류는 간편식사, 즉석조리, 과자류, 아이스크림, 식품, 음료, 생활용품 중 하나다. 올리브영 오특을 읽으려면 사용자가 macOS Safari 방식을 선택해야 한다.
+
+```bash
+daiso cu-inventory 커피 --inquiry --category 음료 --storeKeyword 강남역 --json
+daiso gs25-inventory 오감자 --inquiry --storeKeyword 강남 --json
+daiso emart24-inventory 커피 --inquiry --storeKeyword 강남 --json
+daiso seveneleven-inventory 핫식스 --inquiry --storeKeyword 강남 --json
+daiso oliveyoung-inventory 선크림 --inquiry --storeKeyword 강남 --json
+daiso oliveyoung-products 선크림 --source deals --size 3 --json
+daiso oliveyoung-stores 강남 --source seoul --limit 2 --json
+daiso seveneleven-stores 강남 --source website --lat 37.4979 --lng 127.0276 --limit 2 --json
+```
+
+세븐일레븐 매장에서 사용자가 유료 조회를 선택한 경우에만 `--source website`를 `--source zyte`로 바꾼다. 지정한 지점명이나 지역명을 Zyte로 전송한다. 인기 검색어가 비었을 때 기획전은 `daiso seveneleven-catalog --limit 3`으로 따로 확인한다.
+
 ## 영화관
 
 ```bash

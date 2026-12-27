@@ -49,6 +49,15 @@
 
 정기 MCP smoke는 실제 상품 ID·이름·매장 코드·매장명·수량과 집계 일치를 검사합니다. 정상 수량 0은 통과하지만 수량 미확인만 있는 응답이나 요약 문장만 있는 응답은 정상 조회로 통과시키지 않습니다. 세븐일레븐 matrix는 상품 검색 외에 카탈로그 두 작업도 실제 호출합니다. 단위 테스트와 캐시된 성공만으로 PlayMCP 정상 동작을 판단하지 않고, 등록 스키마 갱신 후 플랫폼 채팅에서 실제 인수·결과를 확인합니다.
 
+## 로컬 stdio MCP의 추가 선택 사항
+
+2.4.2의 `daiso mcp --stdio`는 읽기 전용 도구 9개를 제공합니다. 아래 옵션은 로컬에서만 사용합니다. 미확인 수량을 재고 0개로 처리하지 마세요.
+
+- `find_stores`에 `{"service":"seveneleven","keyword":"강남","source":"website","latitude":37.4979,"longitude":127.0276,"limit":2}`를 입력하면 공식 점포찾기의 일치 지점 중 3km 이내를 추립니다. `source=zyte`를 지정하면 매장명이나 지역명을 Zyte에 보내며 비용이 발생할 수 있습니다. 사용자가 유료 조회를 선택한 경우에만 지정하세요.
+- `find_stores`의 `service=oliveyoung`, `source=seoul`은 [서울시 인허가 자료에서 확인한 후보](local-recovery.md#서울시-자료와-오특에서-찾기)입니다. `search_products`의 `service=oliveyoung`, `source=deals`는 사용자가 선택한 macOS Safari에서 오특과 브랜드 특가만 검색합니다.
+- `check_inventory`에 `{"service":"cu","keyword":"커피","storeKeyword":"강남역","category":"음료","inquiry":true}`를 입력하면 상품과 문의할 지점을 따로 찾습니다. `stockChecked=false`는 지점별 수량을 조회하지 않았다는 의미입니다. [편의점과 올리브영의 조회 조건](local-recovery.md#재고를-확인할-수-없을-때-상품과-지점-찾기)을 확인하세요.
+- `find_places`의 `service=places`, `source=seoul`과 `get_fuel_info`의 `region`으로 [서울시 음식점과 오피넷 시도별 공시](local-recovery.md#공개-자료로-조회하기)를 확인할 수 있습니다.
+
 ## Deprecated 하위호환
 
 기존 44개 호출 계약은 유지합니다. compare_products는 공개 이름이 그대로이며 나머지 43개 구형 이름은 deprecated 별칭입니다. 구형 이름도 동일한 / 및 /mcp의 tools/call로 호출할 수 있고 기존 인수/결과/오류 의미를 유지합니다. 성공 또는 반환된 오류 응답의 _meta.deprecated=true와 _meta.replacement는 이동할 공개 도구를 안내합니다. SDK 입력 검증 단계에서 거절된 요청에는 이 추가 정보가 없을 수 있습니다. tools/list와 공개 발견 목록에는 구형 별칭을 노출하지 않습니다.

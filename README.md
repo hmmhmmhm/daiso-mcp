@@ -36,11 +36,15 @@ node dist/bin.js inventory 1034604 --keyword 강남역 --json
 
 재고를 조회할 때는 예시의 `1034604`를 상품 검색 결과에서 선택한 ID로 바꾸세요.
 
-Zyte를 사용하려면 `node dist/bin.js setup`에서 키를 입력하고 연결을 확인하세요. npm으로 설치했다면 `daiso setup`을 사용하세요. Zyte 사용은 선택 사항입니다. 상품 검색과 상품 정보를 함께 확인하는 재고·가격 조회에 비용이 발생할 수 있습니다. 키 없이도 직접 조회를 시작할 수 있습니다.
+Zyte를 사용하려면 `node dist/bin.js setup`에서 키를 입력하고 연결을 확인하세요. npm으로 설치했다면 `daiso setup`을 사용하세요. Zyte 사용은 선택 사항입니다. 키를 설정하면 다이소 상품 검색과 상품 정보를 함께 확인하는 재고·가격 조회에 비용이 발생할 수 있습니다. 키 없이도 직접 조회를 시작할 수 있습니다.
 
 2.3.0부터 `daiso`를 실행하고 **5번**을 선택하면 인증 상태를 확인하고 설정을 바꿀 수 있습니다. 원본에 요청을 보내지 않고 상태만 보려면 `daiso setup status`를 사용하세요. 서비스별 키 발급 안내와 설정 복원 방법은 [로컬 복구 절차](docs/local-recovery.md)에 정리했습니다.
 
 2.4.0부터 `daiso oliveyoung-products 선크림`과 `daiso oliveyoung-today-deals`로 상품과 오특을 조회할 수 있습니다. CU와 세븐일레븐은 일부 매장을 공식 웹에서 확인할 수 있습니다. 매장 정보가 나와도 재고가 미확인일 수 있으니 [서비스별 확인 방법](docs/local-recovery.md#2-같은-입력으로-cli와-mcp-비교)을 참고하세요.
+
+**2.4.2부터** `daiso seveneleven-stores 강남 --source website`로 공식 점포찾기를 직접 조회합니다. `--source zyte`를 선택하면 매장명이나 지역명을 Zyte에 한 번 전송하고 비용이 발생할 수 있습니다. 좌표를 함께 입력하면 기기에서 가까운 지점을 추립니다. [점포찾기와 비용 안내](docs/local-recovery.md#세븐일레븐-매장-확인)를 확인하세요.
+
+재고를 확인하기 어려우면 `daiso cu-inventory 커피 --inquiry --category 음료 --storeKeyword 강남역`처럼 [상품과 문의할 지점을 따로 검색](docs/local-recovery.md#재고를-확인할-수-없을-때-상품과-지점-찾기)할 수 있습니다. 편의점 4사와 올리브영에서 사용할 수 있으며 지점별 취급 여부와 수량은 확인하지 않습니다. 올리브영은 [서울시 매장 후보와 Safari의 오특 상품](docs/local-recovery.md#서울시-자료와-오특에서-찾기)으로 범위가 제한됩니다.
 
 추가 인증 없이 서울의 음식점은 `daiso places 강남역 --category cafe --source seoul`로, 시도별 유가는 `daiso opinet-lowest --region 서울`로 확인할 수 있습니다. [공개 자료의 범위와 사용 예시](docs/local-recovery.md#공개-자료로-조회하기)를 확인하세요.
 

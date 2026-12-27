@@ -15,11 +15,18 @@ node dist/bin.js stores 강남역 --limit 5 --json
 node dist/bin.js inventory 1034604 --keyword 강남역 --json
 ```
 
-npm으로 설치했다면 `daiso setup`에서 Zyte 키 사용 여부를 선택할 수 있습니다. 키를 입력할 때 화면에 표시되지 않으며, 상품 검색 연결이 확인된 키만 사용자 전용 파일에 저장합니다. 이미 키를 저장했다면 같은 명령으로 연결을 확인하거나 키를 바꿀 수 있습니다. Zyte 없이도 직접 조회로 시작할 수 있습니다. 연결 확인과 Zyte를 통한 상품 검색에는 비용이 발생할 수 있습니다.
+npm으로 설치했다면 `daiso setup`에서 Zyte 키 사용 여부를 선택할 수 있습니다. 키를 입력할 때 화면에 표시되지 않으며, 상품 검색 연결이 확인된 키만 사용자 전용 파일에 저장합니다. 이미 키를 저장했다면 같은 명령으로 연결을 확인하거나 키를 바꿀 수 있습니다. Zyte 없이도 직접 조회로 시작할 수 있습니다. 연결 확인, Zyte를 통한 다이소 상품 검색, `--source zyte`를 선택한 세븐일레븐 점포찾기에는 비용이 발생할 수 있습니다.
 
 키 파일 저장과 자동 읽기는 macOS와 Linux의 POSIX 환경에서 지원합니다. 지원하지 않는 환경에서는 `ZYTE_API_KEY` 환경 변수를 설정해 사용하세요.
 
 `health`는 로컬 프로그램의 준비 상태이며 원본 서비스 상태를 확인하지 않습니다. 재고 조회의 상품 ID는 검색 결과에서 선택하세요. `--json`으로 전체 응답을 볼 수 있습니다.
+
+### 2.4.2부터 조회 방법 선택하기
+
+- 세븐일레븐은 `daiso seveneleven-stores 강남 --source website --lat 37.4979 --lng 127.0276`으로 지점명과 거리를 확인하세요. `--source zyte`로 바꾸면 매장명·지역명을 Zyte로 보내며 유료 요청이 발생할 수 있습니다. 좌표는 기기에서만 사용합니다. 점포찾기로 지점 재고는 알 수 없습니다.
+- `daiso cu-inventory 커피 --inquiry --category 음료 --storeKeyword 강남역`은 상품과 지점을 따로 찾습니다. 로컬 MCP는 `check_inventory`에서 `inquiry=true`를 지정합니다. 수량을 확인하지 않았으므로 `stockChecked=false`가 표시됩니다. [서비스별 입력과 제한](local-recovery.md#재고를-확인할-수-없을-때-상품과-지점-찾기)을 확인하세요.
+- 추가 인증 없이 서울시 매장 후보는 `daiso oliveyoung-stores 강남 --source seoul`로 찾습니다. Safari를 허용한 Mac에서는 `daiso oliveyoung-products 선크림 --source deals`로 오특과 브랜드 특가를 검색할 수 있습니다.
+- 세븐일레븐 카탈로그의 일부 목록이 실패하면 `partial=true`입니다. `available=false`인 목록의 `totalCount`는 `null`일 수 있습니다. 전부 실패했다면 오류 사유를 확인하세요.
 
 ### 2.4.0부터 매장과 상품 확인하기
 
@@ -70,7 +77,7 @@ Codex와 Claude Code에서 `daiso codex`, `daiso claude`는 `daiso-local` 등록
 
 ## 인증과 사용자별 설정
 
-로컬 다이소 상품 검색에 `daiso setup`으로 저장한 키 또는 `ZYTE_API_KEY` 환경 변수를 사용합니다. 환경 변수가 저장된 키보다 우선합니다. POSIX 환경에서 CLI와 같은 사용자 계정의 MCP 서버는 저장된 키를 자동으로 읽습니다. 상품 검색과 상품 ID로 가격을 찾는 요청에 유료 Zyte 호출이 발생할 수 있습니다. 매장·재고와 다른 서비스는 이 설정을 사용하지 않습니다. Zyte 오류는 실패로 반환하며 직접 조회로 자동 전환하지 않습니다. 키를 설정하지 않으면 기존 직접 조회를 사용합니다.
+로컬 다이소 상품 검색에 `daiso setup`으로 저장한 키 또는 `ZYTE_API_KEY` 환경 변수를 사용합니다. 환경 변수가 저장된 키보다 우선합니다. POSIX 환경에서 CLI와 같은 사용자 계정의 MCP 서버는 저장된 키를 자동으로 읽습니다. 상품 검색과 상품 ID로 가격을 찾는 요청에 유료 Zyte 호출이 발생할 수 있습니다. 세븐일레븐 공식 점포찾기는 `--source zyte` 또는 MCP `source=zyte`로 명시한 경우에만 키를 사용합니다. 다이소 매장 검색과 직접 수량 조회, 다른 서비스는 이 설정을 사용하지 않습니다. Zyte 오류는 실패로 반환하며 직접 조회로 자동 전환하지 않습니다. 키를 설정하지 않으면 기존 직접 조회를 사용합니다.
 
 GS25 재고는 인증이 필요합니다. `GS25_API_KEY`를 사용하거나, `GS25_LOCAL_ACCESS_TOKEN`과 `GS25_LOCAL_DEVICE_ID`를 함께 지정할 수 있습니다. 또는 `GS25_LOCAL_SESSION_FILE`에 비공개 세션 JSON의 절대 경로를 지정하세요. 파일은 현재 사용자가 소유한 비공개 일반 파일이어야 하며 POSIX 환경에서 지원합니다. 심볼릭 링크는 허용하지 않습니다. 환경변수와 파일 방식은 동시에 지정하지 않습니다.
 
