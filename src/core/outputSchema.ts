@@ -137,8 +137,17 @@ function createFallbackOutputSchema(toolName: string): ToolOutputSchema {
   }
 
   if (toolName.includes('catalog')) {
-    const section = z.object({ totalCount: z.number(), items: z.array(z.unknown()) });
+    const section = z.union([
+      z.object({ totalCount: z.number(), items: z.array(z.unknown()), requested: z.literal(false).optional() }),
+      z.object({
+        available: z.literal(false),
+        totalCount: z.null(),
+        items: z.array(z.unknown()).length(0),
+        error: z.object({ code: z.string(), message: z.string(), upstreamStatus: z.number().optional() }),
+      }),
+    ]);
     return {
+      partial: z.boolean().optional(),
       pages: section.optional(),
       issues: section.optional(),
       exhibitions: section.optional(),

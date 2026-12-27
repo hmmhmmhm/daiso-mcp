@@ -45,7 +45,10 @@ export interface SevenElevenSearchResult {
   collectionIds: string[];
 }
 
+export type CatalogSection = 'pages' | 'issues' | 'exhibitions';
+
 export interface SevenElevenCatalogSnapshot {
+  errors?: Partial<Record<CatalogSection, { code: string; message: string; upstreamStatus?: number }>>;
   pages: SevenElevenProduct[];
   issues: SevenElevenProduct[];
   exhibitions: Array<{

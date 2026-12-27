@@ -139,6 +139,14 @@ Safari를 허용한 Mac에서 공개 화면을 선택하려면 `daiso oliveyoung
 
 `daiso seveneleven-inventory 핫식스 --storeKeyword 강남 --storeSource website`는 앱에서 상품을, 공식 웹에서 지점을 찾습니다. MCP의 `check_inventory`에 `service=seveneleven`과 `storeSource=website`를 지정해도 같습니다. `inventory.unavailableReason=store_code_unavailable`은 웹의 지점에 재고 코드가 없어 조회를 생략했다는 뜻입니다. `confirmedStoreCount`와 `unknownStoreCount`를 함께 확인하세요. `services`는 화면에 보인 서비스 목록이며, 미표시인 항목은 이용 가능 여부를 알 수 없습니다.
 
+### 세븐일레븐 카탈로그 확인
+
+`daiso seveneleven-catalog --limit 2 --json`과 MCP `get_catalog`의 `operation=snapshot`은 상품(`pages`), 이슈 상품(`issues`), 기획전(`exhibitions`)을 구분합니다.
+
+- 목록을 정상적으로 받았는데 상품이 없으면 `totalCount=0`입니다. 아예 요청하지 않은 목록에는 `requested=false`가 붙습니다.
+- 일부만 확인한 경우 `partial=true`가 표시됩니다. 실패한 목록은 `available=false`와 `totalCount=null`을 반환합니다. `error.code`와 `error.message`를 확인하세요.
+- 요청한 목록이 모두 실패하면 오류를 반환합니다. 접근 거절과 요청 한도에 도달한 경우 같은 요청을 반복하지 마세요.
+
 ### 이마트24 수량을 읽는 방법
 
 인증이나 접근이 거절되거나 한도가 초과되면 요청을 자동 반복하지 않습니다. 매장 상세 요청이 거절되면 이미 진행 중인 요청만 마치고 나머지는 건너뜁니다. 확인한 수량은 유지됩니다. 403이 표시되면 수량은 미확인입니다. `daiso emart24-stores 강남`처럼 매장명이나 지역으로 검색하면 공식 목록에 대표번호가 있는 매장에 문의할 수 있습니다. [이마트24 안내](https://emart24.co.kr/helpdesk/faq/search?search=%EC%9E%AC%EA%B3%A0)를 참고하세요.

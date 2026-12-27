@@ -1,3 +1,4 @@
+import { catalogResponse } from '../catalogSnapshot.js';
 import type { ConvenienceTransportOptions } from '../../../utils/convenienceTransport.js';
 /**
  * 세븐일레븐 카탈로그 스냅샷 도구
@@ -33,29 +34,7 @@ async function getCatalogSnapshot(
     content: [
       {
         type: 'text',
-        text: JSON.stringify(
-          {
-            options: {
-              includeIssues,
-              includeExhibition,
-              limit,
-            },
-            pages: {
-              totalCount: result.pages.length,
-              items: result.pages.slice(0, limit),
-            },
-            issues: {
-              totalCount: result.issues.length,
-              items: result.issues.slice(0, limit),
-            },
-            exhibitions: {
-              totalCount: result.exhibitions.length,
-              items: result.exhibitions.slice(0, limit),
-            },
-          },
-          null,
-          2,
-        ),
+        text: JSON.stringify(catalogResponse(result, { includeIssues, includeExhibition, limit }), null, 2),
       },
     ],
   };

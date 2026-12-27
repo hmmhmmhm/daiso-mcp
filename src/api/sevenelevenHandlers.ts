@@ -1,3 +1,4 @@
+import { catalogResponse } from '../services/seveneleven/catalogSnapshot.js';
 import { sevenStockSummary } from '../services/seveneleven/stockSummary.js';
 import { sevenElevenPopwordResult } from '../services/seveneleven/popwords.js';
 import { isFreshOperationalRequest } from './operationalFreshness.js';
@@ -254,25 +255,7 @@ export async function handleSevenElevenGetCatalogSnapshot(c: ApiContext) {
       zyteApiKey: c.env?.ZYTE_API_KEY,
     });
 
-    return successResponse(c, {
-      options: {
-        includeIssues,
-        includeExhibition,
-        limit,
-      },
-      pages: {
-        totalCount: result.pages.length,
-        items: result.pages.slice(0, limit),
-      },
-      issues: {
-        totalCount: result.issues.length,
-        items: result.issues.slice(0, limit),
-      },
-      exhibitions: {
-        totalCount: result.exhibitions.length,
-        items: result.exhibitions.slice(0, limit),
-      },
-    });
+    return successResponse(c, catalogResponse(result, { includeIssues, includeExhibition, limit }));
   } catch (error) {
     if (error instanceof ServiceError) return serviceErrorResponse(c, error, 'seveneleven_request');
     const message = error instanceof Error ? error.message : '알 수 없는 오류가 발생했습니다.';

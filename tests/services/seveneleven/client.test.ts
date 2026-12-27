@@ -69,7 +69,7 @@ describe('seveneleven client retry defaults', () => {
     ).toBe(false);
   });
 
-  it('카탈로그 페이지 차단 시 유료 호출 없이 빈 결과를 반환한다', async () => {
+  it('카탈로그 페이지 차단 시 유료 호출 없이 원본 거절 상태를 보존한다', async () => {
     mockFetch.mockResolvedValueOnce(new Response('blocked', { status: 403 }));
     await expect(
       fetchSevenElevenCatalogSnapshot({
@@ -77,7 +77,7 @@ describe('seveneleven client retry defaults', () => {
         includeExhibition: false,
         zyteApiKey: 'worker-key',
       }),
-    ).resolves.toEqual({ pages: [], issues: [], exhibitions: [] });
+    ).rejects.toMatchObject({ code: 'SEVENELEVEN_CATALOG_DENIED', upstreamStatus: 403 });
     expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(
       mockFetch.mock.calls.some(([url]) => new URL(String(url)).hostname === 'api.zyte.com'),

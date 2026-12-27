@@ -91,13 +91,12 @@ describe('createGetCatalogSnapshotTool', () => {
     expect(parsed.exhibitions.items[0].productCount).toBe(2);
   });
 
-  it('키가 있어도 카탈로그 차단 시 유료 호출 없이 빈 결과를 반환한다', async () => {
+  it('키가 있어도 카탈로그 차단 시 유료 호출 없이 거절을 알린다', async () => {
     mockFetch.mockResolvedValueOnce(new Response('blocked', { status: 403 }));
-    const result = await createGetCatalogSnapshotTool('worker-key').handler({
+    await expect(createGetCatalogSnapshotTool('worker-key').handler({
       includeIssues: false,
       includeExhibition: false,
-    });
-    expect(JSON.parse(result.content[0].text).pages.totalCount).toBe(0);
+    })).rejects.toMatchObject({ code: 'SEVENELEVEN_CATALOG_DENIED', upstreamStatus: 403 });
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -19,6 +19,15 @@ export function clearSevenElevenReadCache(): void {
   pending.clear();
 }
 
+function readKey(path: string, body: unknown, timeout?: number) {
+  return JSON.stringify([path, body, timeout]);
+}
+
+/** 형식 검증에 실패한 응답만 버리고, 다른 섹션의 정상 캐시는 유지합니다. */
+export function discardSevenElevenRead(path: string, body: unknown, timeout: number) {
+  values.delete(readKey(path, body, timeout));
+}
+
 export async function withSevenElevenReadCache<T>(
   path: string,
   body: unknown,
@@ -27,7 +36,7 @@ export async function withSevenElevenReadCache<T>(
 ): Promise<SevenElevenApiEnvelope<T>> {
   const ttl = TTL_BY_PATH.get(path.split('?')[0]);
   if (!ttl) return request();
-  const key = JSON.stringify([path, body, timeout]);
+  const key = readKey(path, body, timeout);
   const cached = values.get(key);
   if (cached && cached.expiresAt > Date.now()) {
     return structuredClone(cached.value) as SevenElevenApiEnvelope<T>;

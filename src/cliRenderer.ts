@@ -328,9 +328,12 @@ export function renderApiEnvelope(command: string, url: URL, payload: unknown): 
     if (data.available === false) lines.push(toText(data.note));
     else lines.push(...formatCollection('인기 검색어', data.keywords));
   } else if (url.pathname === '/api/seveneleven/catalog') {
-    if (isRecord(data.pages)) lines.push(...formatCollection('카탈로그 상품', data.pages.items));
-    if (isRecord(data.issues)) lines.push(...formatCollection('이슈 상품', data.issues.items));
-    if (isRecord(data.exhibitions)) lines.push(...formatCollection('기획전', data.exhibitions.items));
+    for (const [key, label] of Object.entries({ pages: '카탈로그 상품', issues: '이슈 상품', exhibitions: '기획전' })) {
+      const section = data[key];
+      if (!isRecord(section) || section.requested === false) continue;
+      if (isRecord(section.error)) lines.push(`${label} 조회 불가. ${toText(section.error.message)}`);
+      else lines.push(...formatCollection(label, section.items));
+    }
   } else if (command === 'jp-product') {
     lines.push(`제품 상세: ${toText(data.name)}`, `가격: ${toText(data.price)} JPY`, `온라인 판매 가능: ${toText(data.onlineAvailable)}`, '매장 재고 미지원');
   } else if (command === 'product') {

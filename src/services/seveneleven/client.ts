@@ -1,3 +1,4 @@
+import { collectSevenCatalog } from './catalogSnapshot.js';
 import { parseSevenElevenPopwords } from './popwords.js';
 import { SevenElevenSearchPagination } from './searchPagination.js';
 import { hasConvenienceRelay, requestConvenienceRelay, type ConvenienceTransportOptions } from '../../utils/convenienceTransport.js';
@@ -11,7 +12,6 @@ export type { SevenElevenRequestOptions } from './transport.js';
 import { fetchJsonWithZyteFallback } from '../../utils/zyteJsonFallback.js';
 import { SEVENELEVEN_API } from './api.js';
 import type {
-  SevenElevenApiEnvelope,
   SevenElevenCatalogSnapshot,
   SevenElevenProduct,
   SevenElevenRawProduct,
@@ -343,27 +343,6 @@ function normalizeExhibitions(items: unknown[]): SevenElevenCatalogSnapshot['exh
     .filter((item) => item.exhibitionIdx > 0 || item.exhibitionName.length > 0);
 }
 
-function extractContentArray(data: unknown): unknown[] {
-  if (Array.isArray(data)) {
-    return data;
-  }
-
-  if (!data || typeof data !== 'object') {
-    return [];
-  }
-
-  const record = data as Record<string, unknown>;
-  if (Array.isArray(record.content)) {
-    return record.content;
-  }
-
-  if (Array.isArray(record.list)) {
-    return record.list;
-  }
-
-  return [];
-}
-
 export async function fetchSevenElevenCatalogSnapshot(
   options: ConvenienceTransportOptions & {
     includeIssues?: boolean;
@@ -372,40 +351,6 @@ export async function fetchSevenElevenCatalogSnapshot(
     zyteApiKey?: string;
   } = {},
 ): Promise<SevenElevenCatalogSnapshot> {
-  const { includeIssues = true, includeExhibition = true, timeout = 15000, zyteApiKey } = options;
-
-  const tasks: Array<Promise<SevenElevenApiEnvelope<unknown>>> = [
-    requestSevenElevenJson<unknown>(SEVENELEVEN_API.PRODUCT_PAGES_PATH, 'GET', null, { ...options, timeout, zyteApiKey }),
-    includeIssues
-      ? requestSevenElevenJson<unknown>(SEVENELEVEN_API.PRODUCT_ISSUES_PATH, 'GET', null, {
-          ...options,
-          timeout,
-          zyteApiKey,
-        })
-      : Promise.resolve({ data: { content: [] } }),
-    includeExhibition
-      ? requestSevenElevenJson<unknown>(SEVENELEVEN_API.EXHIBITION_MAIN_PATH, 'GET', null, {
-          ...options,
-          timeout,
-          zyteApiKey,
-        })
-      : Promise.resolve({ data: [] }),
-  ];
-
-  if (hasConvenienceRelay(options)) {
-    const [pages, issues, exhibitions] = await Promise.all(tasks);
-    return { pages: normalizeProducts(extractContentArray(pages.data)), issues: normalizeProducts(extractContentArray(issues.data)), exhibitions: normalizeExhibitions(extractContentArray(exhibitions.data)) };
-  }
-  const [pagesResult, issuesResult, exhibitionsResult] = await Promise.allSettled(tasks);
-
-  const pagesData = pagesResult.status === 'fulfilled' ? pagesResult.value.data : [];
-  const issuesData = issuesResult.status === 'fulfilled' ? issuesResult.value.data : [];
-  const exhibitionData = exhibitionsResult.status === 'fulfilled' ? exhibitionsResult.value.data : [];
-
-  return {
-    pages: normalizeProducts(extractContentArray(pagesData)),
-    issues: normalizeProducts(extractContentArray(issuesData)),
-    exhibitions: normalizeExhibitions(extractContentArray(exhibitionData)),
-  };
+  return collectSevenCatalog(options, { products: normalizeProducts, exhibitions: normalizeExhibitions });
 }
 /* c8 ignore stop */
