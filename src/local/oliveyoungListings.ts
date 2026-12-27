@@ -1,5 +1,6 @@
-/** 로컬에서 Safari 사용을 허용한 뒤 명시적으로 선택하는 공개 상품·매장 검색입니다. */
+/** 출처를 명시하면 해당 검색만 실행합니다. 서울시 자료에는 Safari가 필요하지 않습니다. */
 import * as z from 'zod';
+import { seoulOliveyoung, seoulStoreQuery } from './seoulOliveyoung.js';
 import type { ToolRegistration } from '../core/types.js';
 import { runInSafari } from './oliveyoungSession.js';
 import { readListing, type ListingQuery } from './oliveyoungListingPage.js';
@@ -34,6 +35,18 @@ async function lookup(
   enabled: boolean,
   signal?: AbortSignal,
 ) {
+  if (kind === 'stores' && args.source === 'seoul') {
+    const parsed = seoulStoreQuery.safeParse({
+      ...args,
+      latitude: args.latitude ?? args.lat,
+      longitude: args.longitude ?? args.lng,
+    });
+    if (!parsed.success)
+      throw new ListingInputError(
+        '서울 매장명·지역이나 서울 주변 위도와 경도를 함께 입력하세요. 첫 페이지에서 1~20곳을 조회할 수 있습니다.',
+      );
+    return seoulOliveyoung(parsed.data, signal);
+  }
   if (args.source !== 'website') throw new ListingInputError(usage);
   if (!enabled) throw new ListingInputError(permission);
   if (['lat', 'lng', 'latitude', 'longitude'].some((key) => args[key] !== undefined))
@@ -79,7 +92,16 @@ export async function listOliveyoungCli(url: URL, enabled: boolean, signal: Abor
             ? 504
             : 502;
     return Response.json(
-      { success: false, error: { code: 'OLIVEYOUNG_WEBSITE_FAILED', message } },
+      {
+        success: false,
+        error: {
+          code:
+            url.searchParams.get('source') === 'seoul'
+              ? 'OLIVEYOUNG_SEOUL_FAILED'
+              : 'OLIVEYOUNG_WEBSITE_FAILED',
+          message,
+        },
+      },
       { status },
     );
   }
@@ -90,11 +112,12 @@ export function withOliveyoungListings(tool: ToolRegistration, enabled: boolean)
   if (!products && tool.name !== 'oliveyoung_find_nearby_stores') return tool;
   const schema = {
     ...tool.metadata.inputSchema,
-    source: z
-      .literal('website')
+    source: (products ? z.literal('website') : z.enum(['website', 'seoul']))
       .optional()
       .describe(
-        'Safari 사용 설정 후 선택 가능. 온라인 상품이나 픽업 매장을 키워드로 검색하며 브라우저 방문 기록에 남을 수 있습니다.',
+        products
+          ? 'website는 Safari 설정 후 온라인 상품을 검색합니다. 검색어가 방문 기록에 남을 수 있습니다.'
+          : 'seoul은 서울시 인허가 자료로 상호 또는 좌표 3km 이내 후보를 찾습니다. 영업·재고 미확인. website는 Safari 설정 후 픽업 매장을 검색하며 방문 기록에 남을 수 있습니다.',
       ),
     // 좌표를 생략하면 기존 도구의 처리기에서 서울 기본 위치를 적용합니다.
     ...(!products ? { latitude: z.number().optional(), longitude: z.number().optional() } : {}),

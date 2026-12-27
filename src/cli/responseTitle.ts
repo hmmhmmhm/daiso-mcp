@@ -9,7 +9,7 @@ export function responseTitle(command: string, path: string, data: unknown): str
   if (command === 'compare' && Array.isArray(data.errors) && data.errors.length)
     return '일부 서비스 조회 실패';
   if (path === '/api/seveneleven/popwords' && data.available === false) return '인기 검색어 미제공';
-  if (path === '/api/cu/stores' && data.partial === true) return '매장 일부 조회';
+  if ((path === '/api/cu/stores' || path === '/api/oliveyoung/stores') && data.partial === true) return '매장 일부 조회';
   if (path === '/api/seveneleven/inventory') {
     const stores = inventory.stores;
     if (

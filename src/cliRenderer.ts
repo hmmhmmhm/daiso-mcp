@@ -310,7 +310,7 @@ export function renderApiEnvelope(command: string, url: URL, payload: unknown): 
   if (data.provider === 'seoulOpenData') lines.push(toText(data.notice));
   if (data.sourceType === 'official_website')
     lines.push(typeof data.notice === 'string' ? `한국석유공사 오피넷 (원/L) · ${data.notice}` : '한국석유공사 오피넷 전국 평균판매가격 공시 기준 (원/L)');
-  if (data.storeSource === 'official_website') lines.push(toText(data.storeNotice));
+  if (data.storeSource === 'official_website' || data.storeSource === 'seoul_oa_16070') lines.push(toText(data.storeNotice));
   const theater = Array.isArray(data.theaters) ? data.theaters[0] : data.resolvedTheater;
   if (isRecord(theater) && typeof theater.coordinateSource === 'string')
     lines.push('거리 계산에 ' + theater.coordinateSource + '를 사용했습니다.');

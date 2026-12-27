@@ -388,6 +388,8 @@ export const COMMAND_DETAIL: Record<CommandName, string[]> = {
   'oliveyoung-stores': [
     'daiso oliveyoung-stores [매장명] [--lat 위도 --lng 경도] [--pageIdx N] [--limit N] [--json]',
     '예) daiso oliveyoung-stores 강남 --lat 37.4979 --lng 127.0276 --limit 3',
+    '서울은 --source seoul로 인허가 자료에서 매장명이나 주소를 검색합니다. 좌표를 주면 3km 이내로 좁힙니다. 영업·재고 미확인.',
+    '예) daiso oliveyoung-stores --source seoul --lat 37.4979 --lng 127.0276 --limit 3',
     'Safari 설정 후 daiso oliveyoung-stores 강남 --source website로 픽업매장을 찾을 수 있습니다. 좌표는 생략하세요.',
     '좌표를 생략하면 서울시청을 기준으로 검색합니다.',
   ],
