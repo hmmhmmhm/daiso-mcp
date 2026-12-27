@@ -43,9 +43,9 @@ export const COMMAND_OPTION_ALLOWLISTS = {
   'dtryx-movies': ['help', 'json', 'keyword', 'cinemaCode', 'brandCode', 'includePlayDates', 'timeoutMs'],
   'dtryx-seats': ['help', 'json', 'cinemaCode', 'brandCode', 'playDate', 'movieName', 'limit', 'timeoutMs'],
   'opinet-average': ['help', 'json', 'timeoutMs'],
-  'opinet-lowest': ['help', 'json', 'fuelCode', 'areaCode', 'count', 'timeoutMs'],
-  'opinet-around': ['help', 'json', 'location', 'lat', 'lng', 'latitude', 'longitude', 'x', 'y', 'radiusMeters', 'fuelCode', 'sort', 'timeoutMs'],
-  'opinet-station': ['help', 'json', 'stationId', 'timeoutMs'],
+  'opinet-lowest': ['help', 'json', 'region', 'fuelCode', 'areaCode', 'count', 'timeoutMs'],
+  'opinet-around': ['help', 'json', 'region', 'location', 'lat', 'lng', 'latitude', 'longitude', 'x', 'y', 'radiusMeters', 'fuelCode', 'sort', 'timeoutMs'],
+  'opinet-station': ['help', 'json', 'region', 'stationId', 'timeoutMs'],
   'cgv-theaters': ['help', 'json', 'keyword', 'regionCode', 'playDate', 'lat', 'lng', 'limit'],
   'cgv-movies': ['help', 'json', 'keyword', 'playDate', 'theaterCode', 'movieCode', 'lat', 'lng'],
   'cgv-timetable': [

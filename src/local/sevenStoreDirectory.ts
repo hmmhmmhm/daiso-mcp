@@ -1,4 +1,4 @@
-import { publicText } from './publicText.js';
+import { publicText } from '../utils/publicText.js';
 /** 세븐일레븐 공식 점포찾기의 매장명 검색 전용입니다. 지도 순번은 점포 코드가 아닙니다. */
 import { validKoreanCoordinates } from '../utils/geocode.js';
 import { HttpError } from '../utils/http.js';

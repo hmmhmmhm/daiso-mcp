@@ -43,6 +43,7 @@ export interface AppBindings {
   NAVER_CLIENT_ID?: string;
   NAVER_CLIENT_SECRET?: string;
   OPINET_API_KEY?: string;
+  OPINET_LOCAL_STATIONS?: import('../services/opinet/types.js').OpinetLocalStations;
   OPINET_LOCAL_AVERAGE?: import('../services/opinet/types.js').OpinetLocalAverage;
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;

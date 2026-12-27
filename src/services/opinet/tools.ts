@@ -1,3 +1,4 @@
+import type { OpinetLocalStations } from './types.js';
 import type { GeocodeOptions } from '../../utils/geocode.js';
 import * as z from 'zod';
 import type { McpToolResponse, ToolRegistration } from '../../core/types.js';
@@ -35,7 +36,13 @@ export function createOpinetAveragePricesTool(
   };
 }
 
-export function createOpinetLowestStationsTool(apiKey?: string): ToolRegistration {
+function regionField(local?: OpinetLocalStations): Record<string, z.ZodType> {
+  return local
+    ? { region: z.string().optional().describe('시도 이름(예: 서울). API 키 없이 해당 시도 공시만 조회합니다. 주변 검색에는 좌표를 입력하세요.') }
+    : {};
+}
+
+export function createOpinetLowestStationsTool(apiKey?: string, localStations?: OpinetLocalStations): ToolRegistration {
   return {
     name: 'opinet_get_lowest_price_stations',
     metadata: {
@@ -47,19 +54,20 @@ export function createOpinetLowestStationsTool(apiKey?: string): ToolRegistratio
           .optional()
           .default('B027')
           .describe('유종 코드: B027 휘발유, D047 경유, B034 고급휘발유, C004 실내등유, K015 자동차부탄'),
+        ...regionField(localStations),
         areaCode: z.string().optional().describe('오피넷 지역 코드. 미입력 시 전국 기준'),
         count: z.number().optional().default(10).describe('최저가 결과 수(1~20)'),
         timeoutMs: z.number().optional().default(10000).describe('요청 제한 시간(ms)'),
       },
     },
-    handler: (async (args: { fuelCode?: string; areaCode?: string; count?: number; timeoutMs?: number }) =>
+    handler: (async (args: { region?: string; fuelCode?: string; areaCode?: string; count?: number; timeoutMs?: number }) =>
       buildTextResponse(
-        await fetchOpinetLowestStations(args, { apiKey, timeoutMs: args.timeoutMs }),
+        await fetchOpinetLowestStations(args, { apiKey, localStations, region: args.region, timeoutMs: args.timeoutMs }),
       )) as (args: unknown) => Promise<McpToolResponse>,
   };
 }
 
-export function createOpinetStationsAroundTool(apiKey?: string, googleMapsApiKey?: string, geocodeOptions: GeocodeOptions = {}): ToolRegistration {
+export function createOpinetStationsAroundTool(apiKey?: string, googleMapsApiKey?: string, geocodeOptions: GeocodeOptions & { localStations?: OpinetLocalStations } = {}): ToolRegistration {
   return {
     name: 'opinet_search_stations_around',
     metadata: {
@@ -67,6 +75,7 @@ export function createOpinetStationsAroundTool(apiKey?: string, googleMapsApiKey
       description:
         'KATEC x/y, 위도/경도, 또는 장소 키워드 기준 반경 내 주유소를 가격순 또는 거리순으로 조회합니다.',
       inputSchema: {
+        ...regionField(geocodeOptions.localStations),
         x: z.number().optional().describe('기준 위치 X좌표(KATEC)'),
         y: z.number().optional().describe('기준 위치 Y좌표(KATEC)'),
         latitude: z.number().optional().describe('위도(WGS84)'),
@@ -83,6 +92,7 @@ export function createOpinetStationsAroundTool(apiKey?: string, googleMapsApiKey
       },
     },
     handler: (async (args: {
+      region?: string;
       x?: number;
       y?: number;
       latitude?: number;
@@ -94,25 +104,26 @@ export function createOpinetStationsAroundTool(apiKey?: string, googleMapsApiKey
       timeoutMs?: number;
     }) =>
       buildTextResponse(
-        await fetchOpinetStationsAround(args, { ...geocodeOptions, apiKey, googleMapsApiKey, timeoutMs: args.timeoutMs }),
+        await fetchOpinetStationsAround(args, { ...geocodeOptions, apiKey, googleMapsApiKey, region: args.region, timeoutMs: args.timeoutMs }),
       )) as (args: unknown) => Promise<McpToolResponse>,
   };
 }
 
-export function createOpinetStationDetailTool(apiKey?: string): ToolRegistration {
+export function createOpinetStationDetailTool(apiKey?: string, localStations?: OpinetLocalStations): ToolRegistration {
   return {
     name: 'opinet_get_station_detail',
     metadata: {
       title: '오피넷 주유소 상세정보',
       description: '오피넷 주유소 ID로 상세 정보, 부가시설, 유종별 가격을 조회합니다.',
       inputSchema: {
+        ...regionField(localStations),
         stationId: z.string().describe('오피넷 주유소 ID'),
         timeoutMs: z.number().optional().default(10000).describe('요청 제한 시간(ms)'),
       },
     },
-    handler: (async (args: { stationId: string; timeoutMs?: number }) =>
+    handler: (async (args: { region?: string; stationId: string; timeoutMs?: number }) =>
       buildTextResponse(
-        await fetchOpinetStationDetail(args.stationId, { apiKey, timeoutMs: args.timeoutMs }),
+        await fetchOpinetStationDetail(args.stationId, { apiKey, localStations, region: args.region, timeoutMs: args.timeoutMs }),
       )) as (args: unknown) => Promise<McpToolResponse>,
   };
 }

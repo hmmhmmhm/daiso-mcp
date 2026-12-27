@@ -32,6 +32,8 @@ const BRAND_NAMES: Record<string, string> = {
 };
 
 interface OpinetClientOptions {
+  region?: string;
+  localStations?: import('./types.js').OpinetLocalStations;
   localAverage?: import('./types.js').OpinetLocalAverage;
   apiKey?: string;
   googleMapsApiKey?: string;
@@ -54,10 +56,11 @@ function getProcessEnvValue(name: string): string | undefined {
   return typeof process !== 'undefined' ? process.env[name] : undefined;
 }
 
-function requireApiKey(apiKey: string | undefined): string {
+function requireApiKey(apiKey: string | undefined, local = false): string {
   const resolved = apiKey?.trim() || getProcessEnvValue('OPINET_API_KEY')?.trim();
   if (!resolved) {
-    throw new Error('OPINET_API_KEY 환경 변수가 필요합니다. daiso setup opinet으로 설정하세요.');
+    const hint = local ? ' 시도 한 곳의 공시는 CLI --region 서울 또는 MCP region=서울로 키 없이 조회할 수 있습니다. 주변 검색에는 좌표를 사용하세요.' : '';
+    throw new Error('OPINET_API_KEY 환경 변수가 필요합니다. daiso setup opinet으로 설정하세요.' + hint);
   }
   return resolved;
 }
@@ -132,7 +135,7 @@ async function fetchOpinetJson(
     url.searchParams.set(key, value);
   }
   url.searchParams.set('out', 'json');
-  const apiKey = requireApiKey(options.apiKey);
+  const apiKey = requireApiKey(options.apiKey, !!options.localStations);
   url.searchParams.set('certkey', apiKey);
 
   const parsed = await fetchProviderJson<OpinetEnvelope>('오피넷', url, {
@@ -225,6 +228,10 @@ export async function fetchOpinetLowestStations(
 ): Promise<OpinetLowestStationsResult> {
   const fuelCode = normalizeFuelCode(params.fuelCode);
   const count = Math.min(Math.max(Math.trunc(params.count ?? 10), 1), 20);
+  if (options.localStations && options.region !== undefined) {
+    if (params.areaCode) throw new Error('region과 areaCode를 함께 사용할 수 없습니다.');
+    return options.localStations.lowest(options.region, fuelCode, count, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  }
   const apiParams: Record<string, string> = {
     prodcd: fuelCode,
     cnt: String(count),
@@ -260,8 +267,19 @@ export async function fetchOpinetStationsAround(
   },
   options: OpinetClientOptions = {},
 ): Promise<OpinetAroundStationsResult> {
+  const radiusMeters = Math.min(Math.max(Math.trunc(params.radiusMeters ?? 3000), 100), 5000);
+  const sort = normalizeOpinetSort(params.sort);
+  if (options.localStations && options.region !== undefined) {
+    // 위치명과 정밀 좌표를 보내지 않고 지정된 시도 공시에서 거리를 계산합니다.
+    if (params.location?.trim()) throw new Error('지역별 공시에서는 위치명 대신 좌표를 입력하세요.');
+    const code = normalizeFuelCode(params.fuelCode);
+    const location = await resolveOpinetLocation(params);
+    return options.localStations.around(
+      options.region, code, location, radiusMeters, sort, options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    );
+  }
   // 조회할 수 없는 요청의 위치명을 카카오나 네이버에 먼저 보내지 않습니다.
-  const apiKey = requireApiKey(options.apiKey);
+  const apiKey = requireApiKey(options.apiKey, !!options.localStations);
   const fuelCode = normalizeFuelCode(params.fuelCode);
   const resolvedLocation = await resolveOpinetLocation(params, {
     kakaoRestApiKey: options.kakaoRestApiKey,
@@ -270,8 +288,6 @@ export async function fetchOpinetStationsAround(
     timeoutMs: options.timeoutMs,
     fetchImpl: options.fetchImpl,
   });
-  const radiusMeters = Math.min(Math.max(Math.trunc(params.radiusMeters ?? 3000), 100), 5000);
-  const sort = normalizeOpinetSort(params.sort);
   const payload = await fetchOpinetJson(
     'aroundAll.do',
     {
@@ -314,6 +330,9 @@ export async function fetchOpinetStationDetail(
     throw new Error('주유소 ID를 입력해주세요.');
   }
 
+  if (options.localStations && options.region !== undefined) {
+    return options.localStations.detail(options.region, id, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  }
   const payload = await fetchOpinetJson('detailById.do', { id }, options);
   const rows = unwrapOil(payload);
   const matches = rows.filter((row) => toStringValue(row.UNI_ID) === id);

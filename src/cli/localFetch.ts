@@ -1,4 +1,5 @@
 import { handleLocalDaisoInventoryByName } from './inventoryByName.js';
+import { localOpinetStations } from '../local/opinetRegion.js';
 import { readOpinetAverage } from '../local/opinetAverage.js';
 import { localCuDirectory } from '../local/cuStoreDirectory.js';
 import { localSevenDirectory } from '../local/sevenStoreDirectory.js';
@@ -78,6 +79,7 @@ export function createLocalCliFetch(readSettings = () => process.env): typeof fe
       NAVER_CLIENT_SECRET: settings.NAVER_CLIENT_SECRET,
       KAKAO_REST_API_KEY: settings.KAKAO_REST_API_KEY,
       OPINET_API_KEY: settings.OPINET_API_KEY,
+      OPINET_LOCAL_STATIONS: localOpinetStations,
       OPINET_LOCAL_AVERAGE: readOpinetAverage,
     };
     if (url.pathname.startsWith('/api/oliveyoung/') && settings.DAISO_OLIVEYOUNG_SAFARI === '1')

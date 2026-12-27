@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { publicText } from '../../src/local/publicText.js';
+import { publicText } from '../../src/utils/publicText.js';
 
 it('한글이 바이트 경계에서 나뉘어도 크기를 정확히 계산하고 스트림 잠금을 해제한다', async () => {
   const bytes = new TextEncoder().encode('한글');

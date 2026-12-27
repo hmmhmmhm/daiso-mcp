@@ -1,4 +1,4 @@
-import { HttpError } from '../utils/http.js';
+import { HttpError } from './http.js';
 
 /** 공개 웹 문서를 크기 한도 안에서 읽습니다. 잘못된 문자나 잘린 응답은 사용하지 않습니다. */
 export async function publicText(response: Response, maxBytes: number, invalid: string) {

@@ -17,6 +17,8 @@ export interface OpinetStationSummary {
   brandName: string;
   name: string;
   price: number | null;
+  tradeDate?: string;
+  tradeTime?: string;
   distanceMeters?: number | null;
   address?: string;
   roadAddress?: string;
@@ -35,6 +37,7 @@ export interface OpinetStationDetail extends OpinetStationSummary {
   isKpetroCertified?: boolean;
   prices: Array<{
     productCode: string;
+    productName?: string;
     price: number | null;
     tradeDate: string;
     tradeTime: string;
@@ -54,7 +57,24 @@ export interface OpinetAveragePricesResult {
   prices: OpinetAveragePrice[];
 }
 
-export interface OpinetLowestStationsResult {
+export interface OpinetRegionInfo {
+  sourceType?: 'official_website';
+  sourceUrl?: string;
+  region?: string;
+  notice?: string;
+}
+
+export interface OpinetLocalStations {
+  lowest(region: string, fuel: OpinetFuelCode, count: number, timeout: number): Promise<OpinetLowestStationsResult>;
+  around(
+    region: string, fuel: OpinetFuelCode,
+    location: import('./location.js').ResolvedOpinetLocation,
+    radius: number, sort: OpinetSort, timeout: number,
+  ): Promise<OpinetAroundStationsResult>;
+  detail(region: string, stationId: string, timeout: number): Promise<OpinetStationDetailResult>;
+}
+
+export interface OpinetLowestStationsResult extends OpinetRegionInfo {
   provider: 'opinet';
   source: '한국석유공사 오피넷';
   fetchedAt: string;
@@ -64,7 +84,7 @@ export interface OpinetLowestStationsResult {
   stations: OpinetStationSummary[];
 }
 
-export interface OpinetAroundStationsResult {
+export interface OpinetAroundStationsResult extends OpinetRegionInfo {
   provider: 'opinet';
   source: '한국석유공사 오피넷';
   fetchedAt: string;
@@ -87,7 +107,7 @@ export interface OpinetAroundStationsResult {
   stations: OpinetStationSummary[];
 }
 
-export interface OpinetStationDetailResult {
+export interface OpinetStationDetailResult extends OpinetRegionInfo {
   provider: 'opinet';
   source: '한국석유공사 오피넷';
   fetchedAt: string;

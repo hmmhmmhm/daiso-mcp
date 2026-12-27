@@ -21,6 +21,15 @@ function parseInteger(value: string | undefined): number | undefined {
   return parsed === undefined ? undefined : Math.trunc(parsed);
 }
 
+function stationOptions(c: ApiContext) {
+  return {
+    region: c.req.query('region'),
+    localStations: c.env?.OPINET_LOCAL_STATIONS,
+    apiKey: c.env?.OPINET_API_KEY,
+    timeoutMs: parseInteger(c.req.query('timeoutMs')),
+  };
+}
+
 export async function handleOpinetAveragePrices(c: ApiContext) {
   try {
     const result = await fetchOpinetAveragePrices({
@@ -42,10 +51,7 @@ export async function handleOpinetLowestStations(c: ApiContext) {
         areaCode: c.req.query('areaCode') || c.req.query('area'),
         count: parseInteger(c.req.query('count') || c.req.query('cnt')),
       },
-      {
-        apiKey: c.env?.OPINET_API_KEY,
-        timeoutMs: parseInteger(c.req.query('timeoutMs')),
-      },
+      stationOptions(c),
     );
     return successResponse(c, result, { total: result.count, page: 1, pageSize: result.count });
   } catch (error) {
@@ -83,11 +89,7 @@ export async function handleOpinetStationsAround(c: ApiContext) {
         fuelCode: c.req.query('fuelCode') || c.req.query('prodcd'),
         sort: c.req.query('sort'),
       },
-      {
-        apiKey: c.env?.OPINET_API_KEY,
-        ...geocodeBindings(c.env),
-        timeoutMs: parseInteger(c.req.query('timeoutMs')),
-      },
+      { ...stationOptions(c), ...geocodeBindings(c.env) },
     );
     return successResponse(c, result, { total: result.count, page: 1, pageSize: result.count });
   } catch (error) {
@@ -102,10 +104,7 @@ export async function handleOpinetStationDetail(c: ApiContext) {
   }
 
   try {
-    const result = await fetchOpinetStationDetail(stationId, {
-      apiKey: c.env?.OPINET_API_KEY,
-      timeoutMs: parseInteger(c.req.query('timeoutMs')),
-    });
+    const result = await fetchOpinetStationDetail(stationId, stationOptions(c));
     return successResponse(c, result, { total: result.station ? 1 : 0, page: 1, pageSize: result.station ? 1 : 0 });
   } catch (error) {
     return errorResponse(c, 'OPINET_DETAIL_FAILED', getErrorMessage(error), 500);

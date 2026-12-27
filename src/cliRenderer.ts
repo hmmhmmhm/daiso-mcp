@@ -119,7 +119,8 @@ function formatCollection(title: string, items: unknown): string[] {
     }
     if (
       entry.price === null &&
-      ['재고 항목', '유가 목록', '주유소 목록', '주유소'].includes(title)
+      ['재고 항목', '유가 목록', '주유소 목록', '주유소'].includes(title) &&
+      !(title === '주유소' && Array.isArray(entry.prices) && entry.prices.length)
     ) {
       detail += ' / 가격 확인 불가';
     } else if (price !== undefined) {
@@ -133,11 +134,12 @@ function formatCollection(title: string, items: unknown): string[] {
       entry.remainingSeats === null ? '잔여 좌석 확인 불가' : entry.remainingSeats !== undefined ? `잔여 좌석 ${toText(entry.remainingSeats)}` : undefined,
       entry.brand,
       entry.hours,
-      entry.address ?? entry.storeAddress,
+      entry.address || entry.roadAddress || entry.storeAddress,
       entry.distance !== undefined && entry.distance !== null ? `${toText(entry.distance)}km` : undefined,
       entry.distanceKm !== undefined && entry.distanceKm !== null ? `${toText(entry.distanceKm)}km` : undefined,
       entry.distanceMeters !== undefined && entry.distanceMeters !== null ? `${toText(entry.distanceMeters)}m` : undefined,
       entry.tradeDate ? `기준일 ${toText(entry.tradeDate)}` : undefined,
+      entry.tradeTime ? `보고 시각 ${toText(entry.tradeTime)}` : undefined,
       entry.distanceM !== undefined && entry.distanceM !== null ? `${toText(entry.distanceM)}m` : undefined,
       entry.quantity !== undefined ? `수량 ${inventoryText(entry.quantity)}` : undefined,
       entry.stock !== undefined ? `수량 ${inventoryText(entry.stock)}` : undefined,
@@ -302,7 +304,8 @@ export function renderApiEnvelope(command: string, url: URL, payload: unknown): 
 
   const data = envelope.data;
   const oy = url.pathname.startsWith('/api/oliveyoung/');
-  if (data.sourceType === 'official_website') lines.push('한국석유공사 오피넷 전국 평균판매가격 공시 기준 (원/L)');
+  if (data.sourceType === 'official_website')
+    lines.push(typeof data.notice === 'string' ? `한국석유공사 오피넷 (원/L) · ${data.notice}` : '한국석유공사 오피넷 전국 평균판매가격 공시 기준 (원/L)');
   if (data.storeSource === 'official_website') lines.push(toText(data.storeNotice));
   const theater = Array.isArray(data.theaters) ? data.theaters[0] : data.resolvedTheater;
   if (isRecord(theater) && typeof theater.coordinateSource === 'string')

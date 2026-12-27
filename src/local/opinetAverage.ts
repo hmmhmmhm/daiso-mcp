@@ -1,7 +1,7 @@
 /** 키가 없는 로컬 사용자를 위한 한국석유공사 전국 주유소 평균판매가격 표입니다. */
 import type { OpinetAveragePricesResult } from '../services/opinet/types.js';
 import { HttpError } from '../utils/http.js';
-import { publicText } from './publicText.js';
+import { publicText } from '../utils/publicText.js';
 
 const url = 'https://www.opinet.co.kr/user/dopttot/doptTotSelect.do';
 const invalid = '오피넷에서 최근 전국 평균판매가격을 확인하지 못했습니다.';

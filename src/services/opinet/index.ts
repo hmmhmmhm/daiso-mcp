@@ -15,6 +15,7 @@ const OPINET_METADATA: ServiceMetadata = {
 };
 
 interface OpinetServiceOptions {
+  localStations?: import('./types.js').OpinetLocalStations;
   localAverage?: import('./types.js').OpinetLocalAverage;
   apiKey?: string;
   googleMapsApiKey?: string;
@@ -31,9 +32,9 @@ class OpinetService implements ServiceProvider {
   getTools(): ToolRegistration[] {
     return [
       createOpinetAveragePricesTool(this.options.apiKey, this.options.localAverage),
-      createOpinetLowestStationsTool(this.options.apiKey),
+      createOpinetLowestStationsTool(this.options.apiKey, this.options.localStations),
       createOpinetStationsAroundTool(this.options.apiKey, this.options.googleMapsApiKey, this.options),
-      createOpinetStationDetailTool(this.options.apiKey),
+      createOpinetStationDetailTool(this.options.apiKey, this.options.localStations),
     ];
   }
 }
