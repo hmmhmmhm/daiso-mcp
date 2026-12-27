@@ -13,6 +13,7 @@ const PLACES_METADATA: ServiceMetadata = {
 };
 
 interface PlacesServiceOptions {
+  localPlaces?: import('./types.js').LocalPlaces;
   naverClientId?: string;
   naverClientSecret?: string;
 }
@@ -24,7 +25,7 @@ class PlacesService implements ServiceProvider {
 
   getTools(): ToolRegistration[] {
     return [
-      createSearchNearbyPlacesTool(this.options.naverClientId, this.options.naverClientSecret),
+      createSearchNearbyPlacesTool(this.options.naverClientId, this.options.naverClientSecret, this.options.localPlaces),
     ];
   }
 }

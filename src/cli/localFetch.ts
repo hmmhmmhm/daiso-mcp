@@ -1,4 +1,5 @@
 import { handleLocalDaisoInventoryByName } from './inventoryByName.js';
+import { searchSeoulPlaces } from '../local/seoulPlaces.js';
 import { localOpinetStations } from '../local/opinetRegion.js';
 import { readOpinetAverage } from '../local/opinetAverage.js';
 import { localCuDirectory } from '../local/cuStoreDirectory.js';
@@ -75,6 +76,7 @@ export function createLocalCliFetch(readSettings = () => process.env): typeof fe
       GS25_API_KEY: settings.GS25_API_KEY,
       GS25_LOCAL_STOCK_FETCH: localGs25SessionFromEnvironment(settings),
       GS25_PREPARE_INVENTORY: prepareLocalGs25Inventory(settings),
+      LOCAL_PLACES: searchSeoulPlaces,
       NAVER_CLIENT_ID: settings.NAVER_CLIENT_ID,
       NAVER_CLIENT_SECRET: settings.NAVER_CLIENT_SECRET,
       KAKAO_REST_API_KEY: settings.KAKAO_REST_API_KEY,

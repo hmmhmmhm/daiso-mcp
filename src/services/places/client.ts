@@ -1,5 +1,5 @@
 import { fetchProviderJson } from '../../utils/providerJson.js';
-import type { PlaceCategory, PlacesSearchResult, NearbyPlace } from './types.js';
+import type { LocalPlaces, PlaceCategory, PlacesSearchResult, NearbyPlace } from './types.js';
 
 interface NaverLocalItem {
   title?: string;
@@ -134,6 +134,7 @@ function normalizePlace(item: NaverLocalItem): NearbyPlace {
 
 export async function searchNaverLocalPlaces(
   args: SearchNaverLocalPlacesArgs,
+  local = false,
 ): Promise<PlacesSearchResult> {
   if (args.start !== undefined && args.start !== 1) throw new Error(NAVER_START_ERROR);
   const naverClientId = args.naverClientId?.trim() || getProcessEnvValue('NAVER_CLIENT_ID')?.trim();
@@ -141,7 +142,8 @@ export async function searchNaverLocalPlaces(
     args.naverClientSecret?.trim() || getProcessEnvValue('NAVER_CLIENT_SECRET')?.trim();
 
   if (!naverClientId || !naverClientSecret) {
-    throw new Error('NAVER_CLIENT_ID와 NAVER_CLIENT_SECRET 환경 변수가 필요합니다. daiso setup naver로 설정하세요.');
+    const hint = local ? ' 서울 음식점은 인증 없이 CLI --source seoul 또는 MCP source=seoul로 인허가 자료를 조회할 수 있습니다.' : '';
+    throw new Error('NAVER_CLIENT_ID와 NAVER_CLIENT_SECRET 환경 변수가 필요합니다. daiso setup naver로 설정하세요.' + hint);
   }
 
   const category = args.category ?? 'all';
@@ -185,4 +187,16 @@ export async function searchNaverLocalPlaces(
     count: places.length,
     places,
   };
+}
+
+/** 서울시 검색은 명시적으로 선택했을 때만 사용하고 네이버 인증값을 전달하지 않습니다. */
+export function searchPlaces(
+  args: SearchNaverLocalPlacesArgs,
+  source?: string,
+  local?: LocalPlaces,
+) {
+  if (source === undefined || source === 'naver') return searchNaverLocalPlaces(args, !!local);
+  if (source !== 'seoul' || !local) throw new Error('사용할 수 없는 장소 검색 출처입니다. source를 확인하세요.');
+  const { location, keyword, category, limit, sort, timeoutMs } = args;
+  return local({ location, keyword, category, limit, sort, timeoutMs });
 }

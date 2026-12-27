@@ -12,8 +12,21 @@ export interface NearbyPlace {
   raw: Record<string, unknown>;
 }
 
+export type LocalPlaces = (input: {
+  location?: string;
+  keyword?: string;
+  category?: PlaceCategory;
+  limit?: number;
+  sort?: 'random' | 'comment';
+  timeoutMs?: number;
+}) => Promise<PlacesSearchResult>;
+
 export interface PlacesSearchResult {
-  provider: 'naverLocal';
+  provider: 'naverLocal' | 'seoulOpenData';
+  sourceUrls?: string[];
+  notice?: string;
+  partial?: boolean;
+  fetchedAt?: string;
   searchMode: 'keyword';
   query: string;
   category: PlaceCategory;

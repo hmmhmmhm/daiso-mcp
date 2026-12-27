@@ -2,7 +2,7 @@
  * 장소 검색 GET API 핸들러
  */
 import { type ApiContext, errorResponse, successResponse } from './response.js';
-import { NAVER_START_ERROR, searchNaverLocalPlaces } from '../services/places/client.js';
+import { NAVER_START_ERROR, searchPlaces } from '../services/places/client.js';
 import type { PlaceCategory } from '../services/places/types.js';
 import { getErrorMessage } from '../core/errors.js';
 
@@ -32,7 +32,7 @@ export async function handlePlacesSearch(c: ApiContext) {
   }
 
   try {
-    const result = await searchNaverLocalPlaces({
+    const result = await searchPlaces({
       naverClientId: c.env?.NAVER_CLIENT_ID,
       naverClientSecret: c.env?.NAVER_CLIENT_SECRET,
       location,
@@ -40,7 +40,7 @@ export async function handlePlacesSearch(c: ApiContext) {
       category,
       limit,
       sort,
-    });
+    }, c.req.query('source'), c.env?.LOCAL_PLACES);
 
     return successResponse(c, result, {
       total: result.totalCount,

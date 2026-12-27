@@ -3,10 +3,11 @@
  */
 import * as z from 'zod';
 import type { McpToolResponse, ToolRegistration } from '../../../core/types.js';
-import { NAVER_START_ERROR, searchNaverLocalPlaces } from '../client.js';
-import type { PlaceCategory } from '../types.js';
+import { NAVER_START_ERROR, searchPlaces } from '../client.js';
+import type { LocalPlaces, PlaceCategory } from '../types.js';
 
 interface SearchNearbyPlacesArgs {
+  source?: string;
   location?: string;
   keyword?: string;
   category?: PlaceCategory;
@@ -18,8 +19,8 @@ interface SearchNearbyPlacesArgs {
   naverClientSecret?: string;
 }
 
-async function searchNearbyPlaces(args: SearchNearbyPlacesArgs): Promise<McpToolResponse> {
-  const result = await searchNaverLocalPlaces(args);
+async function searchNearbyPlaces(args: SearchNearbyPlacesArgs, local?: LocalPlaces): Promise<McpToolResponse> {
+  const result = await searchPlaces(args, args.source, local);
 
   return {
     content: [
@@ -35,7 +36,11 @@ async function searchNearbyPlaces(args: SearchNearbyPlacesArgs): Promise<McpTool
 export function createSearchNearbyPlacesTool(
   naverClientId?: string,
   naverClientSecret?: string,
+  localPlaces?: LocalPlaces,
 ): ToolRegistration {
+  const extra: Record<string, z.ZodType> = localPlaces
+    ? { source: z.enum(['naver', 'seoul']).optional().describe('기본 naver. seoul은 서울시 인허가 자료에서 상호나 주소를 검색하며 검색어를 서울시에 보냅니다.') }
+    : {};
   return {
     name: 'places_search_nearby',
     metadata: {
@@ -43,6 +48,7 @@ export function createSearchNearbyPlacesTool(
       description:
         '네이버 지역 검색으로 특정 지역의 음식점, 카페, 디저트 가게 등 주변 장소를 키워드 기반으로 찾습니다.',
       inputSchema: {
+        ...extra,
         location: z.string().optional().describe('지역/역/주소 키워드 (예: 강남역, 성수동)'),
         keyword: z.string().optional().describe('검색어 (예: 라멘, 브런치, 조용한 카페)'),
         category: z
@@ -77,6 +83,6 @@ export function createSearchNearbyPlacesTool(
         ...args,
         naverClientId: args.naverClientId || naverClientId,
         naverClientSecret: args.naverClientSecret || naverClientSecret,
-      })) as (args: unknown) => Promise<McpToolResponse>,
+      }, localPlaces)) as (args: unknown) => Promise<McpToolResponse>,
   };
 }

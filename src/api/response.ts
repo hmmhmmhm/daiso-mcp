@@ -40,6 +40,7 @@ export interface AppBindings {
   GS25_PREPARE_INVENTORY?: () => Promise<typeof fetch | undefined>;
   GOOGLE_MAPS_API_KEY?: string;
   KAKAO_REST_API_KEY?: string;
+  LOCAL_PLACES?: import('../services/places/types.js').LocalPlaces;
   NAVER_CLIENT_ID?: string;
   NAVER_CLIENT_SECRET?: string;
   OPINET_API_KEY?: string;

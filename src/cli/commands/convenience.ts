@@ -44,7 +44,7 @@ export async function handlePlaces(options: string[], deps: CliDeps): Promise<nu
     return printCommandHelp('places', deps.writeOut, deps.writeErr);
   }
 
-  const location = parsed.positionals[0];
+  const location = parsed.positionals.join(' ').trim();
   if (location) {
     parsed.options = { location, ...parsed.options };
   }

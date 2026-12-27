@@ -229,11 +229,12 @@ export const COMMAND_DETAIL: Record<CommandName, string[]> = {
   places: [
     '명령: places',
     '설명: 네이버 지역 검색으로 음식점, 카페, 디저트 가게 등 주변 장소를 검색합니다.',
-    '사용법: daiso places <location> [--category cafe|restaurant|food|dessert|all] [--keyword 검색어] [--limit N] [--json]',
+    '사용법: daiso places <location> [--source naver|seoul] [--category cafe|restaurant|food|dessert|all] [--keyword 검색어] [--limit N] [--json]',
     '필수: <location> 또는 --keyword',
     '옵션: --category, --keyword, --limit, --start, --sort, --json',
     '네이버 지역 검색은 최대 5건까지 제공합니다. --start는 생략하거나 1을 지정하세요.',
-    '예시: daiso places 강남역 --category cafe --limit 5',
+    '키 없이 검색하려면 --source seoul을 지정하세요. 서울시 인허가 자료로 상호나 주소를 검색하며 검색어를 서울시에 보냅니다.',
+    '예시: daiso places 강남역 --source seoul --category cafe --limit 5',
     '예시: daiso places 성수동 --keyword 브런치 --limit 5',
   ],
   'cu-stores': [

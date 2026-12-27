@@ -304,6 +304,7 @@ export function renderApiEnvelope(command: string, url: URL, payload: unknown): 
 
   const data = envelope.data;
   const oy = url.pathname.startsWith('/api/oliveyoung/');
+  if (data.provider === 'seoulOpenData') lines.push(toText(data.notice));
   if (data.sourceType === 'official_website')
     lines.push(typeof data.notice === 'string' ? `한국석유공사 오피넷 (원/L) · ${data.notice}` : '한국석유공사 오피넷 전국 평균판매가격 공시 기준 (원/L)');
   if (data.storeSource === 'official_website') lines.push(toText(data.storeNotice));

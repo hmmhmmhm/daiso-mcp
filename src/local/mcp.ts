@@ -8,6 +8,7 @@ import { createDaisoJpService } from '../services/daisoJp/index.js';
 import { createMegaboxService } from '../services/megabox/index.js';
 import { createLotteCinemaService } from '../services/lottecinema/index.js';
 import { createEmart24Service } from '../services/emart24/index.js';
+import { searchSeoulPlaces } from './seoulPlaces.js';
 import { localOpinetStations } from './opinetRegion.js';
 import { readOpinetAverage } from './opinetAverage.js';
 import { localCuDirectory } from './cuStoreDirectory.js';
@@ -47,7 +48,7 @@ export function createLocalMcpServer(): McpServer {
   }));
   registry.register(createCgvService);
   registry.register(createDtryxService);
-  registry.register(createPlacesService);
+  registry.register(() => createPlacesService({ localPlaces: searchSeoulPlaces }));
   registry.register(() => createOpinetService({ localAverage: readOpinetAverage, localStations: localOpinetStations }));
   registry.register(createCompareService);
   const tools = registry.getAllTools();
