@@ -22,6 +22,7 @@ import { createCompareService } from '../services/compare/index.js';
 import { COMPACT_CATALOG } from '../core/compact/catalog.js';
 import { createCompactToolsForGroups } from '../core/compact/tools.js';
 import { localGs25SessionFromEnvironment, prepareLocalGs25Inventory } from './gs25SessionFetch.js';
+import { withInquiry } from './inquiryRoutes.js';
 import { createLocalRequestCoalescer } from './coalesce.js';
 
 export function createLocalMcpServer(): McpServer {
@@ -53,7 +54,7 @@ export function createLocalMcpServer(): McpServer {
     routes: group.routes.filter((route) => supported.has(route.legacy)),
   })).filter((group) => group.routes.length > 0);
   const coalesce = createLocalRequestCoalescer();
-  const compact = createCompactToolsForGroups(tools, groups).map((tool) => ({
+  const compact = createCompactToolsForGroups(tools, groups).map(withInquiry).map((tool) => ({
     ...tool,
     handler: coalesce(tool.name, tool.handler),
     metadata: {

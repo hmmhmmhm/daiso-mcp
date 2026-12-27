@@ -13,6 +13,7 @@ import { printHelp, printCommandHelp } from './cliHelp.js';
 import { createDefaultDeps } from './cli/deps.js';
 import type { CliDeps } from './cli/types.js';
 import { DEFAULT_BASE_URL, DEFAULT_MCP_URL } from './cli/constants.js';
+import { handleInquiry, inquiryCommand } from './cli/commands/inquiry.js';
 import { parseCliArgs } from './cli/args.js';
 import { jsonCommandError, safeMessage } from './cli/apiFailure.js';
 import { validateCommandOptions, type CliOptionCommand } from './cli/commandOptions.js';
@@ -212,6 +213,8 @@ async function dispatchCli(argv: string[], resolvedDeps: CliDeps): Promise<numbe
     return 1;
   }
 
+  if (inquiryCommand(command) && options.some((arg) => arg === '--inquiry' || arg.startsWith('--inquiry=')))
+    return handleInquiry(command, options, resolvedDeps);
   if (command === 'jp-products' || command === 'jp-stores') return await handleJapanSearch(command, options, resolvedDeps);
   if (command === 'jp-product') return await handleJapanProduct(options, resolvedDeps);
   if (command === 'get') return await handleGet(options, resolvedDeps);

@@ -49,6 +49,7 @@ export function printHelp(writeOut: (message: string) => void): void {
   writeOut('  daiso display-location 1034604 04515');
   writeOut('  daiso places 강남역 --category cafe --limit 5');
   writeOut('  daiso cu-inventory 과자 --storeKeyword 강남');
+  writeOut('  daiso cu-inventory 커피 --inquiry --category 음료 --storeKeyword 강남 (수량 조회 없이 상품과 문의할 지점 검색)');
   writeOut('  daiso cgv-theaters 강남 --limit 5');
   writeOut('  daiso cgv-timetable --playDate 20260307 --theaterCode 0056');
   writeOut('  daiso lottecinema-theaters --keyword "안산 중앙역" --limit 5');
@@ -85,6 +86,15 @@ export function printCommandHelp(
   const detail = COMMAND_DETAIL[command as CommandName];
   for (const line of detail) {
     writeOut(line);
+  }
+  if (/^(cu|gs25|emart24|seveneleven|oliveyoung)-inventory$/.test(command)) {
+    const cu = command === 'cu-inventory';
+    const olive = command === 'oliveyoung-inventory';
+    writeOut('  --inquiry는 상품 최대 3개와 문의할 지점을 따로 검색합니다. 수량 조회와 전화 발신은 하지 않습니다.');
+    writeOut('  --storeKeyword 필수. --storeLimit 1~5 (기본 2). 다른 재고 옵션과 함께 쓸 수 없습니다.');
+    if (cu) writeOut('  --category 필수. 간편식사, 즉석조리, 과자류, 아이스크림, 식품, 음료, 생활용품 중 하나를 고르세요.');
+    if (olive) writeOut('  daiso setup oliveyoung safari를 선택한 Mac에서 오특과 서울 지점 후보만 확인합니다.');
+    writeOut(`  daiso ${command} ${olive ? '선크림' : '커피'} --inquiry${cu ? ' --category 음료' : ''} --storeKeyword 강남`);
   }
 
   return 0;

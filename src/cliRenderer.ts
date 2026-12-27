@@ -1,8 +1,6 @@
 import { responseTitle } from './cli/responseTitle.js';
 import { oliveyoungProducts } from './cli/oliveyoungRenderer.js';
-/**
- * CLI 응답 렌더러
- */
+/** CLI 응답 렌더러 */
 
 interface ApiEnvelope {
   success?: boolean;
@@ -152,11 +150,11 @@ function formatCollection(title: string, items: unknown): string[] {
       entry.remainQuantity !== undefined ? `수량 ${inventoryText(entry.remainQuantity)}` : undefined,
       entry.o2oRemainQuantity !== undefined ? `수량 ${inventoryText(entry.o2oRemainQuantity)}` : undefined,
       entry.stockLabel,
+      title === '상품 후보' && entry.storeAvailabilityUrl ? '구매 가능 매장 확인 ' + toText(entry.storeAvailabilityUrl) : undefined,
     ].filter((value): value is string | number | boolean => value !== undefined);
     if (detailParts.length > 0) {
       detail += ` / ${detailParts.map(toText).join(' / ')}`;
     }
-
     lines.push(detail);
   }
 
@@ -306,6 +304,8 @@ export function renderApiEnvelope(command: string, url: URL, payload: unknown): 
   }
 
   const data = envelope.data;
+  if (data.mode === 'inventory_inquiry')
+    return [toText(data.notice), ...formatCollection('상품 후보', data.products), ...formatCollection('문의할 지점 후보', data.stores)].join('\n');
   const oy = url.pathname.startsWith('/api/oliveyoung/');
   if (data.provider === 'seoulOpenData') lines.push(toText(data.notice));
   if (data.sourceType === 'official_website')

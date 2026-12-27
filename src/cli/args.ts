@@ -26,7 +26,7 @@ export function parseCliArgs(args: string[]): { positionals: string[]; options: 
     }
 
     const key = withoutPrefix;
-    if (key === 'json' || key === 'help') {
+    if (key === 'json' || key === 'help' || key === 'inquiry') {
       options[key] = 'true';
       continue;
     }

@@ -1,3 +1,4 @@
+import { inquiryResponse } from '../local/inquiryRoutes.js';
 import { handleLocalDaisoInventoryByName } from './inventoryByName.js';
 import { searchSeoulPlaces } from '../local/seoulPlaces.js';
 import { localOpinetStations } from '../local/opinetRegion.js';
@@ -71,6 +72,8 @@ export function createLocalCliFetch(readSettings = () => process.env): typeof fe
         { status: 501 },
       );
     }
+    if (url.searchParams.has('inquiry') || (url.pathname.endsWith('/inventory') && url.searchParams.has('category')))
+      return inquiryResponse(request, url, readSettings().DAISO_OLIVEYOUNG_SAFARI === '1');
     // raw GET에도 서비스별 출처 선택을 적용합니다. 잘못된 출처를 생략한 채 조회하지 않습니다.
     const sourcePaths = ['/api/places/search', '/api/cu/stores', '/api/seveneleven/stores',
       '/api/oliveyoung/products', '/api/oliveyoung/stores'];
