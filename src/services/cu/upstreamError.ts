@@ -24,6 +24,6 @@ export function cuConnectionError(error: unknown, stores: boolean) {
   const reason = isCuConnectTimeout(error) ? '연결 시간 초과' : '연결 실패';
   const hint = stores
     ? '좌표를 빼고 매장명으로 검색하세요. 예) daiso cu-stores 강남'
-    : '재고를 확인하지 못했습니다. 포켓CU에서 확인하세요.';
+    : '재고를 확인하지 못했습니다. 포켓CU에서 확인하세요. 가까운 매장 정보는 daiso cu-stores 매장명 --source website로 확인할 수 있습니다.';
   return new CuConnectionError(`CU ${reason}. ${hint}`, { cause: error });
 }

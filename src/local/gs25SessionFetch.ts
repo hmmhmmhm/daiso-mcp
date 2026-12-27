@@ -87,7 +87,7 @@ export function prepareLocalGs25Inventory(environment = process.env) {
     }
     throw new ServiceError(
       'GS25_LOCAL_AUTH_REQUIRED',
-      'GS25 재고 인증이 필요합니다. daiso setup gs25로 본인 세션을 지정하거나 GS25_API_KEY를 설정하세요. 로컬 CLI/MCP는 운영 중계의 GS25_AUTH_SESSION_FILE을 자동으로 사용하지 않습니다.',
+      'GS25 재고 인증이 필요합니다. daiso setup gs25로 본인 세션을 지정하거나 GS25_API_KEY를 설정하세요. 로컬 CLI/MCP는 운영 중계의 GS25_AUTH_SESSION_FILE을 자동으로 사용하지 않습니다. 인증이 없으면 우리동네GS 앱의 재고찾기를 이용하세요.',
       503,
       false,
     );

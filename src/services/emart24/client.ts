@@ -264,7 +264,7 @@ export async function searchEmart24StockByStores(
     headers: EMART24_JSON_HEADERS,
   }).catch((error: unknown) => {
     if (error instanceof HttpError && error.status === 403) {
-      throw new HttpError(403, 'Forbidden', '', undefined, '이마트24 재고 요청이 거부되었습니다. 수량은 미확인입니다.');
+      throw new HttpError(403, 'Forbidden', '', undefined, '이마트24 재고 요청이 거부되었습니다. 수량은 미확인입니다. daiso emart24-stores 매장명으로 연락처를 찾아 지점에 확인하세요.');
     }
     throw error;
   });
