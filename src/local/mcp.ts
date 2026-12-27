@@ -1,3 +1,4 @@
+import { createLocalCuService, createLocalSevenService } from './storeSources.js';
 /** Local stdio MCP server. It calls the Daiso service directly without the hosted API. */
 import { packageVersion } from './packageVersion.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -11,9 +12,6 @@ import { createEmart24Service } from '../services/emart24/index.js';
 import { searchSeoulPlaces } from './seoulPlaces.js';
 import { localOpinetStations } from './opinetRegion.js';
 import { readOpinetAverage } from './opinetAverage.js';
-import { localCuDirectory } from './cuStoreDirectory.js';
-import { createCuService } from '../services/cu/index.js';
-import { createSevenElevenService } from '../services/seveneleven/index.js';
 import { createLocalOliveyoungService } from './oliveyoungSafari.js';
 import { createGs25Service } from '../services/gs25/index.js';
 import { createCgvService } from '../services/cgv/index.js';
@@ -24,7 +22,6 @@ import { createCompareService } from '../services/compare/index.js';
 import { COMPACT_CATALOG } from '../core/compact/catalog.js';
 import { createCompactToolsForGroups } from '../core/compact/tools.js';
 import { localGs25SessionFromEnvironment, prepareLocalGs25Inventory } from './gs25SessionFetch.js';
-import { localSevenDirectory } from './sevenStoreDirectory.js';
 import { createLocalRequestCoalescer } from './coalesce.js';
 
 export function createLocalMcpServer(): McpServer {
@@ -34,12 +31,8 @@ export function createLocalMcpServer(): McpServer {
   registry.register(createMegaboxService);
   registry.register(createLotteCinemaService);
   registry.register(createEmart24Service);
-  registry.register(() => createCuService({
-    localCuDirectory: localCuDirectory(process.env.DAISO_CU_STORE_SOURCE === 'website'),
-  }));
-  registry.register(() => createSevenElevenService({
-    localStoreDirectory: localSevenDirectory(process.env.DAISO_SEVEN_STORE_SOURCE === 'website'),
-  }));
+  registry.register(createLocalCuService);
+  registry.register(createLocalSevenService);
   registry.register(createLocalOliveyoungService);
   registry.register(() => createGs25Service({
     apiKey: process.env.GS25_API_KEY,

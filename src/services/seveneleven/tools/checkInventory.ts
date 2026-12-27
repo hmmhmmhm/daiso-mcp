@@ -1,3 +1,4 @@
+import { sevenStockSummary } from '../stockSummary.js';
 import type { ConvenienceTransportOptions } from '../../../utils/convenienceTransport.js';
 /**
  * 세븐일레븐 재고 확인 도구
@@ -89,6 +90,7 @@ async function checkInventory(args: CheckInventoryArgs, zyteApiKey?: string, tra
             stockError: result.stockError,
             note,
             inventory: {
+              ...sevenStockSummary(result),
               totalStoreCount: result.totalStoreCount,
               inStockStoreCount: result.inStockStoreCount,
               count: result.stores.length,

@@ -27,7 +27,7 @@ export const COMMAND_OPTION_ALLOWLISTS = {
     'page', 'size', 'sort', 'includeSoldOut', 'timeoutMs',
   ],
   'oliveyoung-today-deals': ['help', 'json', 'timeoutMs'],
-  'cu-stores': ['help', 'json', 'keyword', 'lat', 'lng', 'limit'],
+  'cu-stores': ['help', 'json', 'source', 'keyword', 'lat', 'lng', 'limit'],
   'cu-inventory': [
     'help',
     'json',
@@ -143,9 +143,10 @@ export const COMMAND_OPTION_ALLOWLISTS = {
   'gs25-products': ['help', 'json', 'serviceCode', 'limit'],
   'gs25-inventory': ['help', 'json', 'itemCode', 'storeKeyword', 'lat', 'lng', 'serviceCode', 'storeLimit'],
   'seveneleven-products': ['help', 'json', 'query', 'page', 'size', 'sort'],
-  'seveneleven-stores': ['help', 'json', 'keyword', 'limit'],
+  'seveneleven-stores': ['help', 'json', 'source', 'keyword', 'limit'],
   'seveneleven-inventory': [
     'help',
+    'storeSource',
     'json',
     'keyword',
     'storeKeyword',

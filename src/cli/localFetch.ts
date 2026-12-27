@@ -2,6 +2,7 @@ import { handleLocalDaisoInventoryByName } from './inventoryByName.js';
 import { searchSeoulPlaces } from '../local/seoulPlaces.js';
 import { localOpinetStations } from '../local/opinetRegion.js';
 import { readOpinetAverage } from '../local/opinetAverage.js';
+import { selectStoreDirectory } from '../local/storeSources.js';
 import { localCuDirectory } from '../local/cuStoreDirectory.js';
 import { localSevenDirectory } from '../local/sevenStoreDirectory.js';
 import { listOliveyoungCli } from '../local/oliveyoungListings.js';
@@ -70,10 +71,24 @@ export function createLocalCliFetch(readSettings = () => process.env): typeof fe
         { status: 501 },
       );
     }
+    // raw GET에도 서비스별 출처 선택을 적용합니다. 잘못된 출처를 생략한 채 조회하지 않습니다.
+    const sourcePaths = ['/api/places/search', '/api/cu/stores', '/api/seveneleven/stores',
+      '/api/oliveyoung/products', '/api/oliveyoung/stores'];
+    const selectedSource = url.searchParams.getAll('source');
+    const selectedDirectory = url.searchParams.getAll('storeSource');
+    if ((selectedSource.length && (!sourcePaths.includes(url.pathname) || selectedSource.length > 1)) ||
+        (selectedDirectory.length && (url.pathname !== '/api/seveneleven/inventory' || selectedDirectory.length > 1)) ||
+        (url.pathname === '/api/opinet/average' && url.searchParams.has('region'))) {
+      return Response.json({ success: false, error: {
+        code: 'INVALID_DATA_SOURCE', message: '이 서비스에서 지원하는 조회 출처를 한 번만 입력하세요.',
+      } }, { status: 400 });
+    }
+    const directory = selectStoreDirectory(url);
+    if (directory instanceof Response) return directory;
     const settings = readSettings();
     const bindings: AppBindings = {
-      CU_LOCAL_DIRECTORY: settings.DAISO_CU_STORE_SOURCE === 'website' ? cuWebsite : cuAuto,
-      SEVEN_LOCAL_DIRECTORY: settings.DAISO_SEVEN_STORE_SOURCE === 'website' ? website : auto,
+      CU_LOCAL_DIRECTORY: directory === 'cu' || settings.DAISO_CU_STORE_SOURCE === 'website' ? cuWebsite : cuAuto,
+      SEVEN_LOCAL_DIRECTORY: directory === 'seveneleven' || settings.DAISO_SEVEN_STORE_SOURCE === 'website' ? website : auto,
       GS25_API_KEY: settings.GS25_API_KEY,
       GS25_LOCAL_STOCK_FETCH: localGs25SessionFromEnvironment(settings),
       GS25_PREPARE_INVENTORY: prepareLocalGs25Inventory(settings),

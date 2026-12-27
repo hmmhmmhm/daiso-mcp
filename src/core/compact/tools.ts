@@ -138,6 +138,10 @@ export function createCompactToolsForGroups(
         const ignored = Object.keys(input).filter(
           (key) => !Object.hasOwn(target.metadata.inputSchema, key),
         );
+        // 조회 출처를 생략한 채 다른 원본에 검색어나 위치를 보내지 않습니다.
+        if (ignored.includes('source') || ignored.includes('storeSource') ||
+          (group.name === 'get_fuel_info' && ignored.includes('region')))
+          throw new Error('이 서비스에서 지원하지 않는 조회 출처입니다. source, storeSource 또는 region을 확인하세요.');
         const result = await target.handler(z.object(target.metadata.inputSchema).parse(input));
         if (ignored.length === 0 || result.isError) return result;
         return {

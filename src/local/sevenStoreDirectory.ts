@@ -23,6 +23,33 @@ function decode(value: string) {
     .trim();
 }
 
+// 점포찾기의 아이콘만 해석합니다. 예약과 당일픽업, 택배를 서로 다른 서비스로 표시합니다.
+const services = new Map([
+  ['24h', '24시간'],
+  ['cafe', '세븐카페'],
+  ['basket', '당일픽업'],
+  ['smartpick', '스마트픽'],
+  ['reserve', '사전예약'],
+  ['parcel', '택배'],
+  ['locker', '무인 락커'],
+  ['cd', 'CD'],
+  ['chicken', '치킨'],
+  ['medical', '의약품'],
+  ['bakery', '베이커리'],
+  ['aed', '자동심장충격기'],
+]);
+
+function readServices(html: string) {
+  const labels = new Set<string>();
+  for (const image of html.matchAll(
+    /<img\b[^>]*?\ssrc=["'](?:\/front\/img\/util\/new\/)?ico_(\w+)\.png["'][^>]*>/gi,
+  )) {
+    const label = services.get(image[1]);
+    if (label) labels.add(label);
+  }
+  return [...labels];
+}
+
 function compact(value: string) {
   return value.replace(/\s+/g, '').toLowerCase();
 }
@@ -33,7 +60,7 @@ export function parseSevenStoreDirectory(
   limit: number,
 ): SevenElevenStoreSearchResult {
   const input = html.match(/<input\b[^>]*\bid="storeText"[^>]*\bvalue="([^"]*)"/i)?.[1];
-  const section = html.split('class="list_stroe type02"')[1];
+  const section = html.replace(/<!--[\s\S]*?-->/g, '').split('class="list_stroe type02"')[1];
   const list = section?.match(/<ul>([\s\S]*?)<\/ul>/i)?.[1];
   if (!input || compact(decode(input)) !== compact(query) || !list) throw new Error(invalid);
 
@@ -67,13 +94,15 @@ export function parseSevenStoreDirectory(
     const key = JSON.stringify([storeName, address]);
     if (seen.has(key)) continue;
     seen.add(key);
+    const labels = readServices(fields[0][1]);
     stores.push({
       storeCode: '',
       storeName,
       address,
       latitude,
       longitude,
-      pickupEnabled: fields[0][1].includes('ico_basket.png'),
+      pickupEnabled: labels.includes('당일픽업') ? true : null,
+      services: labels,
       deliveryEnabled: null,
       closeYn: '',
     });
@@ -105,7 +134,10 @@ async function readDirectory(query: string, limit: number, timeout: number) {
 export function localSevenDirectory(useWebsite: boolean): SevenElevenStoreDirectory {
   let unavailableUntil = 0;
   return async (query, limit, timeout, direct) => {
-    if (!query || query.length > 100) return direct();
+    if (!query || query.length > 100) {
+      if (useWebsite) throw new Error('공식 점포찾기는 매장명이나 지역을 1~100자로 입력하세요.');
+      return direct();
+    }
     const deadline = Date.now() + timeout;
     if (!useWebsite && Date.now() >= unavailableUntil) {
       try {

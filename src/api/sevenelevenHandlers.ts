@@ -1,3 +1,4 @@
+import { sevenStockSummary } from '../services/seveneleven/stockSummary.js';
 import { sevenElevenPopwordResult } from '../services/seveneleven/popwords.js';
 import { isFreshOperationalRequest } from './operationalFreshness.js';
 import { ServiceError } from '../core/errors.js';
@@ -194,6 +195,7 @@ export async function handleSevenElevenCheckInventory(c: ApiContext) {
         stockError: result.stockError,
         note,
         inventory: {
+          ...sevenStockSummary(result),
           totalStoreCount: result.totalStoreCount,
           inStockStoreCount: result.inStockStoreCount,
           count: result.stores.length,

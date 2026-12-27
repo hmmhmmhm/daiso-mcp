@@ -16,7 +16,7 @@ function row([name, addr, code]: string[]) {
     <td><address><a onclick="searchLatLng('주소','${code}')">서울 ${addr}, 1층</a></address></td></tr>`;
 }
 function search(...pages: string[]) {
-  const fn = vi.fn(async () => new Response(pages.shift() ?? ''));
+  const fn = vi.fn(async () => new Response(pages.shift() ?? '<tr><td>등록된 게시물이 없습니다.</td></tr>'));
   vi.stubGlobal('fetch', fn);
   return fn;
 }

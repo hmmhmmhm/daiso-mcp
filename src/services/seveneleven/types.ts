@@ -63,7 +63,8 @@ export interface SevenElevenStore {
   address: string;
   latitude: number;
   longitude: number;
-  pickupEnabled: boolean;
+  pickupEnabled: boolean | null;
+  services?: string[];
   deliveryEnabled: boolean | null;
   closeYn: string;
 }
@@ -87,6 +88,7 @@ export interface SevenElevenStoreSearchResult extends StoreDirectoryInfo {
 }
 
 export interface SevenElevenStockStore {
+  services?: string[];
   storeCode: string;
   storeName: string;
   address: string;

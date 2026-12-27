@@ -243,6 +243,7 @@ export const COMMAND_DETAIL: Record<CommandName, string[]> = {
     '사용법: daiso cu-stores [keyword] [--lat 값] [--lng 값] [--limit N] [--json]',
     '옵션: --keyword, --lat, --lng, --limit, --json',
     '예시: daiso cu-stores 강남',
+    '공식 웹 검색은 --source website를 붙이세요. 좌표 검색은 서울 1.5km 이내 대조한 최대 4곳입니다.',
     '예시: daiso cu-stores --lat 37.498 --lng 127.027 --limit 10',
   ],
   'cu-inventory': [
@@ -416,9 +417,11 @@ export const COMMAND_DETAIL: Record<CommandName, string[]> = {
     '필수: <keyword>',
     '옵션: --limit, --json',
     '예시: daiso seveneleven-stores 안산 중앙역 --limit 10',
+    '공식 점포찾기를 바로 사용하려면 --source website를 붙이세요. 재고용 코드는 제공되지 않습니다.',
   ],
   'seveneleven-inventory': [
     '명령: seveneleven-inventory',
+    '--storeSource website와 --storeKeyword를 함께 쓰면 공식 웹에서 지점을 찾습니다. 상품 검색은 앱을 사용하고 재고는 미확인입니다.',
     '설명: 세븐일레븐 재고 API를 호출합니다.',
     '사용법: daiso seveneleven-inventory <keyword> [--storeKeyword 값] [--storeLimit N] [--page N] [--size N] [--json]',
     '필수: <keyword>',

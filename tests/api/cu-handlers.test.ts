@@ -104,7 +104,7 @@ describe('handleCuFindStores', () => {
   });
 
   it('유효하지 않은 좌표면 location을 null로 반환한다', async () => {
-    mockFetch.mockResolvedValue(new Response('<table><tbody></tbody></table>'));
+    mockFetch.mockResolvedValue(new Response('<table><tbody><tr><td>등록된 게시물이 없습니다.</td></tr></tbody></table>'));
 
     const ctx = createMockContext({ keyword: '강남', lat: 'abc', lng: 'def' });
     await handleCuFindStores(ctx);

@@ -14,6 +14,7 @@ export interface CuStore {
   deliveryYn: boolean | null;
   pickupYn: boolean | null;
   reserveYn: boolean | null;
+  services?: string[];
 }
 
 export type CuDirectoryResult = {
@@ -26,10 +27,19 @@ export type CuDirectoryResult = {
   partial?: boolean;
 };
 
-export type CuLocalDirectory = (
-  args: { latitude?: number; longitude?: number; keyword: string; limit: number; timeout: number },
-  direct: () => Promise<CuDirectoryResult>,
-) => Promise<CuDirectoryResult>;
+export interface CuLocalDirectory {
+  (
+    args: {
+      latitude?: number;
+      longitude?: number;
+      keyword: string;
+      limit: number;
+      timeout: number;
+    },
+    direct: () => Promise<CuDirectoryResult>,
+  ): Promise<CuDirectoryResult>;
+  enrichKeyword?: (result: CuDirectoryResult) => Promise<CuDirectoryResult>;
+}
 
 export interface CuStockItem {
   itemCode: string;
@@ -39,6 +49,7 @@ export interface CuStockItem {
   pickupYn: boolean | null;
   deliveryYn: boolean | null;
   reserveYn: boolean | null;
+  services?: string[];
 }
 
 interface CuStoreRecord {

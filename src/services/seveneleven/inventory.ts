@@ -364,6 +364,7 @@ export async function checkSevenElevenInventory(
   } else {
     stockAvailable = false;
     resultStores = selectedStores.map((store) => ({
+      ...(store.services ? { services: store.services } : {}),
       storeCode: store.storeCode,
       storeName: store.storeName,
       address: store.address,

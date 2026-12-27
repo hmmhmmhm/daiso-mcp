@@ -77,7 +77,7 @@ export async function handleCuStores(options: string[], deps: CliDeps): Promise<
     return printCommandHelp('cu-stores', deps.writeOut, deps.writeErr);
   }
 
-  const keyword = parsed.positionals[0];
+  const keyword = parsed.positionals.join(' ').trim();
   if (keyword) {
     parsed.options.keyword = keyword;
   }
@@ -384,7 +384,7 @@ export async function handleSevenElevenStores(options: string[], deps: CliDeps):
     deps,
     path: '/api/seveneleven/stores',
     configure: (parsed) => {
-      const keyword = parsed.positionals[0] || parsed.options.keyword;
+      const keyword = parsed.positionals.join(' ').trim() || parsed.options.keyword;
       if (!keyword) {
         return 'seveneleven-stores 명령은 검색어가 필요합니다. 예: daiso seveneleven-stores 안산 중앙역';
       }

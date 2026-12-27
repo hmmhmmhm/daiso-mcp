@@ -39,11 +39,25 @@ export async function lookupCuStores(args: CuStoreArgs, options: CuRequestOption
     throw new CuStoreInputError('INVALID_LIMIT', 'limit은 1부터 100까지의 정수로 입력해주세요.');
   }
   const direct = () => fetchCuStores({ latitude, longitude, searchWord: keyword }, options);
-  const result: CuDirectoryResult =
-    options.localCuDirectory && !hasConvenienceRelay(options) && (latitude !== undefined || !keyword)
-      ? await options.localCuDirectory({ latitude, longitude, keyword, limit, timeout: options.timeout ?? 15000 }, direct)
+  const listed: CuDirectoryResult =
+    options.localCuDirectory &&
+    !hasConvenienceRelay(options) &&
+    (latitude !== undefined || !keyword)
+      ? await options.localCuDirectory(
+          { latitude, longitude, keyword, limit, timeout: options.timeout ?? 15000 },
+          direct,
+        )
       : await direct();
-  const stores = result.stores.slice(0, limit);
+  const page = { ...listed, stores: listed.stores.slice(0, limit) };
+  const result =
+    latitude === undefined &&
+    keyword &&
+    options.localCuDirectory?.enrichKeyword &&
+    !hasConvenienceRelay(options) &&
+    page.storeSource === 'official_website'
+      ? await options.localCuDirectory.enrichKeyword(page)
+      : page;
+  const { stores } = result;
   const location =
     latitude === undefined || longitude === undefined ? null : { latitude, longitude };
   const locationSource = location ? 'coordinates' : keyword ? 'store_keyword' : 'default_seoul';

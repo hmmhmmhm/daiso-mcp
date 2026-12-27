@@ -133,6 +133,9 @@ function formatCollection(title: string, items: unknown): string[] {
       entry.startTime !== undefined ? `시작 ${toText(entry.startTime)}` : undefined,
       entry.remainingSeats === null ? '잔여 좌석 확인 불가' : entry.remainingSeats !== undefined ? `잔여 좌석 ${toText(entry.remainingSeats)}` : undefined,
       entry.brand,
+      Array.isArray(entry.services) && entry.services.length ? entry.services.join(' · ') : undefined,
+      typeof entry.phone === 'string' && /^(?:0(?:2|[3-6]\d|70|50\d)-?\d{3,4}-?\d{4}|1\d{3}-?\d{4})$/.test(entry.phone)
+        ? `전화 ${entry.phone}` : undefined,
       entry.hours,
       entry.address || entry.roadAddress || entry.storeAddress,
       entry.distance !== undefined && entry.distance !== null ? `${toText(entry.distance)}km` : undefined,
@@ -390,6 +393,8 @@ export function renderApiEnvelope(command: string, url: URL, payload: unknown): 
     lines.push(...formatNestedInventory(data));
     if (command === 'gs25-inventory' && typeof data.note === 'string') lines.push(`안내: ${data.note}`);
     if (command === 'seveneleven-inventory') {
+      if (isRecord(data.inventory) && typeof data.inventory.confirmedStoreCount === 'number')
+        lines.push(`수량 확인 ${data.inventory.confirmedStoreCount}곳, 미확인 ${toText(data.inventory.unknownStoreCount)}곳`);
       if (typeof data.note === 'string') lines.push(`안내: ${data.note}`);
       if (isRecord(data.stockError) && typeof data.stockError.message === 'string')
         lines.push(`재고 조회 오류: ${data.stockError.message}`);

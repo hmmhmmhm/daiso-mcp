@@ -1,3 +1,5 @@
+import { publicText } from '../../utils/publicText.js';
+import { parseCuWebStores } from './website.js';
 import { hasConvenienceRelay, requestConvenienceRelay, type ConvenienceTransportOptions } from '../../utils/convenienceTransport.js';
 import { geocodeLocation, validKoreanCoordinates } from '../../utils/geocode.js';
 /**
@@ -133,11 +135,12 @@ async function requestCuWebHtml(
   const response = await fetch(`${targetUrl}?${formText}`, {
     method: 'GET',
     headers: CU_WEB_DEFAULT_HEADERS,
+    redirect: 'manual',
     signal: AbortSignal.timeout(timeout),
   });
 
   if (response.ok) {
-    return response.text();
+    return publicText(response, 1024 * 1024, 'CU 공식 웹 매장명 검색 응답이 올바르지 않습니다.');
   }
 
   throw new HttpError(response.status, response.statusText, '');
@@ -161,53 +164,6 @@ function cuGeocodeAddress(address: string): string {
 export async function geocodeCuAddress(address: string, options: CuRequestOptions = {}) {
   const location = await geocodeLocation(cuGeocodeAddress(address), options);
   return location ? { latitude: location.latitude, longitude: location.longitude } : null;
-}
-
-function decodeHtmlEntities(value: string): string {
-  return value
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, '&');
-}
-
-function sanitizeHtmlText(value: string): string {
-  const stripped = value.replace(/<[^>]*>/g, ' ');
-  return decodeHtmlEntities(stripped).replace(/\s+/g, ' ').trim();
-}
-
-function parseCuWebStores(html: string): CuStore[] {
-  const rows = html.match(/<tr>[\s\S]*?<\/tr>/g) || [];
-  const stores: CuStore[] = [];
-
-  for (const row of rows) {
-    const nameMatch = row.match(/<span class="name">([\s\S]*?)<\/span>/);
-    if (!nameMatch) {
-      continue;
-    }
-
-    const phoneMatch = row.match(/<span class="tel">([\s\S]*?)<\/span>/);
-    const addressMatch = row.match(/<address>[\s\S]*?<a [^>]*>([\s\S]*?)<\/a>/);
-    const codeMatch = row.match(/searchLatLng\('[^']*',\s*'([^']+)'\)/);
-
-    stores.push({
-      storeCode: codeMatch?.[1] || '',
-      storeName: sanitizeHtmlText(nameMatch[1]),
-      phone: sanitizeHtmlText(phoneMatch?.[1] || ''),
-      address: sanitizeHtmlText(addressMatch?.[1] || ''),
-      latitude: null,
-      longitude: null,
-      distanceM: null,
-      stock: null,
-      deliveryYn: null,
-      pickupYn: null,
-      reserveYn: null,
-    });
-  }
-
-  return stores;
 }
 
 function parseNonNegativeNumber(value: number | string | undefined): number | null {
