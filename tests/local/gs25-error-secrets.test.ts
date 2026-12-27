@@ -35,6 +35,7 @@ describe('GS25 local errors', () => {
         writeOut: vi.fn(), writeErr: (text) => cliErrors.push(text),
       });
       expect(status).toBe(1);
+      expect(JSON.parse(cliErrors[0]).hints[0]).toMatch(/help gs25-inventory.*--inquiry/);
       await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
       const result = await client.callTool({
         name: 'check_inventory',

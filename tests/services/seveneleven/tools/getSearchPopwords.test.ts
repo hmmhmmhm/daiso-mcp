@@ -75,7 +75,9 @@ describe('createGetSearchPopwordsTool', () => {
       count: 0,
       keywords: [],
       reason: 'upstream_empty',
+      note: expect.stringMatching(/seveneleven-catalog --limit 3.*operation=snapshot/),
     });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
   });
   it.each([
     { success: false, data: {} },

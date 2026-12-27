@@ -76,6 +76,7 @@ describe('첫 설정', () => {
   it('건너뛰면 직접 조회를 사용하고 파일을 만들지 않는다', async () => {
     mocks.questions = ['n'];
     expect(await runSetup()).toBe(0);
+    expect(console.log).toHaveBeenCalledWith(expect.stringMatching(/세븐일레븐.*--source zyte.*비용/));
     expect(existsSync(zyteKeyPath())).toBe(false);
     expect(mocks.fetchProducts).not.toHaveBeenCalled();
   });

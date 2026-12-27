@@ -54,7 +54,7 @@ export function sevenElevenPopwordResult(label: string, keywords: string[]) {
     ...(keywords.length === 0 ? { reason: 'upstream_empty' } : {}),
     note:
       keywords.length === 0
-        ? '공식 API가 빈 목록을 반환했습니다. 현재 제공되는 인기 검색어를 찾지 못했습니다.'
+        ? '공식 API가 빈 목록을 반환했습니다. 현재 제공되는 인기 검색어를 찾지 못했습니다. 상품과 기획전은 daiso seveneleven-catalog --limit 3 또는 get_catalog의 service=seveneleven, operation=snapshot으로 별도 조회하세요.'
         : '인기 검색어를 조회했습니다.',
   };
 }

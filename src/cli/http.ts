@@ -9,6 +9,12 @@ import type { FetchLike, WriteFn } from './types.js';
 import { applyOptionsToQuery, toUrl } from './args.js';
 
 function buildCliHint(command: string, url: URL, code: string): string[] {
+  if (url.searchParams.has('inquiry')) return [];
+  const inventory = /^\/api\/(gs25|cu|emart24|seveneleven|oliveyoung)\/inventory$/.exec(url.pathname);
+  if (inventory && command !== 'get')
+    return [
+      `수량 조회 없이 상품과 문의할 지점을 찾으려면 daiso help ${inventory[1]}-inventory에서 --inquiry 사용법을 확인하세요.`,
+    ];
   if (command !== 'get') return [];
   if (url.pathname === '/api/daiso/inventory' || code === 'MISSING_PRODUCT_ID') {
     return [

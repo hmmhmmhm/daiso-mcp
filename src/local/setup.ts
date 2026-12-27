@@ -67,6 +67,9 @@ export async function runSetup(): Promise<number> {
     '저장한 키는 로컬 CLI와 MCP에서 함께 사용합니다. 설정 여부만 보려면 daiso setup status를 실행하세요.',
   );
 
+  console.log(
+    '세븐일레븐 점포찾기는 --source zyte를 선택할 때만 매장명이나 지역명을 Zyte에 보내며 비용이 발생할 수 있습니다.',
+  );
   let current: string | undefined;
   let damaged = false;
   const fromEnv = Boolean(process.env.ZYTE_API_KEY);

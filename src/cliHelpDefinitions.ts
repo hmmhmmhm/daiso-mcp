@@ -120,7 +120,7 @@ export const COMMAND_DETAIL: Record<CommandName, string[]> = {
     '사용법: daiso setup [status|zyte|kakao|naver|opinet|gs25|oliveyoung]',
     'daiso setup oliveyoung [safari|direct]로 macOS의 올리브영 조회 방식을 확인하거나 변경합니다.',
     'status [--json]은 설정 여부만 확인하며 원본을 호출하지 않습니다. kakao는 CGV 주변 검색, naver는 장소, opinet은 유가, gs25는 재고 세션 파일을 설정합니다.',
-    'Zyte 키를 선택적으로 설정하고 연결을 확인합니다. 상품 검색에 비용이 발생할 수 있습니다.',
+    'Zyte 키는 선택 사항입니다. 연결 확인, 다이소 상품 검색과 --source zyte를 선택한 세븐일레븐 점포찾기에 비용이 발생할 수 있습니다.',
   ],
   codex: ['사용법: daiso codex [--exec] (daiso-local 등록 명령 출력 또는 실행)'],
   'opinet-average': [
