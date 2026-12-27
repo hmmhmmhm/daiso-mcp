@@ -95,7 +95,10 @@ export async function lookupCuInventory(args: CuInventoryArgs, options: CuReques
   let totalCount = 0;
   let unavailableReason: string | null = null;
 
-  if (storeLimit > 0) {
+  if (storeLimit > 0 && !inventory.available) {
+    unavailableReason =
+      '상품 확인이 불가능해 매장 조회를 생략했습니다. 매장 정보는 daiso cu-stores 매장명 --source website로 확인하세요.';
+  } else if (storeLimit > 0) {
     try {
       const result = await findStores(input, storeKeyword, item, options);
       location = result.location;

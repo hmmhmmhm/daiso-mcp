@@ -377,7 +377,7 @@ export function renderApiEnvelope(command: string, url: URL, payload: unknown): 
       lines.push('지정한 위치가 없어 서울 기본 위치를 사용했습니다. --storeKeyword로 매장을 지정하세요.');
     if (data.locationSource === 'store_keyword' && Number(cuStores?.count) > 0)
       lines.push('매장 주소를 좌표로 확인하지 못해 매장 정보만 표시합니다. --lat과 --lng로 위치를 지정하세요.');
-    if (data.locationSource === 'skipped')
+    if (data.locationSource === 'skipped' && cuStores?.available !== false)
       lines.push('매장 조회를 생략했습니다. 지점별 재고 수량은 확인하지 않았습니다.');
     if (isRecord(cuStores?.summary) && Number(cuStores.count) > 0) {
       const { inStockCount, outOfStockCount, unknownStockCount } = cuStores.summary;

@@ -43,11 +43,10 @@ describe('createCheckInventoryTool', () => {
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
-  it('기본 매장 조회까지 차단되어도 degraded 결과를 반환한다', async () => {
+  it('상품 요청에 차단 화면이 오면 매장 요청을 생략한다', async () => {
     mockFetch
       .mockResolvedValueOnce(new Response(JSON.stringify({ areaList: [] })))
-      .mockResolvedValueOnce(new Response('<!doctype html>stock blocked'))
-      .mockResolvedValueOnce(new Response('store blocked', { status: 403 }));
+      .mockResolvedValueOnce(new Response('<!doctype html>stock blocked'));
 
     const tool = createCheckInventoryTool({ zyteApiKey: 'worker-key' });
     const result = await tool.handler({ keyword: '커피' });
@@ -57,12 +56,12 @@ describe('createCheckInventoryTool', () => {
     expect(parsed.nearbyStores).toEqual(
       expect.objectContaining({
         available: false,
-        unavailableReason: expect.stringContaining('API 요청 실패: 403'),
+        unavailableReason: expect.stringContaining('매장 조회를 생략'),
         totalCount: 0,
         stores: [],
       }),
     );
-    expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
   it('매장 조회가 비 Error 값으로 실패해도 안전한 원인을 반환한다', async () => {

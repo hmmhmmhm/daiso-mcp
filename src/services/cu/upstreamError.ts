@@ -5,8 +5,11 @@ export function cuStockUnavailableReason(error: unknown): string | null {
   if (error instanceof UnexpectedHtmlResponseError) {
     return 'CU 재고 API가 JSON 대신 HTML을 반환하여 재고를 확인할 수 없습니다.';
   }
-  if (error instanceof HttpError && [400, 403, 429].includes(error.status)) {
-    return `CU 재고 API가 차단되었습니다 (${error.status} Request Blocked).`;
+  if (error instanceof HttpError) {
+    if (error.status === 401) return 'CU 재고 조회에 인증이 필요합니다 (HTTP 401).';
+    if (error.status === 429) return 'CU 재고 요청 한도에 도달했습니다 (HTTP 429).';
+    if (error.status === 400 || error.status === 403)
+      return `CU 재고 API가 차단되었습니다 (${error.status} Request Blocked).`;
   }
   return null;
 }

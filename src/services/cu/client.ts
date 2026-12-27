@@ -1,3 +1,4 @@
+import { ServiceError } from '../../core/errors.js';
 import { publicText } from '../../utils/publicText.js';
 import { parseCuWebStores } from './website.js';
 import { hasConvenienceRelay, requestConvenienceRelay, type ConvenienceTransportOptions } from '../../utils/convenienceTransport.js';
@@ -296,6 +297,10 @@ export async function primeCuStockDisplay(options: CuRequestOptions = {}): Promi
   });
 }
 
+function unavailableStock(unavailableReason: string) {
+  return { available: false, unavailableReason, totalCount: 0, spellModifyYn: 'N', items: [] };
+}
+
 /**
  * CU 상품 재고 검색 결과를 조회합니다.
  */
@@ -312,8 +317,11 @@ export async function fetchCuStock(
   try {
     await primeCuStockDisplay(options);
   } catch (error) {
-    // 같은 호스트에 연결할 수 없다면 같은 대기 시간을 다시 쓰지 않습니다.
-    // 초기 화면에만 생기는 오류는 기존처럼 본 검색으로 확인합니다.
+    // 거절과 한도 오류가 발생하면 검색어나 위치를 추가로 보내지 않습니다.
+    if (error instanceof ServiceError) throw error;
+    const unavailable = cuStockUnavailableReason(error);
+    if (unavailable) return unavailableStock(unavailable);
+    // 그 밖의 초기 화면 오류는 기존처럼 본 검색으로 확인합니다.
     if (!hasConvenienceRelay(options) && isCuConnectTimeout(error)) throw cuConnectionError(error, false);
   }
 
@@ -331,15 +339,7 @@ export async function fetchCuStock(
     body = await requestCuJson<CuStockMainResponse>(CU_API.STOCK_MAIN_PATH, payload, options);
   } catch (error) {
     const unavailableReason = cuStockUnavailableReason(error);
-    if (unavailableReason) {
-      return {
-        available: false,
-        unavailableReason,
-        totalCount: 0,
-        spellModifyYn: 'N',
-        items: [],
-      };
-    }
+    if (unavailableReason) return unavailableStock(unavailableReason);
     throw error;
   }
 
