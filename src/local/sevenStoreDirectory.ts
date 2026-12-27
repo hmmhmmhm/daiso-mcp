@@ -118,16 +118,51 @@ export function parseSevenStoreDirectory(
   };
 }
 
-async function readDirectory(query: string, limit: number, timeout: number) {
-  if (timeout <= 0) throw new Error('세븐일레븐 매장 검색 시간이 초과됐습니다.');
-  const response = await fetch(endpoint, {
+const timedOut = '세븐일레븐 공식 점포찾기 응답 시간이 초과됐습니다. 잠시 후 다시 확인하세요.';
+
+function requestDirectory(query: string, signal: AbortSignal) {
+  const init = {
     method: 'POST',
     redirect: 'manual',
+    credentials: 'omit',
     body: new URLSearchParams({ storeText: query, hiddentext: 'none' }),
-    signal: AbortSignal.timeout(Math.ceil(timeout)),
-  });
-  const html = await publicText(response, maxBytes, invalid);
-  return parseSevenStoreDirectory(html, query, limit);
+    signal,
+  } as const;
+  return fetch(endpoint, init);
+}
+
+/** 사용자가 웹을 선택한 경우에만 첫 응답 지연을 한 번 더 확인합니다. 본문과 재시도 모두 같은 기한을 지킵니다. */
+async function openDirectory(
+  query: string,
+  deadline: AbortSignal,
+  timeout: number,
+  website: boolean,
+) {
+  if (!website || timeout < 10_000) return requestDirectory(query, deadline);
+  const first = new AbortController();
+  const delayed = new Error(timedOut);
+  const timer = setTimeout(() => first.abort(delayed), Math.ceil(timeout / 2));
+  try {
+    return await requestDirectory(query, AbortSignal.any([first.signal, deadline]));
+  } catch (error) {
+    if (error !== delayed || deadline.aborted) throw error;
+    return requestDirectory(query, deadline);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readDirectory(query: string, limit: number, timeout: number, website: boolean) {
+  if (!Number.isFinite(timeout) || timeout <= 0) throw new Error(timedOut);
+  const deadline = AbortSignal.timeout(Math.ceil(timeout));
+  try {
+    const response = await openDirectory(query, deadline, timeout, website);
+    const html = await publicText(response, maxBytes, invalid);
+    return parseSevenStoreDirectory(html, query, limit);
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new Error(deadline.aborted ? timedOut : invalid);
+  }
 }
 
 /** 앱의 검색 거부 후 같은 로컬 프로세스가 바로 다시 요청하지 않습니다. 한도/인증 오류는 그대로 알립니다. */
@@ -147,6 +182,6 @@ export function localSevenDirectory(useWebsite: boolean): SevenElevenStoreDirect
         unavailableUntil = Date.now() + 5 * 60_000;
       }
     }
-    return readDirectory(query, limit, deadline - Date.now());
+    return readDirectory(query, limit, deadline - Date.now(), useWebsite);
   };
 }

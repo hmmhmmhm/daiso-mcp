@@ -133,6 +133,8 @@ Safari를 허용한 Mac에서 공개 화면을 선택하려면 `daiso oliveyoung
 
 ### 세븐일레븐 매장 확인
 
+공식 웹을 지정한 점포찾기는 제한 시간이 10초 이상 남았을 때, 절반이 지나도록 HTTP 응답을 받지 못하면 같은 조건으로 한 번 더 확인합니다. 두 요청과 본문 읽기는 처음 정한 제한 시간을 함께 씁니다. 응답을 받은 경우에는 상태 코드나 본문에 관계없이 다시 요청하지 않습니다. 이 동작은 상품·재고 API와 자동 전환에는 적용하지 않습니다.
+
 앱의 매장명 검색이 403을 반환하면 로컬 CLI와 MCP는 [공식 점포찾기](https://www.7-eleven.co.kr/)에서 같은 키워드를 확인합니다. 처음부터 웹에서 확인하려면 `DAISO_SEVEN_STORE_SOURCE=website daiso seveneleven-stores 강남 --limit 2 --json`을 실행하세요. 이 경로로 찾은 점포에는 앱 재고 조회용 코드가 없습니다. 상품과 매장이 모두 검색돼도 `stockAvailable=false`이거나 수량이 -1이면 재고는 미확인입니다. 인기 검색어의 원본 목록이 비어 있으면 다른 상품명을 대신 채우지 않습니다.
 
 `daiso seveneleven-inventory 핫식스 --storeKeyword 강남 --storeSource website`는 앱에서 상품을, 공식 웹에서 지점을 찾습니다. MCP의 `check_inventory`에 `service=seveneleven`과 `storeSource=website`를 지정해도 같습니다. `inventory.unavailableReason=store_code_unavailable`은 웹의 지점에 재고 코드가 없어 조회를 생략했다는 뜻입니다. `confirmedStoreCount`와 `unknownStoreCount`를 함께 확인하세요. `services`는 화면에 보인 서비스 목록이며, 미표시인 항목은 이용 가능 여부를 알 수 없습니다.

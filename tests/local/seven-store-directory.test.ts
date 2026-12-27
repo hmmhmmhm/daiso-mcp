@@ -22,6 +22,7 @@ const website = 'https://www.7-eleven.co.kr/util/storeLayerPop.asp';
 const forbidden = () => new HttpError(403, 'Forbidden', '');
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -170,4 +171,112 @@ it('CLI와 MCP가 동일한 점포 정보를 제공하며 점포 코드 없이 �
   } finally {
     await Promise.all([server.close(), client.close()]);
   }
+});
+
+function pendingSearch(_url: string, init: RequestInit): Promise<Response> {
+  const signal = init.signal!;
+  return new Promise((_, reject) =>
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
+  );
+}
+
+it('웹 검색에서 첫 응답만 늦으면 전체 기한 안에서 같은 매장명으로 한 번 더 확인한다', async () => {
+  vi.useFakeTimers();
+  const fetch = vi
+    .fn(pendingSearch)
+    .mockImplementationOnce(pendingSearch)
+    .mockResolvedValueOnce(new Response(html));
+  vi.stubGlobal('fetch', fetch);
+  const direct = vi.fn();
+  const load = localSevenDirectory(true)('강남', 1, 15000, direct);
+  await vi.advanceTimersByTimeAsync(7499);
+  expect(fetch).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(1);
+  await expect(load).resolves.toMatchObject({ storeSource: 'official_website', totalCount: 2 });
+  expect(fetch).toHaveBeenCalledTimes(2);
+  for (const [url, init] of fetch.mock.calls) {
+    expect(url).toBe(website);
+    expect(init).toMatchObject({ method: 'POST', credentials: 'omit', redirect: 'manual' });
+    expect(String(init.body)).toBe('storeText=%EA%B0%95%EB%82%A8&hiddentext=none');
+  }
+  expect(fetch.mock.calls[0][1].signal!.aborted).toBe(true);
+  expect(fetch.mock.calls[1][1].signal!.aborted).toBe(false);
+  expect(direct).not.toHaveBeenCalled();
+});
+
+it('두 번 모두 지연되면 원래 기한에 중단하고 추가 요청을 보내지 않는다', async () => {
+  vi.useFakeTimers();
+  const total = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(total.signal);
+  const fetch = vi.fn(pendingSearch);
+  vi.stubGlobal('fetch', fetch);
+  const result = localSevenDirectory(true)('강남', 1, 15000, vi.fn());
+  await vi.advanceTimersByTimeAsync(7500);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(fetch.mock.calls[1][1].signal).toBe(total.signal);
+  total.abort();
+  await expect(result).rejects.toThrow('응답 시간이 초과');
+  expect(timeout).toHaveBeenCalledExactlyOnceWith(15000);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it('첫 지연과 전체 기한이 겹치면 다시 요청하지 않는다', async () => {
+  vi.useFakeTimers();
+  const total = new AbortController();
+  vi.spyOn(AbortSignal, 'timeout').mockReturnValue(total.signal);
+  const fetch = vi.fn(pendingSearch);
+  vi.stubGlobal('fetch', fetch);
+  const result = localSevenDirectory(true)('강남', 1, 10000, vi.fn());
+  vi.advanceTimersByTime(5000);
+  total.abort();
+  await expect(result).rejects.toThrow('응답 시간이 초과');
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
+it('HTTP 응답, 접속 오류, 잘못된 본문에는 재시도하지 않고 원본 오류 정보도 숨긴다', async () => {
+  vi.useFakeTimers();
+  const fetch = vi.fn(pendingSearch);
+  vi.stubGlobal('fetch', fetch);
+  const lookup = localSevenDirectory(true);
+  for (const status of [302, 401, 403, 429, 503]) {
+    fetch.mockResolvedValueOnce(new Response('private', { status }));
+    await expect(lookup('강남', 1, 15000, vi.fn())).rejects.toMatchObject({ status });
+  }
+  fetch.mockRejectedValueOnce(new Error('private'));
+  fetch.mockResolvedValueOnce(new Response('<html>private</html>'));
+  for (let i = 0; i < 2; i++) {
+    await expect(lookup('강남', 1, 15000, vi.fn())).rejects.toThrow(
+      '점포찾기에서 매장 정보를 확인할 수 없습니다.',
+    );
+  }
+  expect(vi.getTimerCount()).toBe(0);
+  expect(fetch).toHaveBeenCalledTimes(7);
+});
+
+it('짧은 기한이나 자동 전환은 원래 기한을 그대로 쓰고 응답 뒤에는 본문만 기다린다', async () => {
+  vi.useFakeTimers();
+  const fetch = vi
+    .fn(pendingSearch)
+    .mockResolvedValueOnce(new Response(html))
+    .mockResolvedValueOnce(new Response(html));
+  const total = new AbortController();
+  vi.spyOn(AbortSignal, 'timeout').mockReturnValue(total.signal);
+  vi.stubGlobal('fetch', fetch);
+  await localSevenDirectory(true)('강남', 1, 9999, vi.fn());
+  await localSevenDirectory(false)('강남', 1, 15000, vi.fn().mockRejectedValue(forbidden()));
+  for (const [, init] of fetch.mock.calls) expect(init.signal).toBe(total.signal);
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      setTimeout(() => {
+        controller.enqueue(new TextEncoder().encode(html));
+        controller.close();
+      }, 11000);
+    },
+  });
+  fetch.mockResolvedValueOnce(new Response(stream));
+  const late = localSevenDirectory(true)('강남', 1, 15000, vi.fn());
+  await vi.advanceTimersByTimeAsync(11000);
+  await expect(late).resolves.toMatchObject({ totalCount: 2 });
+  expect(fetch.mock.calls[2][1].signal!.aborted).toBe(false);
+  expect(fetch).toHaveBeenCalledTimes(3);
 });
