@@ -56,7 +56,7 @@ function normalizeProducts(products: unknown[]): Array<Record<string, unknown>> 
         Boolean(item) && typeof item === 'object' && !Array.isArray(item),
     )
     .map((item) => ({
-      code: firstString(item.itemCode, item.productCode, item.pluCd, item.id, item.productNo),
+      code: firstString(item.itemCode, item.productCode, item.pluCd, item.id, item.productNo, item.goodsNumber),
       name: firstString(
         item.itemName,
         item.shortItemName,
@@ -70,6 +70,7 @@ function normalizeProducts(products: unknown[]): Array<Record<string, unknown>> 
         item.salePrice,
         item.sellPrice,
         item.price,
+        item.priceToPay,
         item.originPrice,
         item.searchItemSellPrice,
       ),

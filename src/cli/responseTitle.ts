@@ -45,6 +45,7 @@ export function responseTitle(command: string, path: string, data: unknown): str
   if (path.startsWith('/api/oliveyoung/')) {
     if (Number(inventory.unknownStockCount) > 0 || Number(inventory.stockUncheckedCount) > 0)
       return unknown;
+    if (data.sourceType === 'oliveyoung_today_deals') return '오특 상품 검색';
     if (data.truncated) return '특가 일부 조회';
   }
   return '요청 성공';

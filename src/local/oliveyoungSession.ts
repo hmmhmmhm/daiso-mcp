@@ -1,6 +1,8 @@
 /** 창은 첫 읽기에만 열고, 실패·중단 시에도 대기 중인 읽기가 끝나면 회수합니다. */
 import { openOliveyoungWindow, type SafariWindow, type OliveyoungScreen } from './safariWindow.js';
-import { remaining } from './oliveyoungPage.js';
+import { isOliveyoungHtmlPath } from '../services/oliveyoung/htmlRoute.js';
+import type { OliveyoungLocalRead } from '../services/oliveyoung/transport.js';
+import { readOliveyoungPage, remaining } from './oliveyoungPage.js';
 
 export const budgetMs = 60000;
 
@@ -60,4 +62,16 @@ export async function runInSafari<T>(run: (read: ScreenReader) => T | Promise<T>
     process.off('SIGINT', stop);
     process.off('SIGTERM', stop);
   }
+}
+
+export function withOliveyoungWindow<T>(
+  run: (read: OliveyoungLocalRead) => T | Promise<T>,
+): Promise<T> {
+  return runInSafari((read) =>
+    run((path, body, timeout, signal) =>
+      read(isOliveyoungHtmlPath(path), timeout, signal, (page, deadline, abort) =>
+        readOliveyoungPage(page, path, body, deadline, abort),
+      ),
+    ),
+  );
 }

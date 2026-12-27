@@ -2,6 +2,7 @@
 import * as z from 'zod';
 import { seoulOliveyoung, seoulStoreQuery } from './seoulOliveyoung.js';
 import type { ToolRegistration } from '../core/types.js';
+import { searchOliveyoungDeals } from './oliveyoungDealSearch.js';
 import { runInSafari } from './oliveyoungSession.js';
 import { readListing, type ListingQuery } from './oliveyoungListingPage.js';
 
@@ -47,7 +48,8 @@ async function lookup(
       );
     return seoulOliveyoung(parsed.data, signal);
   }
-  if (args.source !== 'website') throw new ListingInputError(usage);
+  const deals = kind === 'products' && args.source === 'deals';
+  if (!deals && args.source !== 'website') throw new ListingInputError(usage);
   if (!enabled) throw new ListingInputError(permission);
   if (['lat', 'lng', 'latitude', 'longitude'].some((key) => args[key] !== undefined))
     throw new ListingInputError('공식 픽업매장 찾기에서는 좌표 대신 매장명이나 지역을 입력하세요.');
@@ -62,6 +64,7 @@ async function lookup(
     limit: size ?? limit ?? 20,
     includeSoldOut: includeSoldOut ?? false,
   };
+  if (deals) return searchOliveyoungDeals(query, timeoutMs, signal);
   return runInSafari((read) =>
     read(
       kind === 'stores' ? { pickup: true } : { search: keyword },
@@ -112,11 +115,11 @@ export function withOliveyoungListings(tool: ToolRegistration, enabled: boolean)
   if (!products && tool.name !== 'oliveyoung_find_nearby_stores') return tool;
   const schema = {
     ...tool.metadata.inputSchema,
-    source: (products ? z.literal('website') : z.enum(['website', 'seoul']))
+    source: (products ? z.enum(['website', 'deals']) : z.enum(['website', 'seoul']))
       .optional()
       .describe(
         products
-          ? 'website는 Safari 설정 후 온라인 상품을 검색합니다. 검색어가 방문 기록에 남을 수 있습니다.'
+          ? 'Safari 설정 후 website는 전체 온라인 상품을 검색해 방문 기록에 검색어가 남을 수 있습니다. deals는 당일 오특과 브랜드 특가만 기기에서 검색합니다. 매장 재고는 미확인입니다.'
           : 'seoul은 서울시 인허가 자료로 상호 또는 좌표 3km 이내 후보를 찾습니다. 영업·재고 미확인. website는 Safari 설정 후 픽업 매장을 검색하며 방문 기록에 남을 수 있습니다.',
       ),
     // 좌표를 생략하면 기존 도구의 처리기에서 서울 기본 위치를 적용합니다.

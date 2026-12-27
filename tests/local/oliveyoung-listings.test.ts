@@ -151,6 +151,7 @@ it('MCP의 품절 포함과 개수 상한을 적용하고 공개되지 않은 �
   expect(res.structuredContent).toMatchObject({
     count: 1,
     keyword: '크림',
+    standard: { products: [{ code: sold.code, price: 200 }] },
     products: [
       { goodsNumber: sold.code, priceToPay: 200, originalPrice: null, discountRate: null },
     ],

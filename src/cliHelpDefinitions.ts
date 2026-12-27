@@ -380,10 +380,11 @@ export const COMMAND_DETAIL: Record<CommandName, string[]> = {
     '예시: daiso gs25-inventory 오감자 --storeKeyword 강남',
   ],
   'oliveyoung-products': [
-    'daiso oliveyoung-products <상품명> [--page N] [--size N] [--sort 값] [--includeSoldOut true|false] [--json]',
+    'daiso oliveyoung-products <상품명> [--source website|deals] [--page N] [--size N] [--sort 값] [--includeSoldOut true|false] [--json]',
     '예) daiso oliveyoung-products 선크림 --size 3',
     'Safari 설정 후 --source website를 추가하면 온라인 상품을 검색합니다. 검색어가 방문 기록에 남을 수 있습니다.',
-    '검색 결과는 전체 상품 기준입니다. 주변 매장 재고는 oliveyoung-inventory로 확인하세요.',
+    '--source deals는 Safari로 오늘의 특가만 읽고 기기에서 검색합니다. 예) daiso oliveyoung-products 선크림 --source deals',
+    '상품 검색에서 매장 재고는 확인되지 않습니다. 수량은 oliveyoung-inventory로 확인하세요.',
   ],
   'oliveyoung-stores': [
     'daiso oliveyoung-stores [매장명] [--lat 위도 --lng 경도] [--pageIdx N] [--limit N] [--json]',

@@ -15,13 +15,23 @@ export function oliveyoungProducts(data: Record<string, unknown>) {
   const inventory = isRecord(data.inventory) ? data.inventory : undefined;
   const products = rows((inventory ?? data).products);
   const lines = [`상품 ${products.length}개`];
-  if (data.sourceType === 'oliveyoung_website') lines.push(toText(data.notice));
+  const deals = data.sourceType === 'oliveyoung_today_deals';
+  if (deals || data.sourceType === 'oliveyoung_website') lines.push(toText(data.notice));
   if (inventory) {
     lines.push(
       `매장 조회 ${toText(inventory.stockCheckedCount)}개 중 재고 미확인 ${toText(inventory.unknownStockCount)}개, 매장 조회 생략 ${toText(inventory.stockUncheckedCount)}개`,
     );
   }
   for (const product of products.slice(0, 5)) {
+    if (deals) {
+      const price = toText(product.priceToPay) + (product.priceFrom ? '원부터' : '원');
+      const sold = product.onlineSoldOut ? ' / 온라인 일시품절' : '';
+      lines.push(
+        `- ${toText(product.goodsName)} [${toText(product.goodsNumber)}] / ${price}${sold}`,
+        `  구매 가능 매장 확인 ${toText(product.storeAvailabilityUrl)}`,
+      );
+      continue;
+    }
     const scope = product.stockSource === 'nearby_store' ? '조회 매장' : '전체 검색';
     const status = labels[toText(product.stockStatus)] ?? '재고 미확인';
     lines.push(
