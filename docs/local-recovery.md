@@ -101,6 +101,10 @@ DAISO_OLIVEYOUNG_SAFARI=1 daiso oliveyoung-inventory 선크림 --inquiry --store
 
 ### 영화관 조회가 늦거나 실패할 때
 
+- CGV에서 `daiso cgv-movies --theaterCode 0056 --json`을 실행하면 해당 지점의 시간표에서 영화별로 한 건씩 보여 줍니다. `movies`의 `movieCode`를 같은 날짜와 지점의 `cgv-timetable --movieCode`에 넣어 회차를 확인하세요.
+- 메가박스에서 `daiso megabox-movies --theaterId 1372 --json`으로 지점을 지정하면 그날 회차가 있는 영화만 나옵니다. `movies`의 대표 영화 번호를 `megabox-seats --movieId`에 넣으면 연결된 회차가 모두 검색 대상입니다. 개별 회차의 `movieId`는 대표 번호인 `representativeMovieId`와 다를 수 있습니다. 원본에 대표 번호가 없으면 개별 번호로 검색하세요.
+- MCP에서는 `get_showtimes`에 같은 날짜와 지점 코드를 지정하세요. `operation=movies`에서 받은 영화 코드로 CGV는 `operation=timetable`, 메가박스는 `operation=seats`를 조회합니다.
+
 메가박스는 후보 지점의 거리를 비교한 뒤 `--limit`을 적용합니다. 롯데시네마는 지점별로 영화 회차를 조회합니다. 지점과 영화 코드를 모두 알면 `daiso lottecinema-seats --theaterId 1016 --movieId 23816 --json`처럼 두 코드를 지정하세요. 코드는 예시이므로 현재 목록에서 확인한 값으로 바꿔야 합니다.
 
 - 한 번의 조회에서 메가박스 지점 상세 또는 롯데시네마 회차 요청을 동시에 최대 6건 보냅니다. 전체 상세 요청이 제한 시간 하나를 공유합니다. 기본값은 15초입니다. 후보가 많으면 실제 요청 수는 6건을 넘습니다.
