@@ -10,6 +10,7 @@ import path from 'node:path';
 import { handleJapanSearch, handleJapanProduct } from './cli/commands/daisoJp.js';
 import { fileURLToPath } from 'node:url';
 import { printHelp, printCommandHelp } from './cliHelp.js';
+import { suggestName } from './cli/guide.js';
 import { createDefaultDeps } from './cli/deps.js';
 import type { CliDeps } from './cli/types.js';
 import { DEFAULT_BASE_URL, DEFAULT_MCP_URL } from './cli/constants.js';
@@ -95,10 +96,19 @@ async function dispatchCli(argv: string[], resolvedDeps: CliDeps): Promise<numbe
   const normalizedArgv = argv.filter((arg) => arg !== '--non-interactive');
   const [command, ...options] = normalizedArgv;
 
+  // 지원이 종료된 명령은 도움말 옵션에도 기존 오류와 종료 코드를 유지합니다.
+  if (command === 'lottemart-stores' || command === 'lottemart-products') {
+    resolvedDeps.writeErr('롯데마트 서비스 지원이 종료되었습니다.');
+    return 1;
+  }
+
+  // 안내 요청이 상품 검색이나 --exec 등 부수 효과가 있는 동작보다 우선합니다.
+  if (command && !['help', '-h', '--help'].includes(command) &&
+      (options.includes('-h') || options.includes('--help'))) {
+    return printCommandHelp(command, resolvedDeps.writeOut, resolvedDeps.writeErr);
+  }
+
   if (command === 'mcp') {
-    if (options.length === 1 && options[0] === '--help') {
-      return printCommandHelp('mcp', resolvedDeps.writeOut, resolvedDeps.writeErr);
-    }
     if (options.length > 0 && (options.length !== 1 || options[0] !== '--stdio')) {
       resolvedDeps.writeErr('사용법: daiso mcp [--stdio]');
       return 1;
@@ -126,7 +136,7 @@ async function dispatchCli(argv: string[], resolvedDeps: CliDeps): Promise<numbe
   }
 
   if (command === 'help' || command === '--help' || command === '-h') {
-    const maybeCommand = options[0];
+    const maybeCommand = options.find((value) => value !== '--help' && value !== '-h');
     if (maybeCommand) {
       return printCommandHelp(maybeCommand, resolvedDeps.writeOut, resolvedDeps.writeErr);
     }
@@ -208,11 +218,6 @@ async function dispatchCli(argv: string[], resolvedDeps: CliDeps): Promise<numbe
     return 0;
   }
 
-  if (command === 'lottemart-stores' || command === 'lottemart-products') {
-    resolvedDeps.writeErr('롯데마트 서비스 지원이 종료되었습니다.');
-    return 1;
-  }
-
   if (inquiryCommand(command) && options.some((arg) => arg === '--inquiry' || arg.startsWith('--inquiry=')))
     return handleInquiry(command, options, resolvedDeps);
   if (command === 'jp-products' || command === 'jp-stores') return await handleJapanSearch(command, options, resolvedDeps);
@@ -262,12 +267,15 @@ async function dispatchCli(argv: string[], resolvedDeps: CliDeps): Promise<numbe
   if (command === 'seveneleven-catalog')
     return await handleSevenElevenCatalog(options, resolvedDeps);
 
-  resolvedDeps.writeErr(`알 수 없는 명령어: ${command}`);
+  resolvedDeps.writeErr(`알 수 없는 명령어: ${safeMessage(command)}`);
+  const suggestion = suggestName(command);
   if (command === 'search') {
-    const query = options[0] ?? '<검색어>';
+    const query = options[0] && /^[가-힣a-zA-Z0-9]{1,30}$/.test(options[0]) ? safeMessage(options[0]) : '<검색어>';
     resolvedDeps.writeErr(`혹시 찾으신 명령: daiso products ${query}`);
+  } else if (suggestion) {
+    resolvedDeps.writeErr(`혹시 찾으신 명령: daiso ${suggestion}`);
   }
-  resolvedDeps.writeErr('도움말: daiso help');
+  resolvedDeps.writeErr('도움말: daiso help' + (suggestion ? ' ' + suggestion : ''));
   return 1;
 }
 

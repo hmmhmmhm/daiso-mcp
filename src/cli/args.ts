@@ -2,6 +2,7 @@
  * CLI 인자 파싱 및 URL 조작 유틸리티
  */
 
+import { suggestName } from './guide.js';
 import { DEFAULT_BASE_URL } from './constants.js';
 
 export function parseCliArgs(args: string[]): { positionals: string[]; options: Record<string, string> } {
@@ -95,6 +96,8 @@ export function writeUnknownOptionError(
   }
 
   writeErr(`알 수 없는 옵션: --${unknownOption}`);
+  const suggestion = suggestName(unknownOption, allowedOptions);
+  if (suggestion) writeErr(`혹시 찾으신 옵션: --${suggestion}`);
   if (hint) {
     writeErr(hint);
   }

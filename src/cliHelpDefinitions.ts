@@ -76,7 +76,7 @@ export const COMMAND_SUMMARY: Record<CommandName, string> = {
   stores: '다이소 매장 검색',
   inventory: '다이소 재고 조회',
   'display-location': '다이소 진열 위치 조회',
-  compare: '키 없는 통합 상품 가격 후보 비교',
+  compare: '여러 서비스의 상품과 가격 후보 비교',
   places: '음식점/카페 등 주변 장소 검색',
   'cu-stores': 'CU 매장 검색',
   'cu-inventory': 'CU 재고 조회',

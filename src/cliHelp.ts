@@ -4,21 +4,26 @@
 import {
   COMMAND_DETAIL,
   COMMAND_LIST,
-  COMMAND_SUMMARY,
   type CommandName,
 } from './cliHelpDefinitions.js';
+
+import { commandLine, suggestName, topicLines } from './cli/guide.js';
+import { safeMessage } from './cli/apiFailure.js';
 
 export { COMMAND_LIST, type CommandName } from './cliHelpDefinitions.js';
 
 export function printHelp(writeOut: (message: string) => void): void {
   writeOut('daiso CLI');
-  writeOut('로컬 전환 시험: 원본 서비스 접근과 인증 설정에 따라 일부 조회는 실패할 수 있습니다.');
+  writeOut('처음이라면 키 없이 매장부터 찾아보세요.  daiso stores 강남역 --limit 3');
+  writeOut('상품명으로 재고 확인  daiso inventory --name 수납박스 --keyword 강남역');
+  writeOut('설정 확인  daiso setup status    서비스별 도움말  daiso help cu  또는  daiso help 영화');
+  writeOut('Zyte 키는 선택 사항입니다. 설정한 경우 다이소 상품 검색과 관련 조회에 비용이 들 수 있습니다.');
   writeOut('');
   writeOut('기본 실행:');
   writeOut('  daiso setup (선택 사항인 Zyte 설정과 연결 확인)');
   writeOut('  daiso setup status [--json] (원본을 조회하지 않고 인증 설정 확인)');
   writeOut('  daiso setup oliveyoung (올리브영 직접 조회 또는 macOS Safari 설정 안내)');
-  writeOut('  daiso (인터랙티브 모드, 5번에서 설정 변경)');
+  writeOut('  daiso (인터랙티브 모드, 5번 설정 변경, 6번 재고 문의용 상품과 지점 검색)');
   writeOut('  daiso --non-interactive (도움말 출력)');
   writeOut('');
   writeOut('추가 인증 없이 공식 자료를 조회하는 예시');
@@ -30,11 +35,12 @@ export function printHelp(writeOut: (message: string) => void): void {
   writeOut('사용법:');
   writeOut('  daiso <command> [options]');
   writeOut('전역 옵션:');
+  writeOut('  -h, --help         명령별 도움말만 표시합니다. 예시  daiso inventory -h');
   writeOut('  --non-interactive  인터랙티브 진입 비활성화');
   writeOut('');
   writeOut('명령어:');
   for (const command of COMMAND_LIST) {
-    writeOut(`  ${command.padEnd(23, ' ')}${COMMAND_SUMMARY[command]}`);
+    writeOut(commandLine(command));
   }
   writeOut('');
   writeOut('예시:');
@@ -51,7 +57,7 @@ export function printHelp(writeOut: (message: string) => void): void {
   writeOut('  daiso cu-inventory 과자 --storeKeyword 강남');
   writeOut('  daiso cu-inventory 커피 --inquiry --category 음료 --storeKeyword 강남 (수량 조회 없이 상품과 문의할 지점 검색)');
   writeOut('  daiso cgv-theaters 강남 --limit 5');
-  writeOut('  daiso cgv-timetable --playDate 20260307 --theaterCode 0056');
+  writeOut('  daiso cgv-timetable --theaterCode 0056');
   writeOut('  daiso lottecinema-theaters --keyword "안산 중앙역" --limit 5');
   writeOut('  daiso emart24-products 두바이 --pageSize 20');
   writeOut('  daiso gs25-products 오감자');
@@ -70,6 +76,8 @@ export function printHelp(writeOut: (message: string) => void): void {
   writeOut('');
   writeOut('상세 도움말:');
   writeOut('  daiso help <command>');
+  writeOut('  서비스별로 찾기  daiso help 편의점  또는  daiso help 영화');
+  writeOut('  검색 범위  다이소, 일본, 편의점, 올리브영, 영화, 오피넷, 연결, 개별 서비스 이름');
 }
 
 export function printCommandHelp(
@@ -78,8 +86,14 @@ export function printCommandHelp(
   writeErr: (message: string) => void,
 ): number {
   if (!Object.hasOwn(COMMAND_DETAIL, command)) {
-    writeErr(`도움말을 찾을 수 없는 명령어: ${command}`);
-    writeErr(`사용 가능한 명령어: ${COMMAND_LIST.join(', ')}`);
+    const lines = topicLines(command);
+    if (lines.length) {
+      for (const line of lines) writeOut(line);
+      return 0;
+    }
+    writeErr(`도움말을 찾을 수 없는 명령어: ${safeMessage(command)}`);
+    const suggestion = suggestName(command);
+    writeErr(suggestion ? '혹시 찾으신 도움말: daiso help ' + suggestion : '전체 목록은 daiso help에서 확인하세요.');
     return 1;
   }
 
