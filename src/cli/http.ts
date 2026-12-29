@@ -4,7 +4,7 @@
 
 import { apiFailure, humanFailure, safeMessage } from './apiFailure.js';
 import { renderApiEnvelope } from '../cliRenderer.js';
-import { buildDaisoStoreKeywordVariants } from '../utils/daisoKeyword.js';
+import { cliStoreKeywords } from './localFetch.js';
 import type { FetchLike, WriteFn } from './types.js';
 import { applyOptionsToQuery, toUrl } from './args.js';
 
@@ -155,8 +155,7 @@ export async function requestAndPrintStoresWithKeywordFallback(
     return await requestAndPrintResponse(fetchImpl, writeOut, writeErr, url, 'stores', asJson);
   }
 
-  const keywords = buildDaisoStoreKeywordVariants(originalKeyword);
-  const candidates = keywords.length > 0 ? keywords : [originalKeyword];
+  const candidates = cliStoreKeywords(fetchImpl, originalKeyword, options);
 
   try {
     let lastUrl = toUrl('/api/daiso/stores');

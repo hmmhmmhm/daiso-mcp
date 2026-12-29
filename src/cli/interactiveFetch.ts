@@ -3,7 +3,8 @@ import { apiFailure, humanFailure } from './apiFailure.js';
  * 인터랙티브 CLI API 호출 헬퍼
  */
 
-import { buildDaisoStoreKeywordVariants, parseStores } from '../utils/cliInteractiveHelpers.js';
+import { cliStoreKeywords } from './localFetch.js';
+import { parseStores } from '../utils/cliInteractiveHelpers.js';
 import type { FetchLike, InteractiveStore } from './interactiveTypes.js';
 import { DEFAULT_BASE_URL } from './constants.js';
 
@@ -31,8 +32,7 @@ export async function fetchStoresWithKeywordFallback(
   service: 'daiso' | 'oliveyoung' | 'cu',
   keyword: string,
 ): Promise<{ stores: InteractiveStore[]; matchedKeyword: string }> {
-  const candidates = service === 'daiso' ? buildDaisoStoreKeywordVariants(keyword) : [keyword];
-  const keywords = candidates.length > 0 ? candidates : [keyword];
+  const keywords = service === 'daiso' ? cliStoreKeywords(fetchImpl, keyword) : [keyword];
 
   for (const currentKeyword of keywords) {
     const payload = await fetchEnvelope(fetchImpl, `/api/${service}/stores`, {

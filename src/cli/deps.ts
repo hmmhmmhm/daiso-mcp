@@ -5,10 +5,8 @@
 import { packageVersion } from '../local/packageVersion.js';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { runInteractiveCli } from '../cliInteractive.js';
 import type { CliDeps } from './types.js';
 import { createLocalCliFetch } from './localFetch.js';
-import { runLocalMcp } from '../local/mcp.js';
 
 async function execCommand(command: string, args: string[]): Promise<number> {
   return await new Promise<number>((resolve, reject) => {
@@ -30,7 +28,7 @@ async function execCommand(command: string, args: string[]): Promise<number> {
 export function createDefaultDeps(): CliDeps {
   return {
     fetchImpl: createLocalCliFetch(),
-    startMcp: runLocalMcp,
+    startMcp: async () => (await import('../local/mcp.js')).runLocalMcp(),
     mcpExecutable: { node: process.execPath, entrypoint: fileURLToPath(new URL('../bin.js', import.meta.url).href) },
     writeOut: (message: string) => {
       process.stdout.write(`${message}\n`);
@@ -42,6 +40,6 @@ export function createDefaultDeps(): CliDeps {
     nowIso: () => new Date().toISOString(),
     runCommand: execCommand,
     isInteractiveTerminal: () => Boolean(process.stdin.isTTY && process.stdout.isTTY),
-    runInteractive: runInteractiveCli,
+    runInteractive: async (deps) => (await import('../cliInteractive.js')).runInteractiveCli(deps),
   };
 }

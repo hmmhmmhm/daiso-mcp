@@ -4,10 +4,6 @@ import { fileSettingsSupported, readPrivateText, writePrivateText } from './priv
 import { askSetting } from './secretPrompt.js';
 import { loadZyteKey, zyteKeyPath } from './zyteKey.js';
 import { validLocalGs25ApiKey } from './gs25AccessToken.js';
-import { readLocalGs25Session } from './gs25SessionFile.js';
-import { searchKakaoPlaces, validKoreanCoordinates } from '../utils/geocode.js';
-import { searchNaverLocalPlaces } from '../services/places/client.js';
-import { fetchOpinetAveragePrices } from '../services/opinet/client.js';
 
 const fields = {
   kakao: ['KAKAO_REST_API_KEY'],
@@ -131,19 +127,23 @@ function showSetupStatus(asJson: boolean): void {
   console.log('올리브영 조회 방식은 daiso setup oliveyoung으로 확인하세요.');
 }
 
+/** 설정 상태 확인에는 연결 검사용 클라이언트를 불러오지 않습니다. */
 async function verify(name: Provider, [first, second]: string[]) {
   if (name === 'gs25') {
+    const { readLocalGs25Session } = await import('./gs25SessionFile.js');
     const session = await readLocalGs25Session(first);
     return /^[\w-]{1,100}$/.test(session.deviceId);
   }
   // HTTP 성공이나 빈 항목만으로는 기존 설정을 덮어쓰지 않습니다.
   if (name === 'kakao') {
+    const { searchKakaoPlaces, validKoreanCoordinates } = await import('../utils/geocode.js');
     const places = await searchKakaoPlaces('강남역', { kakaoRestApiKey: first });
     return places.some(
       (place) => place.place_name?.trim() && validKoreanCoordinates(Number(place.y), Number(place.x)),
     );
   }
   if (name === 'naver') {
+    const { searchNaverLocalPlaces } = await import('../services/places/client.js');
     const result = await searchNaverLocalPlaces({
       location: '강남역',
       keyword: '카페',
@@ -153,6 +153,7 @@ async function verify(name: Provider, [first, second]: string[]) {
     });
     return result.places.some((place) => place.name.trim().length > 0);
   }
+  const { fetchOpinetAveragePrices } = await import('../services/opinet/client.js');
   const result = await fetchOpinetAveragePrices({ apiKey: first });
   return result.prices.some(
     (fuel) => fuel.productCode.trim() && fuel.price !== null && fuel.price > 0,
