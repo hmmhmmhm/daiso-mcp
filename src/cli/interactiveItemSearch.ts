@@ -8,7 +8,7 @@ import { isRecord, parseDaisoProducts, toText } from '../utils/cliInteractiveHel
 import type { InteractiveCliDeps, InteractivePrompt, InteractiveStore, InteractiveTheater, WriteFn } from './interactiveTypes.js';
 import { askNonEmpty } from './interactivePrompt.js';
 import { fetchEnvelope } from './interactiveFetch.js';
-import { cuStoreStock, oliveyoungStoreStock, printCuStock, printOliveyoungStock, quantityText } from './interactiveStoreInventory.js';
+import { cuStoreStock, daisoStoreStock, oliveyoungStoreStock, printCuStock, printOliveyoungStock, quantityText } from './interactiveStoreInventory.js';
 
 interface OliveyoungProductPreview {
   goodsNumber: string;
@@ -192,13 +192,7 @@ export async function runDaisoItemSearch(
     return;
   }
 
-  const match = storeInventory.stores.find((entry) => {
-    if (!isRecord(entry)) {
-      return false;
-    }
-    const storeName = toText(entry.storeName);
-    return storeName === store.name || storeName.includes(store.name);
-  });
+  const match = daisoStoreStock(storeInventory.stores, store);
 
   deps.writeOut('');
   deps.writeOut('[재고 결과]');
@@ -206,7 +200,7 @@ export async function runDaisoItemSearch(
   deps.writeOut(`- 매장: ${store.name}`);
 
   if (isRecord(match)) {
-    const quantity = typeof match.quantity === 'number' && Number.isFinite(match.quantity) && match.quantity >= 0
+    const quantity = typeof match.quantity === 'number' && Number.isSafeInteger(match.quantity) && match.quantity >= 0
       ? String(match.quantity) : '확인 불가';
     deps.writeOut(`- 재고 수량: ${quantity}`);
     return;

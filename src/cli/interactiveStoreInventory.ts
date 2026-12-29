@@ -20,6 +20,26 @@ export function matchSelectedStore(stores: unknown, store: InteractiveStore): Re
   return matches.length === 1 ? matches[0] : undefined;
 }
 
+// 다이소 매장 목록에는 코드가 없는 경우가 많아, 같은 이름이 여럿이면 주소로 좁힙니다.
+export function daisoStoreStock(stores: unknown[], store: InteractiveStore) {
+  const entries = stores.filter(isRecord);
+  if (store.storeCode) {
+    const exact = entries.filter((row) => toText(row.storeCode) === store.storeCode);
+    if (exact.length) return exact.length === 1 ? exact[0] : undefined;
+  }
+  const compact = (value: string) => value.replace(/\s+/g, '');
+  const normalize = (value: string) => compact(value).replace(/^다이소/, '');
+  const name = normalize(store.name);
+  if (!name) return;
+  const matches = entries.filter((row) =>
+    !(store.storeCode && toText(row.storeCode)) && normalize(toText(row.storeName)) === name);
+  if (matches.length === 1) return matches[0];
+  const address = compact(store.address);
+  if (!address) return;
+  const sameAddress = matches.filter((row) => compact(toText(row.address)) === address);
+  if (sameAddress.length === 1) return sameAddress[0];
+}
+
 export function quantityText(value: unknown): string {
   const quantity = typeof value === 'number' ? value
     : typeof value === 'string' && value.trim() ? Number(value) : NaN;

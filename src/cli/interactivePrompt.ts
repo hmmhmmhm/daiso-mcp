@@ -13,7 +13,7 @@ export async function askMenu(
   while (true) {
     const answer = await prompt.ask(`${title} `);
     const picked = Number.parseInt(answer, 10);
-    if (Number.isNaN(picked) || picked < 0 || picked > options.length) {
+    if (String(picked) !== answer.trim() || Number.isNaN(picked) || picked < 0 || picked > options.length) {
       writeOut?.(`번호로 입력하세요. 0부터 ${options.length} 사이에서 선택할 수 있습니다.`);
       continue;
     }
@@ -23,11 +23,11 @@ export async function askMenu(
 
 export async function askYesNo(prompt: InteractivePrompt, question: string): Promise<boolean> {
   while (true) {
-    const answer = (await prompt.ask(question)).toLowerCase();
-    if (answer === 'y' || answer === 'yes') {
+    const answer = (await prompt.ask(question)).trim().toLowerCase();
+    if (['y', 'yes', '예', '네'].includes(answer)) {
       return true;
     }
-    if (answer === 'n' || answer === 'no') {
+    if (['n', 'no', '아니요', '아니오', '0'].includes(answer)) {
       return false;
     }
   }

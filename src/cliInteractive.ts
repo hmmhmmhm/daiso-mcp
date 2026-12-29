@@ -6,6 +6,8 @@
 
 import { createInterface } from 'node:readline/promises';
 import process from 'node:process';
+import { safeMessage } from './cli/apiFailure.js';
+import { askMissingKeyword, startAction } from './cli/interactiveStart.js';
 import { settingsCommand, openSettings } from './cli/interactiveSettings.js';
 import { pickFromList } from './cliPicker.js';
 import { fetchEnvelope, fetchStoresWithKeywordFallback } from './cli/interactiveFetch.js';
@@ -51,7 +53,9 @@ export function inferDaisoFreeTextIntent(input: string): DaisoFreeTextIntent {
     return { productQuery: value, storeKeyword: value };
   }
 
-  const locationIndex = tokens.findIndex(isLocationToken);
+  // ‘문구’, ‘라면’보다 ‘강남역’, ‘역삼점’처럼 명확한 위치 표현을 먼저 고릅니다.
+  const place = tokens.findIndex((token) => /(?:역|점)$/.test(token));
+  const locationIndex = place >= 0 ? place : tokens.findIndex(isLocationToken);
   if (locationIndex >= 0) {
     const storeKeyword = tokens[locationIndex];
     const productQuery =
@@ -75,18 +79,18 @@ async function askServiceChoice(
     const answer = await prompt.ask('서비스 번호를 선택하세요 (0: 종료): ');
     const picked = Number.parseInt(answer, 10);
     if (!Number.isNaN(picked) && String(picked) === answer.trim()) {
-      if (picked >= 0 && picked <= 5) {
+      if (picked >= 0 && picked <= 6) {
         return picked;
       }
-      writeOut('번호로 입력하세요. 0부터 5 사이에서 선택할 수 있습니다.');
+      writeOut('번호로 입력하세요. 0부터 6 사이에서 선택할 수 있습니다.');
       continue;
     }
 
-    if (answer.trim().length > 0) {
+    if (answer.trim().length > 0 && !/^[+-]?\d+(?:\.\d+)?$/.test(answer.trim())) {
       return answer.trim();
     }
 
-    writeOut('번호로 입력하세요. 0부터 5 사이에서 선택할 수 있습니다.');
+    writeOut('번호로 입력하세요. 0부터 6 사이에서 선택할 수 있습니다.');
   }
 }
 
@@ -143,7 +147,9 @@ export async function runInteractiveCli(deps: InteractiveCliDeps): Promise<numbe
       deps.writeOut('3. CU');
       deps.writeOut('4. 롯데시네마');
       deps.writeOut('5. 설정과 연결 확인 (Zyte 및 서비스별 인증)');
-      deps.writeOut('키를 입력하려면 5번을 선택하세요. 일반 입력은 다이소 검색어로 사용합니다.');
+      deps.writeOut('6. 재고 문의용 상품과 지점 찾기 (수량 미확인)');
+      deps.writeOut('다이소 검색 예시  수납박스 강남역    도움말  ?    종료  0');
+      deps.writeOut('키는 5번에서만 입력하세요. Zyte를 설정했다면 다이소 상품 조회에 비용이 들 수 있습니다.');
 
       const serviceChoice = await askServiceChoice(prompt, deps.writeOut);
 
@@ -158,8 +164,19 @@ export async function runInteractiveCli(deps: InteractiveCliDeps): Promise<numbe
         }
         continue;
       }
+      if (serviceChoice === 6) {
+        const { runInquiryMenu } = await import('./cli/interactiveInquiry.js');
+        await runInquiryMenu(deps, prompt);
+        continue;
+      }
       if (typeof serviceChoice === 'string') {
-        const intent = inferDaisoFreeTextIntent(serviceChoice);
+        const action = startAction(serviceChoice, deps);
+        if (action === 'exit') break;
+        if (action === 'menu') continue;
+        const intent = /\s/.test(serviceChoice)
+          ? inferDaisoFreeTextIntent(serviceChoice)
+          : await askMissingKeyword(serviceChoice, prompt);
+        if (!intent) continue;
         deps.writeOut('자유 입력을 다이소 조회로 처리합니다.');
         deps.writeOut(`- 상품 키워드: ${intent.productQuery}`);
         deps.writeOut(`- 위치 키워드: ${intent.storeKeyword}`);
@@ -199,10 +216,12 @@ export async function runInteractiveCli(deps: InteractiveCliDeps): Promise<numbe
         printStoreDetail(deps.writeOut, selectedStore);
         await runDaisoItemSearch(deps, prompt, selectedStore, intent.productQuery);
 
-        const nextAction = await askNextAction(prompt, deps.writeOut);
-        if (nextAction === 'exit') {
-          keepRunning = false;
+        let nextAction = await askNextAction(prompt, deps.writeOut);
+        while (nextAction === 'same-store') {
+          await runDaisoItemSearch(deps, prompt, selectedStore);
+          nextAction = await askNextAction(prompt, deps.writeOut);
         }
+        keepRunning = nextAction !== 'exit';
         continue;
       }
 
@@ -333,7 +352,7 @@ export async function runInteractiveCli(deps: InteractiveCliDeps): Promise<numbe
     return 0;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    deps.writeErr(`인터랙티브 실행 중 오류 발생: ${message}`);
+    deps.writeErr(`인터랙티브 실행 중 오류 발생: ${safeMessage(message)}`);
     return 1;
   } finally {
     prompt.close();

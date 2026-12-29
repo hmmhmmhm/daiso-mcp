@@ -1,7 +1,6 @@
 import { setupOliveyoungMode } from '../local/oliveyoungMode.js';
 import { setupProvider } from '../local/providers.js';
 import { askSetting } from '../local/secretPrompt.js';
-import { runSetup } from '../local/setup.js';
 
 const services = ['zyte', 'kakao', 'naver', 'opinet', 'gs25', 'oliveyoung'];
 
@@ -9,6 +8,7 @@ const services = ['zyte', 'kakao', 'naver', 'opinet', 'gs25', 'oliveyoung'];
 export function settingsCommand(choice: number | string): string | undefined {
   if (choice === 5 || choice === '설정') return 'menu';
   if (typeof choice !== 'string') return;
+  if (/^(?:status|설정 상태)$/i.test(choice)) return 'status';
   const match = /^(?:daiso\s+)?setup(?:\s+(.*))?$/i.exec(choice);
   if (!match) return;
   const value = match[1]?.trim().toLowerCase() || 'zyte';
@@ -38,7 +38,7 @@ export async function openSettings(command: string) {
   if (/^oliveyoung(?: (?:safari|direct))?$/.test(command)) {
     return setupOliveyoungMode(command.split(' ').slice(1));
   }
-  if (command === 'zyte') return runSetup();
+  if (command === 'zyte') return (await import('../local/setup.js')).runSetup();
   if (services.includes(command)) return setupProvider(command);
   console.error('설정할 서비스 이름만 입력하세요. 키는 표시되지 않는 입력창에서 받습니다.');
   return 1;
