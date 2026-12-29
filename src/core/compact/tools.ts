@@ -82,6 +82,8 @@ export function createCompactToolsForGroups(
   groups: CompactGroup[],
 ): ToolRegistration[] {
   const legacy = new Map(legacyTools.map((tool) => [tool.name, tool]));
+  // 실행기별로 검증 규칙만 재사용합니다. 입력값과 기본값, 조회 결과는 호출마다 새로 만듭니다.
+  const validators = new Map<string, z.ZodObject<ToolInputSchema>>();
   return groups.map((group) => {
     const single = legacy.get(group.routes[0].legacy)!;
     const inputSchema: ToolInputSchema =
@@ -95,6 +97,7 @@ export function createCompactToolsForGroups(
             request: z.object(single.metadata.inputSchema).strict().describe('제출할 요청 내용'),
           }
         : mergedInputs(group, legacy);
+    const validateGroup = z.object(inputSchema).strict();
     const outputSchema: ToolInputSchema = {};
     const outputs = group.routes.map((route) => {
       const tool = legacy.get(route.legacy)!;
@@ -109,7 +112,7 @@ export function createCompactToolsForGroups(
       strictInput: true,
       metadata: { title: group.title, description: group.description, inputSchema, outputSchema },
       handler: async (args: unknown) => {
-        const parsed = z.object(inputSchema).strict().parse(args);
+        const parsed = validateGroup.parse(args);
         if (group.name === 'submit_request') return single.handler(parsed.request);
         const { service = group.defaultService, operation, ...input } = parsed;
         const matches = group.routes.filter(
@@ -142,7 +145,12 @@ export function createCompactToolsForGroups(
         if (ignored.includes('source') || ignored.includes('storeSource') ||
           (group.name === 'get_fuel_info' && ignored.includes('region')))
           throw new Error('이 서비스에서 지원하지 않는 조회 출처입니다. source, storeSource 또는 region을 확인하세요.');
-        const result = await target.handler(z.object(target.metadata.inputSchema).parse(input));
+        let validator = validators.get(target.name);
+        if (!validator) {
+          validator = z.object(target.metadata.inputSchema);
+          validators.set(target.name, validator);
+        }
+        const result = await target.handler(validator.parse(input));
         if (ignored.length === 0 || result.isError) return result;
         return {
           ...result,
