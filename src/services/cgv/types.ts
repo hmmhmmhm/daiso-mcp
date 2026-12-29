@@ -52,6 +52,7 @@ interface CgvTimetableItem {
   movNo?: string;
   movNm?: string;
   prodNm?: string;
+  cratgClsNm?: string | null;
   scnsrtTm?: string;
   scnendTm?: string;
   stcnt?: number | string;

@@ -87,7 +87,7 @@ describe('GET /api/cgv/movies', () => {
         JSON.stringify({
           statusCode: 0,
           statusMessage: '조회 되었습니다.',
-          data: [{ movNo: '30000985', movNm: '영화A', cratgClsNm: '12세' }],
+          data: [{ siteNo: '0056', scnYmd: '20260304', movNo: '30000985', movNm: '영화A', cratgClsNm: '12세' }],
         }),
       ),
     );
@@ -133,7 +133,7 @@ describe('GET /api/cgv/movies', () => {
           JSON.stringify({
             statusCode: 0,
             statusMessage: '조회 되었습니다.',
-            data: [{ movNo: '30000985', movNm: '영화A', cratgClsNm: '12세' }],
+            data: [{ siteNo: '0211', scnYmd: '20260315', movNo: '30000985', movNm: '영화A', cratgClsNm: '12세' }],
           }),
         ),
       );

@@ -125,8 +125,8 @@ describe('fetchCgvMovies', () => {
           statusCode: 0,
           statusMessage: '조회 되었습니다.',
           data: [
-            { movNo: '30000985', movNm: '테스트 영화', cratgClsNm: '전체관람가' },
-            { movNo: '30000986', movNm: '테스트 영화2', cratgClsNm: null },
+            { siteNo: '0056', scnYmd: '20260304', movNo: '30000985', movNm: '테스트 영화', cratgClsNm: '전체관람가' },
+            { siteNo: '0056', scnYmd: '20260304', movNo: '30000986', movNm: '테스트 영화2', cratgClsNm: null },
           ],
         }),
       ),
@@ -156,7 +156,7 @@ describe('fetchCgvMovies', () => {
           JSON.stringify({
             statusCode: 0,
             statusMessage: '조회 되었습니다.',
-            data: [{ movNo: '30000985', movNm: '테스트 영화' }],
+            data: [{ siteNo: '0056', scnYmd: '20260304', movNo: '30000985', movNm: '테스트 영화' }],
           }),
         ),
       );

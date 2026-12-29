@@ -99,7 +99,9 @@ async function fetchTimetableByMovieCode(
   );
 
   return asArray(response.data)
-    .filter((item) => item.siteNo && item.movNo && item.scnYmd)
+    .filter((item) =>
+      item.siteNo === theaterCode && item.scnYmd === playDate && item.movNo === movieCode,
+    )
     .map((item) => ({
       scheduleId: `${item.scnYmd}${item.siteNo}${item.scnSseq || ''}`,
       movieCode: item.movNo as string,
@@ -114,11 +116,11 @@ async function fetchTimetableByMovieCode(
     }));
 }
 
-async function fetchTimetableBySite(
+async function fetchSiteSchedule(
   playDate: string,
   theaterCode: string,
   params: CommonFetchParams,
-): Promise<CgvTimetable[]> {
+) {
   const searchParams = new URLSearchParams({
     coCd: CGV_API.COMPANY_CODE,
     siteNo: theaterCode,
@@ -134,20 +136,29 @@ async function fetchTimetableBySite(
     params,
   );
 
-  return asArray(response.data)
-    .filter((item) => item.siteNo && item.scnYmd)
-    .map((item) => ({
-      scheduleId: `${item.scnYmd}${item.siteNo}${item.scnSseq || ''}`,
-      movieCode: (item.movNo || '') as string,
-      movieName: item.movNm || item.prodNm || '',
-      theaterCode: item.siteNo as string,
-      theaterName: item.siteNm || '',
-      playDate: item.scnYmd as string,
-      startTime: formatTime(item.scnsrtTm),
-      endTime: formatTime(item.scnendTm),
-      totalSeats: toSeatCount(item.stcnt),
-      remainingSeats: toSeatCount(item.frSeatCnt ?? item.frtmpSeatCnt),
-    }));
+  return asArray(response.data).filter(
+    (row) => row.siteNo === theaterCode && row.scnYmd === playDate,
+  );
+}
+
+async function fetchTimetableBySite(
+  playDate: string,
+  theaterCode: string,
+  params: CommonFetchParams,
+): Promise<CgvTimetable[]> {
+  const schedule = await fetchSiteSchedule(playDate, theaterCode, params);
+  return schedule.map((item) => ({
+    scheduleId: `${item.scnYmd}${item.siteNo}${item.scnSseq || ''}`,
+    movieCode: (item.movNo || '') as string,
+    movieName: item.movNm || item.prodNm || '',
+    theaterCode: item.siteNo as string,
+    theaterName: item.siteNm || '',
+    playDate: item.scnYmd as string,
+    startTime: formatTime(item.scnsrtTm),
+    endTime: formatTime(item.scnendTm),
+    totalSeats: toSeatCount(item.stcnt),
+    remainingSeats: toSeatCount(item.frSeatCnt ?? item.frtmpSeatCnt),
+  }));
 }
 
 export async function fetchCgvTheaters(params: CommonFetchParams): Promise<CgvTheater[]> {
@@ -182,7 +193,19 @@ export async function fetchCgvMovies(params: CommonFetchParams): Promise<CgvMovi
   const playDate = params.playDate || toYyyymmdd();
   const theaterCode = await resolveTheaterCode(playDate, params.theaterCode, params);
 
-  return fetchMoviesByTheaterCode(playDate, theaterCode, params);
+  // 별도 영화 목록과 지점별 상영작이 다를 수 있어 시간표에서 영화를 추립니다.
+  const schedule = await fetchSiteSchedule(playDate, theaterCode, params);
+  const movies = new Map<string, CgvMovie>();
+  for (const row of schedule) {
+    const movieName = (row.movNm || row.prodNm || '').trim();
+    if (!row.movNo || !movieName || movies.has(row.movNo)) continue;
+    movies.set(row.movNo, {
+      movieCode: row.movNo,
+      movieName,
+      rating: row.cratgClsNm || undefined,
+    });
+  }
+  return [...movies.values()];
 }
 
 function pickFallbackTheaterCodes(theaters: CgvTheater[]): string[] {
