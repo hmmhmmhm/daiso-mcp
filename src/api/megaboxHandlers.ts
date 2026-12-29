@@ -188,8 +188,6 @@ export async function handleMegaboxGetRemainingSeats(c: ApiContext) {
     });
 
     const seats = showtimes
-      .filter((item) => (theaterId ? item.theaterId === theaterId : true))
-      .filter((item) => (movieId ? item.movieId === movieId : true))
       .sort((a, b) => {
         if (a.startTime === b.startTime) {
           return a.theaterName.localeCompare(b.theaterName);

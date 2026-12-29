@@ -16,6 +16,7 @@ export interface MegaboxMovie {
 export interface MegaboxShowtime {
   scheduleId: string;
   movieId: string;
+  representativeMovieId?: string;
   movieName: string;
   theaterId: string;
   theaterName: string;
@@ -46,6 +47,7 @@ interface MegaboxMovieItem {
 
 interface MegaboxMovieFormItem {
   playSchdlNo?: string;
+  rpstMovieNo?: string;
   movieNo?: string;
   movieNm?: string;
   brchNo?: string;

@@ -43,6 +43,20 @@ function decodeHtmlEntities(value: string): string {
   });
 }
 
+/** 회차의 대표 번호만 사용합니다. 이름이나 번호 앞부분으로 다른 영화를 합치지 않습니다. */
+function playingMovies(catalog: MegaboxMovie[], showtimes: MegaboxShowtime[]): MegaboxMovie[] {
+  const byId = new Map(catalog.map((movie) => [movie.movieId, movie]));
+  const playing = new Map<string, MegaboxMovie>();
+  for (const show of showtimes) {
+    const movieId = show.representativeMovieId || show.movieId;
+    if (playing.has(movieId)) continue;
+    const movie = byId.get(movieId);
+    if (movie) playing.set(movieId, movie);
+    else if (show.movieName) playing.set(movieId, { movieId, movieName: show.movieName });
+  }
+  return [...playing.values()];
+}
+
 export async function fetchMegaboxBookingList(
   params: FetchBookingListParams,
 ): Promise<{ theaters: MegaboxTheater[]; movies: MegaboxMovie[]; showtimes: MegaboxShowtime[] }> {
@@ -102,9 +116,15 @@ export async function fetchMegaboxBookingList(
 
     const showtimes = (body.movieFormList || [])
       .filter((item) => item.playSchdlNo && item.movieNo && item.brchNo)
+      .filter((item) => !item.playDe || item.playDe === params.playDate)
+      .filter((item) => !params.theaterId || item.brchNo === params.theaterId)
+      .filter((item) =>
+        !params.movieId || item.movieNo === params.movieId || item.rpstMovieNo === params.movieId,
+      )
       .map((item) => ({
         scheduleId: item.playSchdlNo as string,
         movieId: item.movieNo as string,
+        ...(item.rpstMovieNo ? { representativeMovieId: item.rpstMovieNo } : {}),
         movieName: decodeHtmlEntities(item.movieNm || ''),
         theaterId: item.brchNo as string,
         theaterName: decodeHtmlEntities(item.brchNm || ''),
@@ -117,7 +137,7 @@ export async function fetchMegaboxBookingList(
 
     return {
       theaters,
-      movies,
+      movies: params.theaterId ? playingMovies(movies, showtimes) : movies,
       showtimes,
     };
   } catch (error) {
