@@ -14,14 +14,14 @@ daiso setup status --json
 
 `health`는 로컬 실행 준비만 확인합니다. `setup status`는 인증값을 출력하지 않으며 파일과 환경변수의 설정 여부를 보여 줍니다. 실제 권한과 데이터는 아래 조회로 확인하세요. MCP 클라이언트가 예전 파일을 실행한다면 실행 경로를 확인하고 같은 빌드의 `node dist/bin.js mcp --stdio`로 다시 연결하세요.
 
-| 필요한 기능 | 터미널에서 실행 | 입력과 확인 방법 |
-|---|---|---|
-| 한국 다이소 상품 검색 | `daiso setup` | 선택 사항입니다. 저장된 Zyte 키를 확인할 때 상품 요청 비용이 발생할 수 있습니다. |
-| 세븐일레븐 점포찾기 | `daiso setup zyte` | `--source zyte`를 선택하면 매장명이나 지역명을 Zyte에 보내며 비용이 발생할 수 있습니다. `--source website`에는 키가 필요하지 않습니다. |
-| 좌표를 주소에서 찾거나 CGV 주변 검색 범위를 넓힐 때 | `daiso setup kakao` | 카카오 REST API 키로 강남역 장소 검색을 확인합니다. |
-| 네이버 장소 | `daiso setup naver` | 네이버 지역 검색용 ID와 Secret을 차례대로 입력하면 강남역 카페를 검색합니다. |
-| 오피넷 일반 API | `daiso setup opinet` | 오피넷 키로 전국 평균 유가 API가 동작하는지 확인합니다. |
-| GS25 재고 | `daiso setup gs25` | [정상 로그인](gs25-auth-login-guide.md)으로 만든 비공개 세션 JSON의 절대 경로를 입력합니다. 파일 권한·형식·만료를 검사하고 경로만 저장합니다. 실제 접근 권한은 재고 조회로 확인합니다. |
+| 필요한 기능                                         | 터미널에서 실행      | 입력과 확인 방법                                                                                                                                                                       |
+| --------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 한국 다이소 상품 검색                               | `daiso setup`        | 선택 사항입니다. 저장된 Zyte 키를 확인할 때 상품 요청 비용이 발생할 수 있습니다.                                                                                                       |
+| 세븐일레븐 점포찾기                                 | `daiso setup zyte`   | `--source zyte`를 선택하면 매장명이나 지역명을 Zyte에 보내며 비용이 발생할 수 있습니다. `--source website`에는 키가 필요하지 않습니다.                                                 |
+| 좌표를 주소에서 찾거나 CGV 주변 검색 범위를 넓힐 때 | `daiso setup kakao`  | 카카오 REST API 키로 강남역 장소 검색을 확인합니다.                                                                                                                                    |
+| 네이버 장소                                         | `daiso setup naver`  | 네이버 지역 검색용 ID와 Secret을 차례대로 입력하면 강남역 카페를 검색합니다.                                                                                                           |
+| 오피넷 일반 API                                     | `daiso setup opinet` | 오피넷 키로 전국 평균 유가 API가 동작하는지 확인합니다.                                                                                                                                |
+| GS25 재고                                           | `daiso setup gs25`   | [정상 로그인](gs25-auth-login-guide.md)으로 만든 비공개 세션 JSON의 절대 경로를 입력합니다. 파일 권한·형식·만료를 검사하고 경로만 저장합니다. 실제 접근 권한은 재고 조회로 확인합니다. |
 
 - [네이버 개발자센터의 지역 검색 안내](https://developers.naver.com/docs/serviceapi/search/local/local.md)에서 검색 API를 사용할 앱과 Client ID, Client Secret을 확인하세요.
 - [오피넷 API 안내](https://www.opinet.co.kr/user/custapi/custApiInfo.do)에서 일반 API를 신청하고 발급받은 키를 사용하세요.
@@ -37,15 +37,21 @@ GS25 재고를 요청하면 먼저 로컬 인증을 확인합니다. `GS25_LOCAL
 
 `daiso setup status --json`의 `providers`는 서비스별 설정 출처만 반환합니다. `upstreamChecked`는 `false`입니다. 출력에 키, 세션 내용, 파일 경로는 없습니다.
 
-| 상태 | 확인할 내용 |
-|---|---|
-| `missing` | 키가 필요한 기능만 위 표에 따라 설정하세요. Zyte는 선택 사항입니다. |
-| `environment`, `file` | 환경변수 또는 비공개 파일에 값이 있습니다. 실제 검색과 재고는 각각 확인하세요. |
+| 상태                     | 확인할 내용                                                                                                     |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `missing`                | 키가 필요한 기능만 위 표에 따라 설정하세요. Zyte는 선택 사항입니다.                                             |
+| `environment`, `file`    | 환경변수 또는 비공개 파일에 값이 있습니다. 실제 검색과 재고는 각각 확인하세요.                                  |
 | `incomplete`, `conflict` | 네이버 ID와 Secret을 같은 출처에 함께 지정하세요. GS25 세션 파일과 토큰·기기 ID 쌍은 한 가지 방식만 사용하세요. |
-| `invalid_environment` | 키에 공백이 있는지, GS25 세션 파일 경로가 절대 경로인지 확인하세요. |
-| `invalid_file` | 본인이 소유한 일반 파일인지 확인하세요. 링크를 따라가지 않습니다. 권한은 소유자만 읽고 쓸 수 있게 설정하세요. |
+| `invalid_environment`    | 키에 공백이 있는지, GS25 세션 파일 경로가 절대 경로인지 확인하세요.                                             |
+| `invalid_file`           | 본인이 소유한 일반 파일인지 확인하세요. 링크를 따라가지 않습니다. 권한은 소유자만 읽고 쓸 수 있게 설정하세요.   |
 
-Zyte 연결 확인은 다이소몰에 상품 검색을 한 번 요청하며 비용이 발생할 수 있습니다. `daiso setup`에서 Enter로 기존 키를 확인하거나 2로 교체합니다. 환경변수가 있으면 파일을 교체하기 전에 환경변수부터 확인하세요. 입력을 취소하거나, 응답이 비어 있거나, 인증 또는 저장이 실패하면 기존 키 파일을 유지합니다. 키를 다시 입력하기 전에 `Zyte API`의 401은 키 인증을, 429는 한도를 확인하세요. `Zyte 대상`의 401, 403, 429는 다이소몰의 응답입니다. 키를 반복해서 교체하지 마세요.
+Zyte 연결 확인은 다이소몰에 상품 검색을 한 번 요청하며 비용이 발생할 수 있습니다. `daiso setup`에서 Enter로 기존 키를 확인하거나 2로 교체합니다. 환경변수가 있으면 파일을 교체하기 전에 환경변수부터 확인하세요. 입력을 취소하거나, 응답이 비어 있거나, 인증 또는 저장이 실패하면 기존 키 파일을 유지합니다.
+
+다이소 상품 검색과 세븐일레븐 점포찾기에서 Zyte 설정이나 전송에 실패하면 CLI의 `--json` 결과와 로컬 MCP 오류의 `diagnostics.retryable`이 `false`입니다. 자동 재시도를 멈추고 `diagnostics.hint`를 확인하세요.
+
+- Zyte API가 401 또는 403을 반환하면 `daiso setup status`로 키 출처를 확인하고 계정의 인증과 권한을 점검하세요. 402 또는 429이면 요금제와 한도를 확인하세요.
+- 다이소몰이나 세븐일레븐 공식 점포찾기가 거절한 경우에는 해당 사이트의 이용 가능 여부를 확인하세요. 이 응답만으로 Zyte 키를 교체할 필요는 없습니다.
+- CLI는 기존 조회별 오류 코드를 유지합니다. 로컬 MCP에서 이 오류는 `isError=true`이고 첫 번째 텍스트에 `error`와 `diagnostics`를 담은 JSON이 있습니다. 응답 상태를 확인했을 때만 `upstreamStatus`를 제공합니다.
 
 ### 다이소 재고 조회와 비용
 
@@ -55,16 +61,16 @@ Zyte 설정 시 상품 검색 외에 상품 정보 확인을 포함하는 가격
 
 ## 2. 같은 입력으로 CLI와 MCP 비교
 
-| 상황 | 재현 명령 | 복구 및 판정 기준 |
-|---|---|---|
-| 올리브영 직접 요청 실패 | `daiso oliveyoung-products 선크림 --size 1 --json` | 403이면 재시도를 멈추고 공식 앱에서 확인합니다. 상품, 매장, 재고, 오특은 각각 검사합니다. |
-| 세븐일레븐 상품만 성공 | `daiso seveneleven-stores 강남 --limit 1 --json` | `storeSource`가 `official_website`라면 점포명·주소·좌표와 웹의 서비스 표시를 확인할 수 있습니다. 재고와 픽업 가능 여부는 공식 앱을 확인하세요. 인기 검색어가 비어 있으면 `available`과 `reason`을 확인합니다. |
-| CU 좌표 연결 시간 초과 | `daiso cu-stores --lat 37.4979 --lng 127.0276 --limit 2 --json` | `partial`이 true이면 확인한 일부 매장만 표시합니다. 매장명은 `daiso cu-stores 강남 --limit 2 --json`으로 검색하세요. |
-| 이마트24 매장 응답 누락 | `daiso emart24-inventory 커피 --storeKeyword 강남 --storeLimit 10 --json` | 상품 PLU와 점포 번호가 맞는지 확인하고 수량 0, null, 응답 누락을 구별합니다. |
-| GS25 인증 오류 | `daiso gs25-inventory 콜라 --lat 37.4979 --lng 127.0276 --storeLimit 1 --json` | 세션 만료 시 정상 로그인으로 갱신합니다. 선택한 상품 코드와 점포별 수량을 확인합니다. 기존 운영 중계 세션을 자동으로 가져오지 않습니다. |
-| CGV 위치 검색 | `daiso cgv-theaters --lat 37.4979 --lng 127.0276 --limit 2 --json` | 카카오 키가 없으면 서울의 일부 지점만 거리순으로 확인할 수 있습니다. `coordinateSource`와 극장 코드를 확인하세요. 지점명만으로 찾으면 거리가 null일 수 있습니다. |
-| CGV 시간표 | `daiso cgv-timetable 강남 --json` | 선택된 지점 코드와 회차별 극장 코드가 일치해야 합니다. 임의의 전국 첫 지점으로 바꾸지 않습니다. |
-| 네이버와 오피넷 | `daiso places 강남역 --category cafe --json`, `daiso opinet-average --json` | 인증 설정 후 장소명과 유종별 가격을 확인합니다. 평균 유가와 주변·최저가·상세 조회는 각각 검사합니다. |
+| 상황                    | 재현 명령                                                                      | 복구 및 판정 기준                                                                                                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 올리브영 직접 요청 실패 | `daiso oliveyoung-products 선크림 --size 1 --json`                             | 403이면 재시도를 멈추고 공식 앱에서 확인합니다. 상품, 매장, 재고, 오특은 각각 검사합니다.                                                                                                                     |
+| 세븐일레븐 상품만 성공  | `daiso seveneleven-stores 강남 --limit 1 --json`                               | `storeSource`가 `official_website`라면 점포명·주소·좌표와 웹의 서비스 표시를 확인할 수 있습니다. 재고와 픽업 가능 여부는 공식 앱을 확인하세요. 인기 검색어가 비어 있으면 `available`과 `reason`을 확인합니다. |
+| CU 좌표 연결 시간 초과  | `daiso cu-stores --lat 37.4979 --lng 127.0276 --limit 2 --json`                | `partial`이 true이면 확인한 일부 매장만 표시합니다. 매장명은 `daiso cu-stores 강남 --limit 2 --json`으로 검색하세요.                                                                                          |
+| 이마트24 매장 응답 누락 | `daiso emart24-inventory 커피 --storeKeyword 강남 --storeLimit 10 --json`      | 상품 PLU와 점포 번호가 맞는지 확인하고 수량 0, null, 응답 누락을 구별합니다.                                                                                                                                  |
+| GS25 인증 오류          | `daiso gs25-inventory 콜라 --lat 37.4979 --lng 127.0276 --storeLimit 1 --json` | 세션 만료 시 정상 로그인으로 갱신합니다. 선택한 상품 코드와 점포별 수량을 확인합니다. 기존 운영 중계 세션을 자동으로 가져오지 않습니다.                                                                       |
+| CGV 위치 검색           | `daiso cgv-theaters --lat 37.4979 --lng 127.0276 --limit 2 --json`             | 카카오 키가 없으면 서울의 일부 지점만 거리순으로 확인할 수 있습니다. `coordinateSource`와 극장 코드를 확인하세요. 지점명만으로 찾으면 거리가 null일 수 있습니다.                                              |
+| CGV 시간표              | `daiso cgv-timetable 강남 --json`                                              | 선택된 지점 코드와 회차별 극장 코드가 일치해야 합니다. 임의의 전국 첫 지점으로 바꾸지 않습니다.                                                                                                               |
+| 네이버와 오피넷         | `daiso places 강남역 --category cafe --json`, `daiso opinet-average --json`    | 인증 설정 후 장소명과 유종별 가격을 확인합니다. 평균 유가와 주변·최저가·상세 조회는 각각 검사합니다.                                                                                                          |
 
 MCP에서는 상품과 매장, 재고를 각각 `search_products`, `find_stores`, `check_inventory`로 조회합니다. CGV는 `find_places`와 `get_showtimes`에 `service=cgv`를 전달합니다. 응답의 `isError`, 요청한 지점과 상품 코드, 실제 수량을 함께 확인하세요. 접근 거부나 타임아웃은 재고 0개로 집계하지 않습니다.
 
@@ -115,14 +121,14 @@ DAISO_OLIVEYOUNG_SAFARI=1 daiso oliveyoung-inventory 선크림 --inquiry --store
 
 기본 네이버 검색과 오피넷 일반 API를 이용하려면 위의 인증 설정이 필요합니다. 아래의 출처를 직접 선택하면 해당 서비스 키 없이 공개 자료를 조회합니다. `daiso setup status`는 설정 상태와 명령 예시만 보여줍니다. 설치본에서 옵션을 찾을 수 없으면 `daiso places --help`와 `daiso opinet-lowest --help`를 확인하세요.
 
-| 목적 | CLI | 로컬 MCP |
-|---|---|---|
-| 서울 음식점 | `daiso places 강남역 --category cafe --source seoul` | `find_places`에서 `service=places`, `location=강남역`, `category=cafe`, `source=seoul` |
-| 시도별 최저가 | `daiso opinet-lowest --region 서울 --count 5` | `get_fuel_info`에서 `operation=lowest`, `region=서울`, `count=5` |
-| 주변 주유소 | `daiso opinet-around --region 서울 --lat 37.4979 --lng 127.0276` | `get_fuel_info`에서 `operation=around`, `region=서울`, `latitude=37.4979`, `longitude=127.0276` |
-| 주유소 상세 | `daiso opinet-station A0009912 --region 서울` | `get_fuel_info`에서 `operation=detail`, `region=서울`, `stationId=A0009912` |
-| CU 매장 | `daiso cu-stores 강남역 --source website` | `find_stores`에서 `service=cu`, `keyword=강남역`, `source=website` |
-| 세븐일레븐 매장 | `daiso seveneleven-stores 강남 --source website` | `find_stores`에서 `service=seveneleven`, `keyword=강남`, `source=website` |
+| 목적            | CLI                                                              | 로컬 MCP                                                                                        |
+| --------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 서울 음식점     | `daiso places 강남역 --category cafe --source seoul`             | `find_places`에서 `service=places`, `location=강남역`, `category=cafe`, `source=seoul`          |
+| 시도별 최저가   | `daiso opinet-lowest --region 서울 --count 5`                    | `get_fuel_info`에서 `operation=lowest`, `region=서울`, `count=5`                                |
+| 주변 주유소     | `daiso opinet-around --region 서울 --lat 37.4979 --lng 127.0276` | `get_fuel_info`에서 `operation=around`, `region=서울`, `latitude=37.4979`, `longitude=127.0276` |
+| 주유소 상세     | `daiso opinet-station A0009912 --region 서울`                    | `get_fuel_info`에서 `operation=detail`, `region=서울`, `stationId=A0009912`                     |
+| CU 매장         | `daiso cu-stores 강남역 --source website`                        | `find_stores`에서 `service=cu`, `keyword=강남역`, `source=website`                              |
+| 세븐일레븐 매장 | `daiso seveneleven-stores 강남 --source website`                 | `find_stores`에서 `service=seveneleven`, `keyword=강남`, `source=website`                       |
 
 **서울시 음식점**은 [휴게음식점](https://data.seoul.go.kr/dataList/OA-16095/S/1/datasetView.do)과 [일반음식점](https://data.seoul.go.kr/dataList/OA-16094/S/1/datasetView.do) 인허가 자료를 사용합니다. 입력한 동·구는 지번 주소에서, 도로명은 도로명 주소에서, 역명 등은 상호에서 찾습니다. 예를 들어 강남역은 상호에 강남역이 들어간 곳을 찾습니다. 서울시에 검색어를 보내며 위치와 추가 키워드를 함께 넣으면 위치만 보내고 추가 키워드는 로컬에서 대조합니다. 리뷰 정렬은 지원하지 않습니다.
 
