@@ -103,6 +103,8 @@ it('잘못된 설정, 불완전한 쌍과 환경변수 우선을 구분한다', 
   mkdirSync(config(''), { recursive: true });
   writeFileSync(config('zyte-api-key'), 'bad key', { mode: 0o600 });
   writeFileSync(config('kakao.json'), '["test"]', { mode: 0o644 });
+  // umask가 077이어도 권한이 너무 열린 파일을 검사합니다.
+  chmodSync(config('kakao.json'), 0o644);
   writeFileSync(config('naver.json'), '["id","secret"]', { mode: 0o600 });
   writeFileSync(config('gs25.json'), '["relative"]', { mode: 0o600 });
   writeFileSync(config('opinet.json'), '[]', { mode: 0o600 });

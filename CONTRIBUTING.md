@@ -13,7 +13,9 @@ npm ci
 cp .env.example .env
 ```
 
-Zyte 유료 호출은 비용 정책에 따라 중지되어 있으며 `ZYTE_API_KEY`를 설정해도 활성화되지 않습니다. 무료 조회와 선택적 중계 구성은 [운영 정책](docs/zyte-free-access.md)을 참고하세요.
+빌드와 타입 검사는 `@typescript/native`라는 이름으로 설치한 [TypeScript 7](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)의 `tsc`를 사용합니다. [typescript-eslint가 지원하는 범위](https://typescript-eslint.io/users/dependency-versions/)에 맞추기 위해 `typescript`에는 6.x 호환 패키지를 설치합니다. `npm ci`로 두 버전을 함께 설치하세요.
+
+로컬 CLI와 MCP는 Zyte 키 없이 시작할 수 있습니다. `daiso setup`으로 키를 설정하면 일부 조회에 비용이 발생할 수 있습니다. [로컬 실행 안내](README.md)와 [기존 서버의 비용 정책](docs/zyte-free-access.md)을 확인하세요.
 
 ## 개발 명령어
 

@@ -19,6 +19,10 @@ function readText(path: string): string {
   return readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
 }
 
+function readPackageOverrides() {
+  return JSON.parse(readText('package.json')) as { overrides?: Record<string, unknown> };
+}
+
 describe('repository maintenance configuration', () => {
   it('Node 엔진 범위는 Wrangler가 요구하는 버전과 일치한다', () => {
     const pkg = JSON.parse(readText('package.json')) as { engines?: { node?: string } };
@@ -29,7 +33,7 @@ describe('repository maintenance configuration', () => {
   it('직접 사용하는 런타임 모듈은 프로덕션 의존성으로 명시한다', () => {
     const pkg = JSON.parse(readText('package.json')) as { dependencies: Record<string, string> };
     const lock = JSON.parse(readText('package-lock.json')) as { packages: Record<string, { dependencies?: Record<string, string> }> };
-    for (const name of ['@modelcontextprotocol/sdk', 'hono', 'proj4', 'zod']) {
+    for (const name of ['@modelcontextprotocol/sdk', 'hono', 'parse5', 'proj4', 'zod']) {
       expect(pkg.dependencies[name]).toBeTruthy();
       expect(lock.packages[''].dependencies?.[name]).toBe(pkg.dependencies[name]);
     }
@@ -39,12 +43,8 @@ describe('repository maintenance configuration', () => {
     expect(readText('.nvmrc').trim()).toBe('24');
   });
 
-  it('기여 가이드는 Node.js 24를 개발 버전으로 안내한다', () => {
-    expect(readText('CONTRIBUTING.md')).toContain('- Node.js: `24.x`');
-  });
-
-  it('기여 가이드는 Node.js 24에 포함된 npm 11을 안내한다', () => {
-    expect(readText('CONTRIBUTING.md')).toContain('- npm: `11.x`');
+  it.each(['- Node.js: `24.x`', '- npm: `11.x`'])('기여 가이드의 개발 환경 %s', (text) => {
+    expect(readText('CONTRIBUTING.md')).toContain(text);
   });
 
   it('기여 가이드의 Node.js 버전은 .nvmrc와 일치한다', () => {
@@ -57,21 +57,13 @@ describe('repository maintenance configuration', () => {
   });
 
   it('MCP SDK가 아직 선택하지 못하는 Hono Node 서버 보안 버전을 부모 범위로 고정한다', () => {
-    const pkg = JSON.parse(readText('package.json')) as {
-      overrides?: Record<string, string | Record<string, string>>;
-    };
-
-    expect(pkg.overrides?.['@modelcontextprotocol/sdk']).toEqual({
+    expect(readPackageOverrides().overrides?.['@modelcontextprotocol/sdk']).toEqual({
       '@hono/node-server': '2.1.6',
     });
   });
 
   it('Miniflare가 아직 선택하지 못하는 의존성 보안 버전을 부모 범위로 고정한다', () => {
-    const pkg = JSON.parse(readText('package.json')) as {
-      overrides?: Record<string, string | Record<string, string>>;
-    };
-
-    expect(pkg.overrides?.miniflare).toEqual({ sharp: '0.35.5', undici: '7.30.1', ws: '8.23.1' });
+    expect(readPackageOverrides().overrides?.miniflare).toEqual({ sharp: '0.35.5', undici: '7.30.1', ws: '8.23.4' });
   });
 
   it('brace-expansion은 취약점이 수정된 5.0.8 이상을 사용한다', () => {
