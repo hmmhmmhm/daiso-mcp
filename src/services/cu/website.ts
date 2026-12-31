@@ -1,3 +1,11 @@
+import {
+  attribute,
+  elements,
+  type HtmlElement,
+  isClosed,
+  parsePublicHtml,
+  visibleText,
+} from '../../utils/publicHtml.js';
 import type { CuStore } from './types.js';
 
 // 개별 이미지의 대체 텍스트는 모두 ‘24시간’일 수 있어, 매장 찾기 필터의 번호와 아이콘을 함께 대조합니다.
@@ -15,61 +23,59 @@ const icons = new Map([
   ['11_battery', '공유보조 배터리'],
 ]);
 
-function readServices(row: string): string[] {
+function readServices(row: HtmlElement): string[] {
   const services = new Set<string>();
-  for (const entry of row.matchAll(
-    /<li class="sevice(\d\d) on">\s*<img src="\/images\/store\/small_([a-z0-9_]+)\.png"/g,
-  )) {
-    const label = icons.get(entry[2]);
-    if (label && entry[2].startsWith(entry[1] + '_')) services.add(label);
+  for (const entry of elements(row, 'li')) {
+    const number = /^sevice(\d\d) on$/.exec(attribute(entry, 'class'))?.[1];
+    if (!number) continue;
+    const image = attribute(elements(entry, 'img')[0], 'src');
+    const icon = /^\/images\/store\/small_([a-z0-9_]+)\.png$/.exec(image)?.[1];
+    if (!icon || !icon.startsWith(number + '_')) continue;
+    const label = icons.get(icon);
+    if (label) services.add(label);
   }
   return [...services];
 }
 
 const invalid = 'CU 공식 웹 매장명 검색 결과를 확인하지 못했습니다.';
 
-function decodeHtmlEntities(value: string): string {
-  return value
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, '&');
-}
-
-function sanitizeHtmlText(value: string): string {
-  const stripped = value.replace(/<[^>]*>/g, ' ');
-  return decodeHtmlEntities(stripped).replace(/\s+/g, ' ').trim();
+function rowFields(row: HtmlElement, raw: string) {
+  const location = row.sourceCodeLocation;
+  if (!location?.startTag || !location.endTag) throw new Error(invalid);
+  // 일부 조각에는 td가 없어 HTML 파서가 셀 내용을 tr 바깥으로 옮깁니다.
+  if (row.childNodes.length) return row;
+  return parsePublicHtml(raw.slice(location.startTag.endOffset, location.endTag.startOffset));
 }
 
 export function parseCuWebStores(raw: string): CuStore[] {
-  const html = raw.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
-  if (/access denied|captcha|접근.{0,5}(제한|차단)|잠시 후 다시 시도/i.test(html))
+  const page = parsePublicHtml(raw);
+  if (/access denied|captcha|접근.{0,5}(제한|차단)|잠시 후 다시 시도/i.test(visibleText(page)))
     throw new Error(invalid);
-  const rows = html.match(/<tr>[\s\S]*?<\/tr>/g) || [];
+  const rows = elements(page, 'tr');
+  if (
+    rows.length === 1 &&
+    isClosed(rows[0]) &&
+    visibleText(rows[0]) === '등록된 게시물이 없습니다.'
+  )
+    return [];
+
   const stores: CuStore[] = [];
-  if (rows.length === 1 && sanitizeHtmlText(rows[0]) === '등록된 게시물이 없습니다.') return [];
-
   for (const row of rows) {
-    const nameMatch = row.match(/<span class="name">([\s\S]*?)<\/span>/);
-    if (!nameMatch) {
-      continue;
-    }
-
-    const phoneMatch = row.match(/<span class="tel">([\s\S]*?)<\/span>/);
-    const addressMatch = row.match(/<address>[\s\S]*?<a [^>]*>([\s\S]*?)<\/a>/);
-    const codeMatch = row.match(/searchLatLng\('[^']*',\s*'([^']+)'\)/);
-
-    const storeName = sanitizeHtmlText(nameMatch[1]);
-    if (!storeName) throw new Error(invalid);
+    const fields = rowFields(row, raw);
+    const name = elements(fields, 'span', 'name')[0];
+    if (!name) continue;
+    const storeName = visibleText(name);
+    if (!storeName || !isClosed(name)) throw new Error(invalid);
+    const address = elements(fields, 'address')[0];
+    const link = address && elements(address, 'a')[0];
+    const code = /searchLatLng\('[^']*',\s*'([^']+)'\)/.exec(attribute(link, 'onclick'));
     const services = readServices(row);
     stores.push({
       ...(services.length ? { services } : {}),
-      storeCode: codeMatch?.[1] || '',
+      storeCode: code?.[1] ?? '',
       storeName,
-      phone: sanitizeHtmlText(phoneMatch?.[1] || ''),
-      address: sanitizeHtmlText(addressMatch?.[1] || ''),
+      phone: visibleText(elements(fields, 'span', 'tel')[0]),
+      address: visibleText(link),
       latitude: null,
       longitude: null,
       distanceM: null,

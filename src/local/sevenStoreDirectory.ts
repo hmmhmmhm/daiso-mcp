@@ -1,3 +1,11 @@
+import {
+  attribute,
+  elements,
+  type HtmlElement,
+  isClosed,
+  parsePublicHtml,
+  visibleText,
+} from '../utils/publicHtml.js';
 import { publicText } from '../utils/publicText.js';
 /** 세븐일레븐 공식 점포찾기의 매장명 검색 전용입니다. 지도 순번은 점포 코드가 아닙니다. */
 import { validKoreanCoordinates } from '../utils/geocode.js';
@@ -11,17 +19,6 @@ import type {
 export const sevenDirectoryUrl = 'https://www.7-eleven.co.kr/util/storeLayerPop.asp';
 const invalid = '세븐일레븐 공식 점포찾기에서 매장 정보를 확인할 수 없습니다.';
 export const maxDirectoryBytes = 4 * 1024 * 1024;
-
-function decode(value: string) {
-  return value
-    .replace(/<[^>]*>/g, ' ')
-    .replaceAll('&nbsp;', ' ')
-    .replaceAll('&quot;', '"')
-    .replaceAll('&#39;', "'")
-    .replaceAll('&amp;', '&')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 // 점포찾기의 아이콘만 해석합니다. 예약과 당일픽업, 택배를 서로 다른 서비스로 표시합니다.
 const services = new Map([
@@ -39,12 +36,12 @@ const services = new Map([
   ['aed', '자동심장충격기'],
 ]);
 
-function readServices(html: string) {
+function readServices(field: HtmlElement) {
   const labels = new Set<string>();
-  for (const image of html.matchAll(
-    /<img\b[^>]*?\ssrc=["'](?:\/front\/img\/util\/new\/)?ico_(\w+)\.png["'][^>]*>/gi,
-  )) {
-    const label = services.get(image[1]);
+  for (const image of elements(field, 'img')) {
+    const icon = /^(?:\/front\/img\/util\/new\/)?ico_(\w+)\.png$/i.exec(attribute(image, 'src'));
+    if (!icon) continue;
+    const label = services.get(icon[1]);
     if (label) labels.add(label);
   }
   return [...labels];
@@ -59,13 +56,29 @@ export function parseSevenStoreDirectory(
   query: string,
   limit: number,
 ): SevenElevenStoreSearchResult {
-  const input = html.match(/<input\b[^>]*\bid="storeText"[^>]*\bvalue="([^"]*)"/i)?.[1];
-  const section = html.replace(/<!--[\s\S]*?-->/g, '').split('class="list_stroe type02"')[1];
-  const list = section?.match(/<ul>([\s\S]*?)<\/ul>/i)?.[1];
-  if (!input || compact(decode(input)) !== compact(query) || !list) throw new Error(invalid);
-
+  const page = parsePublicHtml(html);
+  const inputs = elements(page, 'input').filter((node) => attribute(node, 'id') === 'storeText');
+  const input = attribute(inputs[0], 'value');
+  const sections = elements(page, 'div', 'list_stroe type02');
   if (
-    /^\s*<li class="no_data">\s*<span>\s*검색 결과가 없습니다\.\s*<\/span>\s*<\/li>\s*$/.test(list)
+    inputs.length !== 1 ||
+    !input ||
+    compact(input) !== compact(query) ||
+    sections.length !== 1 ||
+    !isClosed(sections[0])
+  )
+    throw new Error(invalid);
+  const lists = elements(sections[0], 'ul');
+  if (lists.length !== 1 || !isClosed(lists[0])) throw new Error(invalid);
+  const list = lists[0];
+  const rows = elements(list, 'li');
+  if (!rows.length || rows.some((row) => !isClosed(row) || row.parentNode !== list))
+    throw new Error(invalid);
+  if (
+    rows.length === 1 &&
+    attribute(rows[0], 'class') === 'no_data' &&
+    visibleText(list) === '검색 결과가 없습니다.' &&
+    isClosed(elements(rows[0], 'span')[0])
   )
     return {
       query,
@@ -77,14 +90,17 @@ export function parseSevenStoreDirectory(
 
   const stores: SevenElevenStore[] = [];
   const seen = new Set<string>();
-  const rows = list.split(/<li\b[^>]*>/i).slice(1);
-  if (!rows.length) throw new Error(invalid);
   for (const row of rows) {
-    const coords = row.match(/markerClick\(\d+,\s*([\d.]+),\s*([\d.]+)\)/);
-    const fields = [...row.matchAll(/<span>([\s\S]*?)<\/span>/gi)];
-    if (!coords || fields.length < 2 || !row.includes('</li>')) throw new Error(invalid);
-    const storeName = decode(fields[0][1]);
-    const address = decode(fields[1][1]);
+    const links = elements(row, 'a');
+    const coords =
+      /^javascript:\s*(?:document\.mapifrmAction\.)?markerClick\(\d+,\s*([\d.]+),\s*([\d.]+)\);?\s*$/.exec(
+        attribute(links[0], 'href'),
+      );
+    if (links.length !== 1 || !coords || !isClosed(links[0])) throw new Error(invalid);
+    const fields = elements(links[0], 'span');
+    if (!isClosed(fields[0]) || !isClosed(fields[1])) throw new Error(invalid);
+    const storeName = visibleText(fields[0]);
+    const address = visibleText(fields[1]);
     const latitude = Number(coords[1]);
     const longitude = Number(coords[2]);
     if (!storeName || !address || !validKoreanCoordinates(latitude, longitude))
@@ -94,7 +110,7 @@ export function parseSevenStoreDirectory(
     const key = JSON.stringify([storeName, address]);
     if (seen.has(key)) continue;
     seen.add(key);
-    const labels = readServices(fields[0][1]);
+    const labels = readServices(fields[0]);
     stores.push({
       storeCode: '',
       storeName,
