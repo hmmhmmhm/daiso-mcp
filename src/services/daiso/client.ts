@@ -5,6 +5,7 @@
  */
 
 import { type FetchOptions, fetchJson, fetchText, fetchWithTimeout } from '../../utils/http.js';
+import { ZyteFailure, zyteApiFailure } from '../../core/zyteFailure.js';
 import { DAISOMALL_API } from './api.js';
 
 const DAISO_AUTH_KEY = 'PRE_AUTH_ENC_KEY';
@@ -72,28 +73,47 @@ export async function fetchDaisoJson<T>(
           : AbortSignal.timeout(options.timeout ?? 30000),
       });
     } catch (error) {
-      if (error instanceof Error && error.name === 'TimeoutError') throw new Error('Zyte API 요청 시간이 초과되었습니다.');
+      if (error instanceof Error && error.name === 'TimeoutError')
+        throw new ZyteFailure('ZYTE_REQUEST_FAILED', 'Zyte API 요청 시간이 초과되었습니다.');
       if (error instanceof Error && error.name === 'AbortError') {
         throw new DOMException('Zyte API 요청을 취소했습니다.', 'AbortError');
       }
-      throw new Error('Zyte API에 연결하지 못했습니다. 네트워크 상태를 확인하세요.');
+      throw new ZyteFailure(
+        'ZYTE_REQUEST_FAILED',
+        'Zyte API에 연결하지 못했습니다. 네트워크 상태를 확인하세요.',
+      );
     }
     if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
       const reason = response.status === 401 ? '인증 확인 필요' : response.status === 429 ? '요청 한도 초과' : '요청 실패';
-      throw new Error(`Zyte API ${reason}: HTTP ${response.status}`);
+      throw zyteApiFailure(response.status, `Zyte API ${reason}: HTTP ${response.status}`);
     }
     let result: { statusCode?: number; httpResponseBody?: string };
-    try { result = await response.json() as typeof result; }
-    catch { throw new Error('Zyte API 응답이 올바른 JSON이 아닙니다.'); }
+    try {
+      result = await response.json() as typeof result;
+    } catch {
+      throw new ZyteFailure('ZYTE_REQUEST_FAILED', 'Zyte API 응답이 올바른 JSON이 아닙니다.');
+    }
     const status = result?.statusCode;
     if (typeof status !== 'number' || !Number.isInteger(status) || status < 100 || status > 599) {
-      throw new Error('Zyte 대상 응답 실패: HTTP 확인 불가');
+      throw new ZyteFailure('ZYTE_REQUEST_FAILED', 'Zyte 대상 응답 실패: HTTP 확인 불가');
     }
     if (status !== 200 || typeof result.httpResponseBody !== 'string' || !result.httpResponseBody) {
-      throw new Error(`Zyte 대상 응답 실패: HTTP ${status}`);
+      throw new ZyteFailure(
+        'ZYTE_DAISO_TARGET_FAILED',
+        `Zyte 대상 응답 실패: HTTP ${status}`,
+        status,
+      );
     }
-    try { return JSON.parse(Buffer.from(result.httpResponseBody, 'base64').toString('utf8')) as T; }
-    catch { throw new Error('Zyte 대상 응답이 올바른 JSON이 아닙니다.'); }
+    try {
+      return JSON.parse(Buffer.from(result.httpResponseBody, 'base64').toString('utf8')) as T;
+    } catch {
+      throw new ZyteFailure(
+        'ZYTE_DAISO_TARGET_FAILED',
+        'Zyte 대상 응답이 올바른 JSON이 아닙니다.',
+        status,
+      );
+    }
   }
   return fetchJson<T>(url, {
     ...DAISO_DEFAULT_FETCH_OPTIONS,

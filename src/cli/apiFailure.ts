@@ -27,14 +27,17 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function recoveryHint(message: string): string | undefined {
+function recoveryHint(message: string, source: Record<string, unknown>): string | undefined {
+  if (message.includes('GS25') && /인증|세션/.test(message))
+    return '정상 로그인 세션을 준비한 뒤 daiso setup gs25로 파일 경로를 지정하세요.';
+  if (source.retryable === false && typeof source.hint === 'string')
+    return safeMessage(source.hint);
   if (message.includes('Zyte 대상'))
-    return '다이소몰에 접근할 수 있는지 확인한 뒤 다시 시도하세요.';
+    return '다이소몰의 응답을 확인하세요. Zyte 키의 인증 결과와는 별개입니다.';
   if (message.includes('Zyte API 인증'))
     return 'daiso setup status로 키 출처를 확인하고 daiso setup으로 연결을 확인하세요.';
   if (message.includes('Zyte API 요청 한도')) return 'Zyte 계정의 사용량과 한도를 확인하세요.';
-  if (message.includes('GS25') && /인증|세션/.test(message))
-    return '정상 로그인 세션을 준비한 뒤 daiso setup gs25로 파일 경로를 지정하세요.';
+  if (typeof source.hint === 'string') return safeMessage(source.hint);
 }
 
 export function apiFailure(status: number, payload: unknown) {
@@ -64,9 +67,7 @@ export function apiFailure(status: number, payload: unknown) {
     if (typeof value === 'string') diagnostics[key] = safeMessage(value);
     else if (typeof value === 'number' || typeof value === 'boolean') diagnostics[key] = value;
   }
-  const hint =
-    recoveryHint(message) ??
-    (typeof source.hint === 'string' ? safeMessage(source.hint) : undefined);
+  const hint = recoveryHint(message, source);
   return {
     success: false,
     error: { code, message },

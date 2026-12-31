@@ -1,5 +1,6 @@
 /** 세븐일레븐 공식 점포찾기 한 건만 명시적으로 Zyte에 전달합니다. */
 import type { SevenElevenStoreDirectory } from '../services/seveneleven/types.js';
+import { ZyteFailure, zyteApiFailure } from '../core/zyteFailure.js';
 import { HttpError } from '../utils/http.js';
 import { publicText } from '../utils/publicText.js';
 import { loadZyteKey } from './zyteKey.js';
@@ -10,7 +11,6 @@ import {
 } from './sevenStoreDirectory.js';
 
 const invalid = 'Zyte에서 세븐일레븐 공식 점포찾기 결과를 확인하지 못했습니다.';
-class DirectoryError extends Error {}
 
 function providerError(status: number) {
   if (status === 401 || status === 403)
@@ -29,8 +29,10 @@ function readBody(text: string) {
   )
     throw new Error(invalid);
   if (statusCode !== 200)
-    throw new DirectoryError(
+    throw new ZyteFailure(
+      'ZYTE_SEVEN_TARGET_FAILED',
       `세븐일레븐 공식 점포찾기가 HTTP ${statusCode}을 반환했습니다. 다른 경로로 재요청하지 않습니다.`,
+      statusCode,
     );
   if (typeof httpResponseBody !== 'string') throw new Error(invalid);
   const bytes = Buffer.from(httpResponseBody, 'base64');
@@ -44,12 +46,16 @@ export const sevenZyteDirectory: SevenElevenStoreDirectory = async (query, limit
     !/^(?=.*[가-힣a-zA-Z])[가-힣a-zA-Z0-9 ()·-]{1,50}$/.test(query) ||
     /\d{3}[- ]?\d{3}/.test(query)
   )
-    throw new Error('Zyte에는 개인정보 없이 1~50자의 매장명이나 지역명만 입력하세요.');
+    throw new ZyteFailure(
+      'ZYTE_INPUT_INVALID',
+      'Zyte에는 개인정보 없이 1~50자의 매장명이나 지역명만 입력하세요.',
+    );
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > 120000)
-    throw new Error('Zyte 요청 시간은 1~120000ms로 입력하세요.');
+    throw new ZyteFailure('ZYTE_INPUT_INVALID', 'Zyte 요청 시간은 1~120000ms로 입력하세요.');
   const key = loadZyteKey();
   if (!key)
-    throw new Error(
+    throw new ZyteFailure(
+      'ZYTE_KEY_REQUIRED',
       'Zyte 키가 없습니다. daiso setup zyte로 설정하거나 무료 조회에 --source website를 사용하세요.',
     );
   const signal = AbortSignal.timeout(timeout);
@@ -83,9 +89,12 @@ export const sevenZyteDirectory: SevenElevenStoreDirectory = async (query, limit
     };
   } catch (error) {
     if (signal.aborted)
-      throw new Error('Zyte 점포찾기 시간이 초과됐습니다. 자동으로 재시도하지 않습니다.');
-    if (error instanceof HttpError) throw new Error(providerError(error.status));
-    if (error instanceof DirectoryError) throw error;
-    throw new Error(invalid);
+      throw new ZyteFailure(
+        'ZYTE_REQUEST_FAILED',
+        'Zyte 점포찾기 시간이 초과됐습니다. 자동으로 재시도하지 않습니다.',
+      );
+    if (error instanceof HttpError) throw zyteApiFailure(error.status, providerError(error.status));
+    if (error instanceof ZyteFailure) throw error;
+    throw new ZyteFailure('ZYTE_REQUEST_FAILED', invalid);
   }
 };

@@ -1,16 +1,18 @@
 import { fetchProducts } from '../services/daiso/tools/searchProducts.js';
+import { ZyteFailure } from '../core/zyteFailure.js';
 import { fileSettingsSupported, writePrivateText } from './privateFile.js';
 import { askSetting } from './secretPrompt.js';
 import { loadZyteKey, validZyteKey, zyteKeyPath } from './zyteKey.js';
 
 function verificationHint(error: unknown): string {
   const message = error instanceof Error ? error.message : '';
+  if (message.includes('시간이 초과')) return '연결 시간이 초과됐습니다. 네트워크를 확인하세요.';
+  if (error instanceof ZyteFailure) return error.recoveryHint;
   if (message.includes('Zyte 대상') || message.includes('다이소 원본'))
     return '다이소몰에서 상품 정보를 확인하지 못했습니다. 잠시 후 다시 시도하세요.';
   if (message.includes('HTTP 401'))
     return 'Zyte에서 키를 인증하지 못했습니다. 키를 다시 확인하세요.';
   if (message.includes('HTTP 429')) return 'Zyte 요청 한도를 확인한 뒤 다시 시도하세요.';
-  if (message.includes('시간이 초과')) return '연결 시간이 초과됐습니다. 네트워크를 확인하세요.';
   return '키와 네트워크 연결을 확인한 뒤 다시 시도하세요.';
 }
 

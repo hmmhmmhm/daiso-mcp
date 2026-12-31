@@ -12,6 +12,7 @@ import { convenienceTransportFromBindings } from '../utils/convenienceTransport.
 import {
   type ApiContext,
   errorResponse,
+  lookupErrorResponse,
   serviceErrorResponse,
   successResponse,
 } from './response.js';
@@ -134,9 +135,7 @@ export async function handleSevenElevenSearchStores(c: ApiContext) {
       },
     );
   } catch (error) {
-    if (error instanceof ServiceError) return serviceErrorResponse(c, error, 'seveneleven_request');
-    const message = error instanceof Error ? error.message : '알 수 없는 오류가 발생했습니다.';
-    return errorResponse(c, 'SEVENELEVEN_STORE_SEARCH_FAILED', message, 500);
+    return lookupErrorResponse(c, error, 'seveneleven_request', 'SEVENELEVEN_STORE_SEARCH_FAILED');
   }
 }
 

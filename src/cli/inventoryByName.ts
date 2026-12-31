@@ -2,10 +2,9 @@
 import {
   type ApiContext,
   errorResponse,
-  serviceErrorResponse,
+  lookupErrorResponse,
   successResponse,
 } from '../api/response.js';
-import { ServiceError } from '../core/errors.js';
 import { lookupDaisoInventoryByName } from '../services/daiso/tools/findInventoryByName.js';
 import { DaisoValidationError, parseNumericQuery } from '../services/daiso/validation.js';
 
@@ -28,12 +27,12 @@ export async function handleLocalDaisoInventoryByName(c: ApiContext) {
   } catch (error) {
     if (error instanceof DaisoValidationError)
       return errorResponse(c, 'INVALID_PARAMS', error.message);
-    if (error instanceof ServiceError) return serviceErrorResponse(c, error, 'inventory');
-    return errorResponse(
+    return lookupErrorResponse(
       c,
+      error,
+      'inventory',
       'INVENTORY_CHECK_FAILED',
-      error instanceof Error ? error.message : '다이소 재고 조회에 실패했습니다.',
-      500,
+      '다이소 재고 조회에 실패했습니다.',
     );
   }
 }

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ZyteFailure } from '../../src/core/zyteFailure.js';
 import {
   existsSync,
   mkdirSync,
@@ -176,6 +177,17 @@ it('환경변수 우선 사용을 알리고 효과가 없는 파일 변경을 �
   expect(await runSetup()).toBe(1);
   expect(mocks.fetchProducts).toHaveBeenCalledOnce();
   expect(JSON.stringify(vi.mocked(console.log).mock.calls)).not.toContain('provided-key');
+});
+
+it('같은 403이라도 조회 대상의 거절을 Zyte 키 교체 사유로 안내하지 않는다', async () => {
+  mocks.questions = ['y', 'private-test'];
+  mocks.fetchProducts.mockRejectedValueOnce(
+    new ZyteFailure('ZYTE_DAISO_TARGET_FAILED', 'private-test', 403),
+  );
+  expect(await runSetup()).toBe(1);
+  expect(existsSync(zyteKeyPath())).toBe(false);
+  expect(console.error).toHaveBeenCalledWith(expect.stringContaining('다이소몰'));
+  expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toMatch(/private-test|교체/);
 });
 
 it('상품이 비어 있는 결과는 연결 성공으로 간주하거나 저장하지 않는다', async () => {

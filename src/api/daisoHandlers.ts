@@ -17,7 +17,7 @@ import { fetchProductById } from '../services/daiso/tools/getPriceInfo.js';
 import { fetchStores } from '../services/daiso/tools/findStores.js';
 import { fetchProducts } from '../services/daiso/tools/searchProducts.js';
 import { ServiceError } from '../core/errors.js';
-import { type ApiContext, errorResponse, serviceErrorResponse, successResponse } from './response.js';
+import { type ApiContext, errorResponse, lookupErrorResponse, serviceErrorResponse, successResponse } from './response.js';
 
 export async function handleSearchProducts(c: ApiContext) {
   const query = c.req.query('q');
@@ -39,9 +39,7 @@ export async function handleSearchProducts(c: ApiContext) {
   } catch (error) {
     if (error instanceof DaisoValidationError)
       return errorResponse(c, 'INVALID_PARAMS', error.message);
-    if (error instanceof ServiceError) return serviceErrorResponse(c, error, 'search_products');
-    const message = error instanceof Error ? error.message : '알 수 없는 오류가 발생했습니다.';
-    return errorResponse(c, 'SEARCH_FAILED', message, 500);
+    return lookupErrorResponse(c, error, 'search_products', 'SEARCH_FAILED');
   }
 }
 
@@ -72,9 +70,7 @@ export async function handleGetProduct(c: ApiContext) {
 
     return successResponse(c, result);
   } catch (error) {
-    if (error instanceof ServiceError) return serviceErrorResponse(c, error, 'get_product');
-    const message = error instanceof Error ? error.message : '알 수 없는 오류가 발생했습니다.';
-    return errorResponse(c, 'FETCH_FAILED', message, 500);
+    return lookupErrorResponse(c, error, 'get_product', 'FETCH_FAILED');
   }
 }
 

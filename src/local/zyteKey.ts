@@ -1,5 +1,6 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { ZyteFailure } from '../core/zyteFailure.js';
 import { readPrivateText } from './privateFile.js';
 
 export function zyteKeyPath(): string {
@@ -17,13 +18,15 @@ export function loadZyteKey(): string | undefined {
   try {
     key = fromEnv || readPrivateText(zyteKeyPath(), 1024)?.trim();
   } catch {
-    throw new Error(
+    throw new ZyteFailure(
+      'ZYTE_KEY_INVALID',
       'Zyte 키 파일은 본인 소유의 비공개 일반 파일이어야 합니다. daiso setup status로 확인하세요.',
     );
   }
   if (key === undefined) return;
   if (!validZyteKey(key))
-    throw new Error(
+    throw new ZyteFailure(
+      'ZYTE_KEY_INVALID',
       fromEnv
         ? 'ZYTE_API_KEY 환경변수의 형식을 확인하세요.'
         : 'Zyte 키 파일의 형식이 올바르지 않습니다. daiso setup으로 다시 설정하세요.',

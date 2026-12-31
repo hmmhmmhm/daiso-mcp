@@ -26,6 +26,7 @@ export interface StandardErrorDiagnostics {
 export class ServiceError extends Error {
   readonly quotaReason?: RelayQuota['quotaReason'];
   readonly retryAfter?: number;
+  readonly recoveryHint?: string;
   constructor(
     readonly code: string,
     message: string,
@@ -175,10 +176,12 @@ export function toServiceErrorDiagnostics(
     ...(error.upstreamError
       ? { upstreamCode: error.upstreamError.code, upstreamMessage: error.upstreamError.message }
       : {}),
-    hint: error.quotaReason
-      ? `중계 사용량 제한입니다. ${error.retryAfter}초 후 재시도해주세요.`
-      : error.upstreamError
-        ? EXTERNAL_SERVICE_RETRY_HINT
-        : buildHint(error.retryable),
+    hint:
+      error.recoveryHint ??
+      (error.quotaReason
+        ? `중계 사용량 제한입니다. ${error.retryAfter}초 후 재시도해주세요.`
+        : error.upstreamError
+          ? EXTERNAL_SERVICE_RETRY_HINT
+          : buildHint(error.retryable)),
   };
 }

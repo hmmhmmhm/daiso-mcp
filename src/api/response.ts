@@ -8,6 +8,7 @@ import {
   toServiceErrorDiagnostics,
   toStandardErrorDiagnostics,
 } from '../core/errors.js';
+import { ZyteFailure } from '../core/zyteFailure.js';
 
 export interface AppBindings {
   DAISO_JP_PRODUCT_RELAY_ENABLED?: string;
@@ -114,4 +115,31 @@ export function serviceErrorResponse(c: ApiContext, error: ServiceError, operati
     },
     error.status,
   );
+}
+
+/** 기존 조회별 HTTP 상태와 오류 코드를 유지하고 유료 요청의 재시도 여부를 전달합니다. */
+export function lookupErrorResponse(
+  c: ApiContext,
+  error: unknown,
+  operation: string,
+  code: string,
+  fallback = '알 수 없는 오류가 발생했습니다.',
+) {
+  if (error instanceof ZyteFailure) {
+    const { message, upstreamStatus, recoveryHint } = error;
+    return c.json<ApiResponse<never>>(
+      {
+        success: false,
+        error: { code, message },
+        diagnostics: {
+          ...toStandardErrorDiagnostics(code, message, { status: 500, upstreamStatus }),
+          retryable: false,
+          hint: recoveryHint,
+        },
+      },
+      500,
+    );
+  }
+  if (error instanceof ServiceError) return serviceErrorResponse(c, error, operation);
+  return errorResponse(c, code, error instanceof Error ? error.message : fallback, 500);
 }
