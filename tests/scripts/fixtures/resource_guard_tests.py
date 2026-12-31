@@ -3,7 +3,7 @@ import ctypes
 import errno
 import importlib.util
 from pathlib import Path
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 import subprocess
 import sys
 import tempfile
@@ -211,11 +211,49 @@ class GuardTests(unittest.TestCase):
             spawn.assert_called_once()
             self.assertNotIn('DAISO_RESOURCE_WAIT_SECONDS', spawn.call_args.kwargs['env'])
         with patch.dict(guard.os.environ, DAISO_RESOURCE_WAIT_SECONDS='30'), patch.object(
+                guard.time, 'monotonic', side_effect=[0, 1, 30]), patch.object(
                 guard, 'snapshot', side_effect=[ready, busy]), patch.object(
                 guard, 'lease', return_value=nullcontext()), patch.object(
                 guard.subprocess, 'Popen') as spawn:
             self.assertEqual(guard.main(['--', 'never-run']), 75)
             spawn.assert_not_called()
+
+    def test_pressure_under_lock_releases_lease_before_waiting(self):
+        ready = {'freePercent': 20, 'cpuPercent': 85, 'browsers': 2}
+        held = False
+
+        @contextmanager
+        def lease(_):
+            nonlocal held
+            held = True
+            try:
+                yield
+            finally:
+                held = False
+
+        for busy in [dict(ready, cpuPercent=86), dict(ready, freePercent=19)]:
+            with patch.dict(guard.os.environ, DAISO_RESOURCE_WAIT_SECONDS='30'), patch.object(
+                    guard, 'snapshot', side_effect=[ready, busy, ready, ready]), patch.object(
+                    guard.time, 'monotonic', side_effect=[0, 26, 28.5, 29, 29.5]), patch.object(
+                    guard.time, 'sleep', side_effect=lambda _: self.assertFalse(held)) as pause, patch.object(
+                    guard, 'lease', lease), patch.object(guard.subprocess, 'Popen') as spawn, patch.object(
+                    guard, 'watch', return_value=75):
+                self.assertEqual(guard.main(['--', 'sample']), 75)
+                pause.assert_called_once_with(1.5)
+                spawn.assert_called_once()
+                self.assertFalse(held)
+
+    def test_second_observation_does_not_extend_deadline_or_allow_extra_browsers(self):
+        ready = {'freePercent': 20, 'cpuPercent': 85, 'browsers': 2}
+        for value, now in [(dict(ready, browsers=3), 2), (ready, 30)]:
+            with patch.dict(guard.os.environ, DAISO_RESOURCE_WAIT_SECONDS='30'), patch.object(
+                    guard, 'snapshot', side_effect=[ready, value]), patch.object(
+                    guard.time, 'monotonic', side_effect=[0, 1, now]), patch.object(
+                    guard, 'lease', return_value=nullcontext()), patch.object(
+                    guard.time, 'sleep') as pause, patch.object(guard.subprocess, 'Popen') as spawn:
+                self.assertEqual(guard.main(['--', 'never-run']), 75)
+                pause.assert_not_called()
+                spawn.assert_not_called()
 
     def test_wait_deadline_browser_and_observation_failures_never_launch(self):
         busy = {'freePercent': 19, 'cpuPercent': 10, 'browsers': 1}

@@ -268,21 +268,44 @@ def watch(child, probe=snapshot, interval=2):
         stop(child)
 
 
-def wait_for_capacity(seconds):
-    # 시작 전 선택적 대기입니다. 잠금을 잡지 않고, 실제 실행 직전 잠금 안에서 다시 측정합니다.
-    if not seconds:
-        return True
-    deadline = time.monotonic() + seconds
+def start_child(command, value):
+    # 환경 지정으로 병렬 수가 상한을 넘지 않도록 제한합니다.
+    env = os.environ.copy()
+    env.pop('DAISO_RESOURCE_WAIT_SECONDS', None)
+    cap = 1 if sys.platform == 'darwin' else 2
+    requested = int(env.get('VITEST_MAX_WORKERS', cap))
+    env['VITEST_MAX_WORKERS'] = str(max(1, min(requested, cap)))
+    emit('started', workers=int(env['VITEST_MAX_WORKERS']), **value)
+    child = subprocess.Popen(command, env=env, start_new_session=True)
+    return watch(child)
+
+
+def run_when_ready(command, lock, seconds):
+    # 잠금 전후에 같은 기한과 기준을 씁니다. 대기 중에는 잠금을 잡지 않습니다.
+    deadline = time.monotonic() + seconds if seconds else None
     announce = 0
     while True:
-        value = snapshot()
-        failure = reason(value, True)
-        now = time.monotonic()
-        if not failure and now <= deadline:
-            return True
-        if value['browsers'] > 2 or now >= deadline:
-            emit('refused', reason='browsers' if value['browsers'] > 2 else 'wait-timeout', **value)
-            return False
+        ready = True
+        if deadline is not None:
+            value = snapshot()
+            failure = reason(value, True)
+            now = time.monotonic()
+            ready = not failure and now < deadline
+        if ready:
+            with lease(lock):
+                value = snapshot()
+                failure = reason(value, True)
+                now = time.monotonic()
+                if not failure and (deadline is None or now < deadline):
+                    return start_child(command, value)
+
+        # 실행 직전 CPU나 메모리 부하가 다시 높아지면 남은 시간 안에서만 기다립니다.
+        if value['browsers'] > 2:
+            emit('refused', reason='browsers', **value)
+            return 75
+        if deadline is None or now >= deadline:
+            emit('refused', reason=failure if deadline is None else 'wait-timeout', **value)
+            return 75
         if now >= announce:
             emit('waiting', reason=failure, **value)
             announce = now + 60
@@ -306,23 +329,7 @@ def main(args):
         seconds = int(os.environ.get('DAISO_RESOURCE_WAIT_SECONDS', '0'))
         if seconds < 0:
             raise ValueError('Invalid wait interval')
-        if not wait_for_capacity(seconds):
-            return 75
-        with lease(lock):
-            value = snapshot()
-            failure = reason(value, True)
-            if failure:
-                emit('refused', reason=failure, **value)
-                return 75
-            # 환경 지정으로 병렬 수가 상한을 넘지 않도록 제한합니다.
-            env = os.environ.copy()
-            env.pop('DAISO_RESOURCE_WAIT_SECONDS', None)
-            cap = 1 if sys.platform == 'darwin' else 2
-            requested = int(env.get('VITEST_MAX_WORKERS', cap))
-            env['VITEST_MAX_WORKERS'] = str(max(1, min(requested, cap)))
-            emit('started', workers=int(env['VITEST_MAX_WORKERS']), **value)
-            child = subprocess.Popen(args[1:], env=env, start_new_session=True)
-            return watch(child)
+        return run_when_ready(args[1:], lock, seconds)
     except ObservationFailure as exc:
         report_failure('start', exc)
         return 75
