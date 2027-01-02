@@ -6,6 +6,7 @@
 
 - Node.js: `24.x` (`.nvmrc` 참고)
 - npm: `11.x` (Node.js 24에 포함된 버전 사용 권장)
+- Python 3: `npm test`, `npm run test:coverage`, `npm run cli:smoke`, `npm run mcp:smoke`는 `scripts/ops/resource-guard.py`로 검사 중복과 자원 고갈을 막습니다. 이 가드는 macOS와 Linux를 기준으로 작성돼 있어 Python이 없거나 Windows인 환경에서는 `npm run test:unguarded`로 Vitest를 직접 실행하세요.
 
 ```bash
 nvm use
@@ -32,6 +33,13 @@ npm test
 # 전체 검증
 npm run check
 ```
+
+### 검사 도구의 역할
+
+- Prettier(`format:check`): 문서와 설정 파일의 형식을 검사합니다. `src` 코드는 대상이 아닙니다.
+- ESLint(`lint`): `src`, `tests`, `scripts`의 TypeScript 규칙을 검사합니다.
+- Biome(`lint:biome`): ESLint가 다루지 않는 규칙을 보완하는 추가 린트입니다.
+- `tsc`(`typecheck`): 타입만 검사하며 파일을 생성하지 않습니다.
 
 ## 브랜치 및 PR 규칙
 
